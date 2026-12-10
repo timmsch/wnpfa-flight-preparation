@@ -19,6 +19,20 @@ Everything lives in `index.html`: open it in a browser, no build step.
 - Automatic day/night from the sun position, light/dark theme, personal minima settings.
 - ICAO flight plan draft (Doc 4444), alternative course of action, share links.
 
+## Tests
+
+`tests.html` loads the app in a hidden frame and checks the calculations against
+hand-computed values: POH charts, METAR/TAF parsing, flight and approach categories,
+weather checks, performance, fuel, mass and balance, runways, sun and night, NOTAMs,
+the ICAO flight plan, the alternative course of action and the briefing (including
+HTML escaping). No install needed:
+
+```
+python -m http.server 8000
+```
+
+then open http://localhost:8000/tests.html. The page shows "N passed, M failed".
+
 ## Data
 
 `airports.json` is the aerodrome data embedded in `index.html`, built from

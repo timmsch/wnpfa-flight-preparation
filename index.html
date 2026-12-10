@@ -484,7 +484,7 @@ function parseTok(tk){
   else if(m=t.match(/^(M?\d{2})\/(M?\d{2})?$/)){o.t=+m[1].replace('M','-');if(m[2])o.td=+m[2].replace('M','-')}
   else if(m=t.match(/^Q(\d{4})$/))o.qnh=+m[1];
   else if(m=t.match(/^A(\d{4})$/))o.qnh=Math.round(+m[1]/100*33.8639);
-  else if(/^(\+|-|VC)?(MI|BC|PR|DR|BL|SH|TS|FZ)?(DZ|RA|SN|SG|PL|GR|GS|UP|BR|FG|FU|VA|DU|SA|HZ|PO|SQ|FC|SS|DS)*$/.test(t)&&/[A-Z]{2}/.test(t)&&!/^[A-Z]{4}$/.test(t)||/^(\+|-|VC)?TS$/.test(t))o.wx.push(t);
+  else if(/^(\+|-|VC)?(MI|BC|PR|DR|BL|SH|TS|FZ)?(DZ|RA|SN|SG|PL|GR|GS|UP|BR|FG|FU|VA|DU|SA|HZ|PO|SQ|FC|SS|DS)*$/.test(t)&&/[A-Z]{2}/.test(t)||/^(\+|-|VC)?TS$/.test(t))o.wx.push(t);
  }
  if(o.cl){const c=o.clouds.filter(x=>/BKN|OVC|VV/.test(x.c)).map(x=>x.h);o.ceil=c.length?Math.min(...c):null}
  return o;
@@ -956,6 +956,10 @@ $('copy').addEventListener('click',async()=>{try{await navigator.clipboard.write
 const twoStep=(btn,label,fn)=>{let armed=false;btn.addEventListener('click',()=>{if(!armed){armed=true;btn.textContent='Sure? Click again';setTimeout(()=>{armed=false;btn.textContent=label},4000);return}armed=false;btn.textContent=label;fn()})};
 twoStep($('reset'),'Clear flight data',()=>{try{localStorage.removeItem(KEY)}catch(e){}S=clean(DEF());['dep','dst'].forEach(k=>{if(apOf(k))newAirport(k)});sync();render()});
 twoStep($('setReset'),'Restore defaults',()=>{PS=Object.assign({},SDEF);saveS();sync();render()});
+/* Test hook for tests.html: read access to state and the calculation functions */
+window.__wnpfa={get S(){return S},set S(v){S=v},get PS(){return PS},set PS(v){PS=v},get AP(){return AP},
+ DEF,SDEF,DELPA,CH,CR,chartFull,parseMetar,parseTaf,catOf,apCat,evalWx,minima,fuel,wb,inPoly,perf,sunEl,nightInfo,
+ fplText,fplNeed,pilotCheck,acoaGen,splitN,rwyEnds,autoRwy,clean,acFind,render,sheetText};
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
 }
 </script>
