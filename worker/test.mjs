@@ -85,5 +85,75 @@ await T('No source configured gives a clear error', async () => {
   assert.equal(r.status, 400); assert.match((await r.json()).error, /autorouter login in Settings/);
 });
 
+/* ---------- accounts ---------- */
+function memKV() { const m = new Map(); return { m,
+  async get(k, t) { const e = m.get(k); if (!e || (e.exp && e.exp < Date.now())) return null; return t == 'json' ? JSON.parse(e.v) : e.v; },
+  async put(k, v, o = {}) { m.set(k, { v, exp: o.expirationTtl ? Date.now() + o.expirationTtl * 1000 : 0 }); },
+  async delete(k) { m.delete(k); } }; }
+const AENV = () => ({ ACCOUNTS: memKV(), INVITE_CODE: 'fly-safe', PBKDF2_ITER: '1000' });
+const A = (env, path, method = 'GET', b, token) => call(path, { method, body: b === undefined ? undefined : JSON.stringify(b), headers: token ? { authorization: 'Bearer ' + token } : {} }, env);
+const reg = async (env, email = 'Pilot@Example.com', password = 'correct horse') => (await A(env, '/auth/register', 'POST', { email, password, invite: 'fly-safe' })).json();
+
+await T('Accounts: registration needs the invite code', async () => {
+  const env = AENV();
+  assert.equal((await A(env, '/auth/register', 'POST', { email: 'a@b.de', password: 'long enough pw', invite: 'nope' })).status, 403);
+  assert.equal((await A({ ACCOUNTS: memKV() }, '/auth/register', 'POST', { email: 'a@b.de', password: 'long enough pw', invite: '' })).status, 403);
+});
+await T('Accounts: register, password stored only as PBKDF2 hash, duplicate refused', async () => {
+  const env = AENV(), j = await reg(env);
+  assert.equal(j.email, 'pilot@example.com'); assert.ok(j.token.length >= 40);
+  const u = JSON.parse(env.ACCOUNTS.m.get('user:pilot@example.com').v);
+  assert.ok(u.hash && u.salt && !JSON.stringify(u).includes('correct horse'));
+  assert.ok(![...env.ACCOUNTS.m.keys()].some(k => k.includes(j.token)), 'raw session token stored');
+  assert.equal((await A(env, '/auth/register', 'POST', { email: 'pilot@example.com', password: 'correct horse', invite: 'fly-safe' })).status, 409);
+  assert.equal((await A(env, '/auth/register', 'POST', { email: 'x@y.de', password: 'short', invite: 'fly-safe' })).status, 400);
+});
+await T('Accounts: login, wrong password, lockout after 10 failures', async () => {
+  const env = AENV(); await reg(env);
+  const ok = await A(env, '/auth/login', 'POST', { email: ' PILOT@example.com', password: 'correct horse' }); assert.equal(ok.status, 200);
+  const bad = await A(env, '/auth/login', 'POST', { email: 'pilot@example.com', password: 'wrong' }); assert.equal(bad.status, 401);
+  assert.equal((await A(env, '/auth/login', 'POST', { email: 'nobody@example.com', password: 'wrong' })).status, 401);
+  for (let i = 0; i < 9; i++) await A(env, '/auth/login', 'POST', { email: 'pilot@example.com', password: 'wrong' });
+  assert.equal((await A(env, '/auth/login', 'POST', { email: 'pilot@example.com', password: 'correct horse' })).status, 429);
+});
+await T('Accounts: data needs a session; settings, flight and conn are stored per user', async () => {
+  const env = AENV(), { token } = await reg(env), other = (await reg(env, 'two@example.com')).token;
+  assert.equal((await A(env, '/data')).status, 401); assert.equal((await A(env, '/data', 'GET', undefined, 'bogus')).status, 401);
+  assert.equal((await A(env, '/data', 'PUT', { settings: { vfrCeil: 2000 }, conn: { iv: 'x', ct: 'y' } }, token)).status, 200);
+  const d = await (await A(env, '/data', 'GET', undefined, token)).json();
+  assert.deepEqual([d.settings, d.conn, d.flight], [{ vfrCeil: 2000 }, { iv: 'x', ct: 'y' }, null]); assert.ok(d.at.settings > 0);
+  assert.equal((await (await A(env, '/data', 'GET', undefined, other)).json()).settings, null);
+});
+await T('Accounts: saved flights list, open, overwrite, delete', async () => {
+  const env = AENV(), { token } = await reg(env);
+  let r = await (await A(env, '/data/flights/abc123', 'PUT', { name: 'Bodensee', flight: { dep: 'EDDS', dst: 'EDNY', etd: '2026-12-09T11:00' } }, token)).json();
+  assert.deepEqual(r.flights.map(f => [f.id, f.name, f.route]), [['abc123', 'Bodensee', 'EDDS–EDNY']]);
+  await A(env, '/data/flights/def456', 'PUT', { name: 'Two', flight: { dep: 'EDTY' } }, token);
+  await A(env, '/data/flights/abc123', 'PUT', { name: 'Bodensee 2', flight: { dep: 'EDDS', dst: 'EDNY' } }, token);
+  const d = await (await A(env, '/data', 'GET', undefined, token)).json(); assert.deepEqual(d.flights.map(f => f.name), ['Two', 'Bodensee 2']);
+  assert.equal((await (await A(env, '/data/flights/abc123', 'GET', undefined, token)).json()).flight.dep, 'EDDS');
+  r = await (await A(env, '/data/flights/abc123', 'DELETE', undefined, token)).json(); assert.deepEqual(r.flights.map(f => f.id), ['def456']);
+  assert.equal((await A(env, '/data/flights/abc123', 'GET', undefined, token)).status, 404);
+});
+await T('Accounts: change password (re-encrypted conn saved), logout, delete account', async () => {
+  const env = AENV(), { token } = await reg(env);
+  assert.equal((await A(env, '/auth/password', 'POST', { password: 'wrong', newPassword: 'another long one' }, token)).status, 401);
+  assert.equal((await A(env, '/auth/password', 'POST', { password: 'correct horse', newPassword: 'another long one', conn: { iv: '1', ct: '2' } }, token)).status, 200);
+  assert.deepEqual((await (await A(env, '/data', 'GET', undefined, token)).json()).conn, { iv: '1', ct: '2' });
+  assert.equal((await A(env, '/auth/login', 'POST', { email: 'pilot@example.com', password: 'another long one' })).status, 200);
+  const elsewhere = (await (await A(env, '/auth/login', 'POST', { email: 'pilot@example.com', password: 'another long one' })).json()).token;
+  await A(env, '/auth/password', 'POST', { password: 'another long one', newPassword: 'another long one' }, token);
+  assert.equal((await A(env, '/data', 'GET', undefined, elsewhere)).status, 401, 'other device still signed in after password change');
+  await A(env, '/auth/logout', 'POST', {}, token); assert.equal((await A(env, '/data', 'GET', undefined, token)).status, 401);
+  const t2 = (await (await A(env, '/auth/login', 'POST', { email: 'pilot@example.com', password: 'another long one' })).json()).token;
+  await A(env, '/data/flights/abc123', 'PUT', { name: 'x', flight: { dep: 'EDDS' } }, t2);
+  assert.equal((await A(env, '/auth/delete', 'POST', { password: 'another long one' }, t2)).status, 200);
+  assert.deepEqual([...env.ACCOUNTS.m.keys()].filter(k => !k.startsWith('fail:')), []);
+});
+await T('Accounts: clear error when KV is not bound; CORS allows Authorization', async () => {
+  const r = await A({}, '/auth/login', 'POST', { email: 'a@b.de', password: 'x' }); assert.equal(r.status, 501);
+  const p = await call('/data', { method: 'OPTIONS' }); assert.match(p.headers.get('access-control-allow-headers'), /authorization/); assert.match(p.headers.get('access-control-allow-methods'), /PUT/);
+});
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

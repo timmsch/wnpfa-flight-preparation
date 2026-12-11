@@ -21,6 +21,36 @@ those three services. Winds aloft come from Open-Meteo directly and need no prox
 6. **In the app**: Settings → Live data → Data proxy URL = the address from step 3.
    Test proxy should say "Proxy OK".
 
+## User accounts (optional)
+
+Accounts keep settings, the current flight, saved flights and the live-data connection
+on all your devices. They live in this worker; new accounts need an invite code.
+
+1. **Storage**: Workers & Pages → KV → Create a namespace, e.g. `wnpfa-accounts`.
+2. **Bind it**: your worker → Settings → Bindings → Add → KV namespace. Variable name
+   `ACCOUNTS`, namespace `wnpfa-accounts`. Deploy.
+3. **Invite code**: Settings → Variables and Secrets → Add, type Secret, name `INVITE_CODE`,
+   any phrase. Give it to the people you invite; change it to stop new sign-ups.
+4. **In the app**: Sign in (top right) → server URL, e-mail, password, invite code →
+   Create account. On other devices just sign in.
+
+Security:
+
+- Passwords are stored only as PBKDF2-SHA256 hashes (100,000 rounds, random salt).
+  Sessions last 30 days; only a hash of the session token is stored.
+- After 10 wrong passwords an e-mail is locked for 15 minutes.
+- The live-data connection (proxy URL and autorouter login) is encrypted in the browser
+  with a key derived from your account password, so the worker stores only ciphertext.
+- Changing the password signs out your other devices; deleting the account removes all
+  its data.
+- There is no e-mail confirmation and no "forgot password" (that would need a mail
+  service). If you forget the password, delete the user in the KV namespace
+  (key `user:<e-mail>`) and register again.
+- The free Cloudflare plan allows 1,000 KV writes a day. The app syncs a few seconds after
+  a change, which is plenty for personal use. If Cloudflare reports "CPU time limit
+  exceeded" at sign-in, add a variable `PBKDF2_ITER` with a lower value, e.g. `50000`
+  (applies to passwords set afterwards).
+
 ## autorouter (optional, recommended for Europe)
 
 autorouter serves the complete Eurocontrol EAD NOTAM database. API access has to be
@@ -38,9 +68,11 @@ API access. Then enter your autorouter e-mail and password in Settings → Live 
 
 | Route | Use |
 |---|---|
-| `GET /` | Check: `{ok:true, faa:true/false}` |
+| `GET /` | Check: `{ok:true, faa:true/false, accounts:true/false}` |
 | `GET /wx?ids=EDDS,EDNY` | Latest METAR and TAF per station from aviationweather.gov |
 | `POST /notams` | Body `{locations:[...], autorouter?:{user,pass,token}}` → NOTAMs as ICAO text |
+| `POST /auth/register`, `/auth/login`, `/auth/logout`, `/auth/password`, `/auth/delete` | Accounts |
+| `GET`/`PUT /data`, `GET`/`PUT`/`DELETE /data/flights/<id>` | Synced data and saved flights (signed in) |
 
 ## Tests
 

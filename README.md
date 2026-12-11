@@ -23,6 +23,8 @@ Everything lives in `index.html`: open it in a browser, no build step.
 - European aerodromes by ICAO code or name, with runways, true headings and lengths.
 - Automatic day/night from the sun position, light/dark theme, personal minima settings.
 - ICAO flight plan draft (Doc 4444), alternative course of action, share links.
+- Optional user accounts (invite-only) that sync settings, the current flight, saved flights
+  and the live-data connection across devices; see [worker/README.md](worker/README.md).
 
 ## Live data
 

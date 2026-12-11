@@ -139,7 +139,9 @@ body[data-rules=VFR] .ifr{display:none}
 body[data-rules=IFR] .vfr{display:none}
 body[data-ac=delpa] .own{display:none}
 body[data-ac=own] .poh{display:none}
-body.set #main,body.set .strip{display:none}
+body.set #main,body.set .strip,body.acc #main,body.acc .strip{display:none}
+body:not(.acc) #account{display:none}
+.fl{list-style:none;margin:0;padding:0}.fl li{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--line)}.fl li span{flex:1 1 12em}
 body:not(.set) #settings{display:none}
 .toast{font-size:14px;color:var(--ok);margin-left:8px}
 .acw{position:relative}
@@ -190,7 +192,7 @@ header .acl li span{color:inherit;font-size:15px}
 <div class="banner" id="banner" hidden><span id="bannerTxt"></span><button id="ownBtn">Back to my own flight</button></div>
 <header class="band">
  <div class="wrap">
-  <div class="top"><h1>WNPFA Flight Preparation</h1><nav><a href="#settings" id="navSet">Settings</a><button id="themeBtn" class="themeb" aria-label="Switch colour theme"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="5" fill="currentColor"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span id="themeTxt">Dark</span></button></nav></div>
+  <div class="top"><h1>WNPFA Flight Preparation</h1><nav><a href="#account" id="navAcc">Sign in</a><a href="#settings" id="navSet">Settings</a><button id="themeBtn" class="themeb" aria-label="Switch colour theme"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="5" fill="currentColor"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span id="themeTxt">Dark</span></button></nav></div>
   <div class="flight">
    <div class="f"><span>Flight rules</span><div class="seg"><label><input type="radio" name="rules" value="VFR" data-k="rules" id="r_vfr"><span>VFR</span></label><label><input type="radio" name="rules" value="IFR" data-k="rules" id="r_ifr"><span>IFR</span></label></div></div>
    <label class="f"><span>Aircraft</span><select id="ac" data-k="ac"><option value="delpa">D-ELPA · PA-28-181</option><option value="own">Other aircraft (manual data)</option></select></label>
@@ -295,6 +297,27 @@ header .acl li span{color:inherit;font-size:15px}
 </div></section>
 </main>
 
+<section id="account" class="band"><div class="wrap">
+ <div class="sh"><span class="big" style="font-size:40px">U</span><div><h2>Account</h2><p>Sign in to keep your settings, the current flight, saved flights and the live-data connection on all your devices. Accounts live on your data proxy (Cloudflare Worker); a new account needs an invite code.</p></div></div>
+ <div class="grid" id="accOut">
+  <div class="card"><h3>Sign in or create an account</h3>
+   <label class="f"><span>Server (data proxy URL)</span><input data-c="proxy" id="c_proxy2" inputmode="url" spellcheck="false" autocomplete="off" placeholder="https://wnpfa-proxy.example.workers.dev"></label>
+   <label class="f"><span>E-mail</span><input id="a_email" type="email" autocomplete="username" spellcheck="false"></label>
+   <label class="f"><span>Password (at least 10 characters)</span><input id="a_pw" type="password" autocomplete="current-password"></label>
+   <label class="f"><span>Invite code (only for a new account)</span><input id="a_inv" autocomplete="off" spellcheck="false"></label>
+   <p><button class="pri" id="a_in">Sign in</button> <button id="a_reg">Create account</button></p><p class="sum" id="accMsg"></p></div>
+ </div>
+ <div class="grid" id="accIn" hidden>
+  <div class="card"><h3>Signed in</h3><p id="accWho" style="margin:0 0 6px"></p><p class="sum" id="syncTxt"></p><p><button id="a_sync">Sync now</button> <button id="a_out">Sign out</button></p></div>
+  <div class="card"><h3>Saved flights</h3><div class="fr"><label class="f"><span>Name</span><input id="fl_name" autocomplete="off"></label></div><p><button class="pri" id="fl_save">Save current flight</button></p><ul class="fl" id="flList"></ul><p class="sum" id="flMsg"></p></div>
+  <div class="card"><h3>Password and account</h3>
+   <label class="f"><span>Current password</span><input id="a_pw0" type="password" autocomplete="current-password"></label>
+   <label class="f"><span>New password</span><input id="a_pw1" type="password" autocomplete="new-password"></label>
+   <p><button id="a_chpw">Change password</button> <button id="a_del">Delete account</button></p><p class="sum" id="pwMsg"></p>
+   <p class="sum">Changing the password signs out your other devices. Deleting the account removes all its data from the server; this device keeps its copy.</p></div>
+ </div>
+</div></section>
+
 <section id="settings" class="band"><div class="wrap">
  <div class="sh"><span class="big" style="font-size:40px">S</span><div><h2>Settings</h2><p>Personal minima. They are saved in this browser and apply to every flight. Where a legal minimum is higher, the app uses the legal one.</p></div></div>
  <div class="grid">
@@ -383,8 +406,8 @@ const opt=v=>v===''||v==null?null:num(v);
 const fm=(n,d=0)=>Number(n).toLocaleString('en-GB',{minimumFractionDigits:d,maximumFractionDigits:d});
 const hm=m=>{m=Math.max(0,Math.round(m));return Math.floor(m/60)+':'+String(m%60).padStart(2,'0')};
 let SHARED=null;
-const save=()=>{if(SHARED)return;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
-const saveS=()=>{if(SHARED)return;try{localStorage.setItem(SKEY,JSON.stringify(PS))}catch(e){}};
+const save=()=>{if(SHARED)return;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}markLocal('flight')};
+const saveS=()=>{if(SHARED)return;try{localStorage.setItem(SKEY,JSON.stringify(PS))}catch(e){}markLocal('settings')};
 const LV=['OK','Caution','No-go'],VD=['GO','CAUTION','NO-GO'];
 const BASE='https://claude.ai/artifact/RYbhQ4Yj9x6ERN5eCEzA3h';
 
@@ -606,7 +629,7 @@ const nGroups=(list,S)=>NCAT.map(([k,l])=>({k,l,ic:k=='enr'?'':(S[k]||'').trim()
 /* ---------- Live data: data proxy (aviationweather.gov, autorouter, FAA) and Open-Meteo ---------- */
 const CKEY='wnpfa-conn';let CONN={proxy:'',arUser:'',arPass:'',arToken:'',arExp:0};
 try{const c=JSON.parse(localStorage.getItem(CKEY)||'null');if(c&&typeof c=='object')CONN=Object.assign(CONN,c)}catch(e){}
-const saveC=()=>{try{localStorage.setItem(CKEY,JSON.stringify(CONN))}catch(e){}};
+const saveC=(sync=true)=>{try{localStorage.setItem(CKEY,JSON.stringify(CONN))}catch(e){}if(sync)markLocal('conn')};
 const FIRS={ED:['EDGG','EDMM','EDWW'],ET:['EDGG','EDMM','EDWW'],LS:['LSAS'],LO:['LOVV'],LK:['LKAA'],EP:['EPWW'],EH:['EHAA'],EB:['EBBU'],EL:['EBBU'],LF:['LFFF','LFEE','LFMM','LFRR','LFBB'],LI:['LIMM','LIRR','LIBB'],EK:['EKDK'],LJ:['LJLA'],LH:['LHCC'],LZ:['LZBB'],EG:['EGTT','EGPX'],EI:['EISN'],ES:['ESAA'],EN:['ENOR'],EF:['EFIN'],LD:['LDZO'],LE:['LECM','LECB']};
 /* FIRs for en-route NOTAMs: typed list, else from the countries of departure, destination and alternate */
 function firAuto(s){const o=[];[s.dep,s.dst,s.alt].forEach(x=>(FIRS[(x||'').toUpperCase().slice(0,2)]||[]).forEach(f=>{if(!o.includes(f))o.push(f)}));return o}
@@ -642,7 +665,7 @@ function applyNotams(j,locs){const ns=(j.notams||[]).filter(n=>n&&n.txt);
 async function loadNotams(){$('nSrc').textContent='Loading NOTAMs…';
  const locs=[...new Set([...[S.dep,S.dst,S.alt].map(x=>(x||'').toUpperCase()).filter(x=>/^[A-Z0-9]{4}$/.test(x)),...firList(S)])];
  const body={locations:locs};if(CONN.arUser&&CONN.arPass)body.autorouter={user:CONN.arUser,pass:CONN.arPass,token:CONN.arExp>Date.now()?CONN.arToken:''};
- try{const j=await px('/notams',body);if(j.token){CONN.arToken=j.token;CONN.arExp=Date.now()+(j.expires_in||3600)*1000-120000;saveC()}applyNotams(j,locs)}
+ try{const j=await px('/notams',body);if(j.token){CONN.arToken=j.token;CONN.arExp=Date.now()+(j.expires_in||3600)*1000-120000;saveC(false)}applyNotams(j,locs)}
  catch(e){$('nSrc').textContent='NOTAMs not loaded: '+String(e.message).replace(/\.+$/,'')+'.'}}
 function nSrcTxt(){const n=S.nsrc||{};if(n.src=='sample'||!n.at)return'Sample NOTAMs. Load NOTAMs for this flight.';
  const now=[S.dep,S.dst,S.alt].map(x=>(x||'').toUpperCase()).filter(Boolean),stale=now.some(x=>!(n.locs||[]).includes(x));
@@ -673,6 +696,57 @@ function aloftHtml(al){if(!al||!al.pts)return'<p class="sum">No model forecast l
  return'<div style="overflow-x:auto"><table class="aloft"><thead><tr><th></th>'+MODELS.map(m=>'<th>'+m[1]+'</th>').join('')+'<th>0 °C level</th></tr></thead><tbody>'+al.pts.map(p=>{const fz=MODELS.map(m=>p.m[m[0]]&&p.m[m[0]].fz).find(v=>v!=null);
   return'<tr><th>'+esc(p.n)+'<br><span class="sum">'+utz(new Date(p.t))+'</span></th>'+MODELS.map(m=>'<td class="nu">'+wTxt(p.m[m[0]])+'</td>').join('')+'<td class="nu">'+(fz!=null?fm(Math.round(fz*3.28084/100)*100)+' ft':'–')+'</td></tr>'}).join('')+'</tbody></table></div>'+
   '<p class="sum">'+al.lvl+' hPa ≈ '+fm(Math.round(hpaFt(al.lvl)/100)*100)+' ft pressure altitude, nearest to '+fm(al.ft)+' ft cruise. Track '+String(Math.round(al.track)%360).padStart(3,'0')+'° true.'+(W2?' Mean wind component '+(W2.comp<0?'':'+')+fm(W2.comp)+' kt ('+W2.models.join(', ')+').':'')+' Loaded '+utz(new Date(al.at))+'.</p>'}
+/* ---------- Accounts: sign-in on the data proxy, sync of settings, flight, connection and saved flights ---------- */
+/* tests.html loads the app with ?test: no automatic sync, so test data never reaches a real account */
+const TESTMODE=/[?&]test\b/.test(location.search);
+const AKEY='wnpfa-acct',ATKEY='wnpfa-at';let ACCT=null,FLIGHTS=[],SYNC={dirty:{},timer:0,txt:''};
+try{const a=JSON.parse(localStorage.getItem(AKEY)||'null');if(a&&a.token&&a.key)ACCT=a}catch(e){}
+const saveA=()=>{try{if(ACCT)localStorage.setItem(AKEY,JSON.stringify(ACCT));else localStorage.removeItem(AKEY)}catch(e){}};
+const lat=()=>{try{return JSON.parse(localStorage.getItem(ATKEY)||'{}')||{}}catch(e){return{}}};
+const setLat=(k,t)=>{const o=lat();o[k]=t;try{localStorage.setItem(ATKEY,JSON.stringify(o))}catch(e){}};
+/* a change while signed in: remember when, and send it to the account a moment later.
+   Changes made while signed out do not count, so signing in brings the account's data. */
+function markLocal(k){if(!ACCT||SHARED)return;setLat(k,Date.now());SYNC.dirty[k]=true;clearTimeout(SYNC.timer);if(!TESTMODE)SYNC.timer=setTimeout(flushSync,2500)}
+const u8=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)),bs=a=>btoa(String.fromCharCode(...new Uint8Array(a)));
+/* key for the live-data connection, derived from the account password in the browser: the server never sees it */
+async function deriveKey(pw,email){const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveBits']);
+ return bs(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:new TextEncoder().encode('wnpfa-conn|'+email.toLowerCase()),iterations:100000},k,256))}
+const aesKey=k=>crypto.subtle.importKey('raw',u8(k),'AES-GCM',false,['encrypt','decrypt']);
+async function encConn(c,k){const iv=crypto.getRandomValues(new Uint8Array(12)),pt=new TextEncoder().encode(JSON.stringify({proxy:c.proxy||'',arUser:c.arUser||'',arPass:c.arPass||''}));
+ return{v:1,iv:bs(iv),ct:bs(await crypto.subtle.encrypt({name:'AES-GCM',iv},await aesKey(k),pt))}}
+async function decConn(o,k){const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:u8(o.iv)},await aesKey(k),u8(o.ct));return JSON.parse(new TextDecoder().decode(pt))}
+async function api(path,method='GET',body){const u=proxyUrl();if(!/^(https:\/\/[^/]+|http:\/\/(localhost|127\.0\.0\.1)(:\d+)?)/.test(u))throw new Error('enter the server (data proxy URL) first');
+ let r;try{r=await fetch(u+path,{method,headers:Object.assign({'content-type':'application/json'},ACCT&&ACCT.token?{authorization:'Bearer '+ACCT.token}:{}),body:body===undefined?undefined:JSON.stringify(body)})}catch(e){throw new Error('the server did not answer ('+e.message+')')}
+ const j=await r.json().catch(()=>({}));
+ if(r.status==401&&ACCT&&!/^\/auth\/(login|register)$/.test(path)&&!/password/i.test(j.error||'')){ACCT=null;saveA();SYNC.txt='Signed out: '+(j.error||'session ended')+'.';renderAcc()}
+ if(!r.ok)throw new Error(j.error||'server error HTTP '+r.status);return j}
+async function signIn(email,pw,invite){email=(email||'').trim().toLowerCase();
+ const j=await api(invite!=null?'/auth/register':'/auth/login','POST',invite!=null?{email,password:pw,invite}:{email,password:pw});
+ ACCT={email:j.email,token:j.token,exp:j.expires,key:await deriveKey(pw,j.email)};saveA();
+ if(invite!=null){setLat('settings',Date.now());setLat('flight',Date.now());setLat('conn',Date.now())}
+ await pull();return ACCT}
+/* newer wins, per part: the account's copy or this device's */
+async function pull(){if(!ACCT)return;const d=await api('/data'),L=lat(),at=d.at||{};FLIGHTS=d.flights||[];let ch=false;
+ if(d.settings&&(at.settings||0)>(L.settings||0)){PS=Object.assign({},SDEF,d.settings);try{localStorage.setItem(SKEY,JSON.stringify(PS))}catch(e){}setLat('settings',at.settings);ch=true}else if(L.settings)SYNC.dirty.settings=true;
+ if(d.flight&&(at.flight||0)>(L.flight||0)&&!SHARED){S=clean(Object.assign(DEF(),d.flight));try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}setLat('flight',at.flight);ch=true}else if(L.flight)SYNC.dirty.flight=true;
+ if(d.conn&&(at.conn||0)>(L.conn||0)){try{const c=await decConn(d.conn,ACCT.key);Object.assign(CONN,c);CONN.arToken='';CONN.arExp=0;saveC(false);setLat('conn',at.conn);ch=true}catch(e){SYNC.txt='The saved connection could not be decrypted.'}}else if(L.conn)SYNC.dirty.conn=true;
+ if(ch){sync();render()}await flushSync();if(!SYNC.txt||/^Synced|^Up to date/.test(SYNC.txt))SYNC.txt='Up to date · '+utz(new Date());renderAcc()}
+async function flushSync(){clearTimeout(SYNC.timer);if(!ACCT||SHARED)return;const ks=Object.keys(SYNC.dirty);if(!ks.length)return;SYNC.dirty={};const b={};
+ if(ks.includes('settings'))b.settings=PS;if(ks.includes('flight'))b.flight=S;if(ks.includes('conn'))b.conn=await encConn(CONN,ACCT.key);
+ try{await api('/data','PUT',b);SYNC.txt='Synced · '+utz(new Date())}catch(e){ks.forEach(k=>SYNC.dirty[k]=true);SYNC.txt='Not synced: '+String(e.message).replace(/\.+$/,'')+'.'}renderAcc()}
+async function signOut(){try{await api('/auth/logout','POST',{})}catch(e){}ACCT=null;FLIGHTS=[];SYNC={dirty:{},timer:0,txt:''};saveA();renderAcc()}
+const flName=()=>[S.dep,S.dst].filter(Boolean).join('–')+(S.etd?' '+S.etd.slice(0,10):'');
+async function saveFlightAs(name){name=(name||'').trim()||flName();const ex=FLIGHTS.find(f=>f.name==name),id=ex?ex.id:Array.from(crypto.getRandomValues(new Uint8Array(9)),b=>'abcdefghijklmnopqrstuvwxyz0123456789'[b%36]).join('');
+ const j=await api('/data/flights/'+id,'PUT',{name,flight:S});FLIGHTS=j.flights||FLIGHTS;renderAcc();return id}
+async function openFlight(id){const f=await api('/data/flights/'+id);S=clean(Object.assign(DEF(),f.flight));sync();save();render();location.hash='#weather'}
+async function deleteFlight(id){const j=await api('/data/flights/'+id,'DELETE');FLIGHTS=j.flights||[];renderAcc()}
+async function changePw(pw,npw){if((npw||'').length<10)throw new Error('the new password needs at least 10 characters');const key=await deriveKey(npw,ACCT.email);
+ await api('/auth/password','POST',{password:pw,newPassword:npw,conn:await encConn(CONN,key)});ACCT.key=key;saveA()}
+async function deleteAccount(pw){await api('/auth/delete','POST',{password:pw});ACCT=null;FLIGHTS=[];saveA();renderAcc()}
+function renderAcc(){const on=!!ACCT;$('accOut').hidden=on;$('accIn').hidden=!on;$('navAcc').textContent=on?'Account':'Sign in';
+ if(!on){if(SYNC.txt&&/^Signed out/.test(SYNC.txt))$('accMsg').textContent=SYNC.txt;return}
+ $('accWho').innerHTML='<b>'+esc(ACCT.email)+'</b>';$('syncTxt').textContent=SYNC.txt||'Not synced yet.';if(!$('fl_name').value)$('fl_name').placeholder=flName();
+ $('flList').innerHTML=FLIGHTS.length?FLIGHTS.map(f=>'<li><span><b>'+esc(f.name)+'</b><br><span class="sum">'+esc([f.route,f.etd?f.etd.replace('T',' '):'','saved '+new Date(f.at).toISOString().slice(0,16).replace('T',' ')+'Z'].filter(Boolean).join(' · '))+'</span></span><button data-fo="'+esc(f.id)+'">Open</button><button data-fd="'+esc(f.id)+'">Delete</button></li>').join(''):'<li class="sum">No saved flights yet.</li>'}
 const nTime=s=>s=='PERM'?'PERM':s?s.slice(4,6)+'/'+s.slice(2,4)+' '+s.slice(6,8)+':'+s.slice(8,10)+'Z':'';
 const hl=s=>esc(s).replace(/\b(CLSD|CLOSED|U\/S|UNSERVICEABLE|NOT AVBL|UNAVBL|WIP|ACT)\b/g,'<mark class="x">$1</mark>').replace(/\b(RWY|TWY|ILS|LOC|GP|VOR|DME|NDB|RNAV|RNP|GNSS|GPS|OBST|CRANE|ED-R|TRA|TMZ|RMZ|PJE|PAPI|LGT)\b/g,'<mark>$1</mark>');
 
@@ -978,7 +1052,7 @@ function sheetText(){
 
 /* ---------- Views, events ---------- */
 const SHARE_RE=/^#b-([a-z0-9]{6,16})$/;
-function route(){const s=location.hash=='#settings';document.body.classList.toggle('set',s);$('navSet').classList.toggle('on',s);if(s)window.scrollTo(0,0);const m=location.hash.match(SHARE_RE);if(m&&SHARED!==m[1])openShared(m[1])}
+function route(){const s=location.hash=='#settings',a=location.hash=='#account';document.body.classList.toggle('set',s);document.body.classList.toggle('acc',a);$('navSet').classList.toggle('on',s);$('navAcc').classList.toggle('on',a);if(a)window.scrollTo(0,0);if(s)window.scrollTo(0,0);const m=location.hash.match(SHARE_RE);if(m&&SHARED!==m[1])openShared(m[1])}
 function clean(s){
  if(!['VFR','IFR'].includes(s.rules))s.rules='VFR';if(!['delpa','own'].includes(s.ac))s.ac='delpa';if(!['55','65','75'].includes(String(s.f_pwr)))s.f_pwr='65';
  s.nhide=s.nhide&&typeof s.nhide=='object'?s.nhide:{};s.chk=s.chk&&typeof s.chk=='object'?s.chk:{};
@@ -1031,6 +1105,7 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change',themeLabe
 function start(d){
  loadLocal(d);
  build();sync();render();route();envRO.observe($('env'));themeLabel();loadAirports();
+ renderAcc();if(ACCT&&!SHARED&&!TESTMODE)pull().catch(e=>{SYNC.txt='Not synced: '+String(e.message).replace(/\.+$/,'')+'.';renderAcc()});
  window.claude?.hot?.snapshot?.(()=>S);
 }
 window.addEventListener('hashchange',route);
@@ -1051,14 +1126,25 @@ $('wxLoad').addEventListener('click',loadWx);$('nLoad').addEventListener('click'
 $('alUse').addEventListener('click',()=>{const W2=aloftWind(S.aloft);if(!W2)return;S.f_wind=Math.round(W2.comp);sync();save();render()});
 $('connTest').addEventListener('click',async()=>{const m=$('connMsg');m.textContent='Testing…';try{const j=await px('/');m.textContent='Proxy OK · NOTAMs from '+(CONN.arUser&&CONN.arPass?'autorouter':'the FAA')+(j.faa?' · FAA key set':' · no FAA key in the worker')+'.'}catch(e){m.textContent='Proxy not reachable: '+String(e.message).replace(/\.+$/,'')+'.'}});
 $('connForget').addEventListener('click',()=>{CONN.arUser='';CONN.arPass='';CONN.arToken='';CONN.arExp=0;saveC();sync();$('connMsg').textContent='Login removed from this browser.'});
+const accRun=(msgId,fn)=>async()=>{const m=$(msgId);m.textContent='…';try{const r=await fn();m.textContent=r||''}catch(e){m.textContent=String(e.message).replace(/^./,c=>c.toUpperCase()).replace(/\.+$/,'')+'.'}};
+$('a_in').addEventListener('click',accRun('accMsg',async()=>{await signIn($('a_email').value,$('a_pw').value);$('a_pw').value='';return''}));
+$('a_reg').addEventListener('click',accRun('accMsg',async()=>{if(!$('a_inv').value.trim())throw new Error('enter the invite code to create an account');await signIn($('a_email').value,$('a_pw').value,$('a_inv').value.trim());$('a_pw').value='';$('a_inv').value='';return''}));
+$('a_sync').addEventListener('click',accRun('syncTxt',async()=>{await pull();return SYNC.txt}));
+$('a_out').addEventListener('click',()=>signOut());
+$('fl_save').addEventListener('click',accRun('flMsg',async()=>{const n=$('fl_name').value.trim()||flName();await saveFlightAs(n);$('fl_name').value='';return'Saved as “'+n+'”.'}));
+$('flList').addEventListener('click',e=>{const o=e.target.closest('[data-fo]'),d=e.target.closest('[data-fd]');
+ if(o)accRun('flMsg',async()=>{await openFlight(o.dataset.fo);return''})();
+ if(d){if(d.dataset.armed){accRun('flMsg',async()=>{await deleteFlight(d.dataset.fd);return'Deleted.'})()}else{d.dataset.armed='1';d.textContent='Sure?';setTimeout(()=>{delete d.dataset.armed;d.textContent='Delete'},4000)}}});
+$('a_chpw').addEventListener('click',accRun('pwMsg',async()=>{await changePw($('a_pw0').value,$('a_pw1').value);$('a_pw0').value=$('a_pw1').value='';return'Password changed. Other devices are signed out.'}));
 $('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(sheetText());$('toast').textContent='Briefing copied.'}catch(err){$('toast').textContent='Copying was not allowed.'}setTimeout(()=>$('toast').textContent='',3000)});
 const twoStep=(btn,label,fn)=>{let armed=false;btn.addEventListener('click',()=>{if(!armed){armed=true;btn.textContent='Sure? Click again';setTimeout(()=>{armed=false;btn.textContent=label},4000);return}armed=false;btn.textContent=label;fn()})};
 twoStep($('reset'),'Clear flight data',()=>{try{localStorage.removeItem(KEY)}catch(e){}S=clean(DEF());['dep','dst'].forEach(k=>{if(apOf(k))newAirport(k)});sync();render()});
 twoStep($('setReset'),'Restore defaults',()=>{PS=Object.assign({},SDEF);saveS();sync();render()});
+twoStep($('a_del'),'Delete account',accRun('pwMsg',async()=>{if(!$('a_pw0').value)throw new Error('enter your current password to delete the account');await deleteAccount($('a_pw0').value);$('a_pw0').value='';return'Account deleted.'}));
 /* Test hook for tests.html: read access to state and the calculation functions */
 window.__wnpfa={get S(){return S},set S(v){S=v},get PS(){return PS},set PS(v){PS=v},get AP(){return AP},
  DEF,SDEF,DELPA,CH,CR,chartFull,parseMetar,parseTaf,catOf,apCat,evalWx,minima,fuel,wb,inPoly,perf,sunEl,nightInfo,
- fplText,fplNeed,pilotCheck,acoaGen,splitN,catN,nGroups,firAuto,firList,qPos,nWhy,segNM,applyWx,applyNotams,loadNotams,loadWx,lvlFor,brg,aloftUrl,aloftParse,aloftWind,loadAloft,get CONN(){return CONN},set CONN(v){CONN=v},rwyEnds,autoRwy,clean,acFind,render,sheetText};
+ fplText,fplNeed,pilotCheck,acoaGen,splitN,catN,nGroups,firAuto,firList,qPos,nWhy,segNM,applyWx,applyNotams,loadNotams,loadWx,lvlFor,brg,aloftUrl,aloftParse,aloftWind,loadAloft,get CONN(){return CONN},set CONN(v){CONN=v},get ACCT(){return ACCT},set ACCT(v){ACCT=v;saveA()},get FLIGHTS(){return FLIGHTS},clearSync(){clearTimeout(SYNC.timer);SYNC.dirty={}},deriveKey,encConn,decConn,signIn,pull,flushSync,markLocal,signOut,saveFlightAs,openFlight,deleteFlight,changePw,deleteAccount,renderAcc,rwyEnds,autoRwy,clean,acFind,render,sheetText};
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
 }
 </script>

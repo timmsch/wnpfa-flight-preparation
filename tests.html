@@ -23,7 +23,7 @@ iframe{position:absolute;left:-9999px;width:1200px;height:900px;border:0}
 <p>Loads <code style="color:inherit">index.html</code> in a hidden frame and checks the calculations against hand-computed values. Serve the folder over HTTP (for example <code style="color:inherit">python -m http.server</code>) and open <code style="color:inherit">tests.html</code>.</p>
 <div id="summary">Running…</div>
 <table><tbody id="out"></tbody></table>
-<iframe id="app" src="index.html" title="App under test"></iframe>
+<iframe id="app" src="index.html?test" title="App under test"></iframe>
 <script>
 'use strict';
 const T=[];let group='';
@@ -38,7 +38,7 @@ const p2=n=>String(n).padStart(2,'0');
 /* datetime-local value for a UTC instant, so time-dependent tests work in any time zone */
 const localInput=ms=>{const d=new Date(ms);return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())+'T'+p2(d.getHours())+':'+p2(d.getMinutes())};
 let W,FD;
-function reset(){W.CONN={proxy:'',arUser:'',arPass:'',arToken:'',arExp:0};W.S=W.clean(W.DEF());W.PS=Object.assign({},W.SDEF);W.S.light='day';W.S.etd=localInput(Date.UTC(2026,11,9,10,0))}
+function reset(){W.ACCT=null;W.CONN={proxy:'',arUser:'',arPass:'',arToken:'',arExp:0};W.S=W.clean(W.DEF());W.PS=Object.assign({},W.SDEF);W.S.light='day';W.S.etd=localInput(Date.UTC(2026,11,9,10,0))}
 
 /* ================= Tests ================= */
 describe('POH charts (D-ELPA)',()=>{
@@ -262,6 +262,54 @@ describe('Live data: winds aloft',()=>{
    has(W.sheetText(),'Model wind 850 hPa');btn.click();ok(W.S.f_wind<=-28&&W.S.f_wind>=-30,'f_wind '+W.S.f_wind)}finally{fw.fetch=o}});
 });
 
+
+describe('Accounts',()=>{
+ const R=(d,ok=true,status=200)=>Promise.resolve({ok,status,json:async()=>d});
+ /* fake server: routes by "METHOD /path", records calls */
+ const server=routes=>{const fw=document.getElementById('app').contentWindow,o=fw.fetch,calls=[];
+  fw.fetch=(u,i={})=>{const path=new URL(String(u)).pathname,k=(i.method||'GET')+' '+path;calls.push({k,i,b:i.body?JSON.parse(i.body):undefined});
+   const h=routes[k]||Object.entries(routes).find(([r])=>r.endsWith('*')&&k.startsWith(r.slice(0,-1)))?.[1];return h?R(...[].concat(h(calls[calls.length-1]))):R({error:'not found'},false,404)};
+  return{calls,done:()=>{fw.fetch=o}}};
+ const setup=()=>{W.CONN={proxy:'https://p.example',arUser:'me@ar.de',arPass:'s3cr3t-autorouter',arToken:'',arExp:0};localStorage.removeItem('wnpfa-at')};
+ test('The live-data connection is encrypted with a key from the account password',async()=>{
+  const k=await W.deriveKey('correct horse','a@b.de'),e=await W.encConn({proxy:'https://p',arUser:'me',arPass:'s3cr3t-autorouter'},k);
+  ok(!JSON.stringify(e).includes('s3cr3t'),'plaintext in ciphertext');eq(await W.decConn(e,k),{proxy:'https://p',arUser:'me',arPass:'s3cr3t-autorouter'});
+  let bad=false;try{await W.decConn(e,await W.deriveKey('other password','a@b.de'))}catch(x){bad=true}ok(bad,'wrong key decrypted')});
+ test('Create account: invite sent, session kept without the password, local data uploaded encrypted',async()=>{setup();
+  const m=server({'POST /auth/register':()=>({token:'T1',email:'a@b.de',expires:Date.now()+1e9}),'GET /data':()=>({settings:null,flight:null,conn:null,at:{},flights:[]}),'PUT /data':()=>({ok:true})});
+  try{await W.signIn('A@b.de','correct horse','fly-safe');const reg=m.calls[0];eq([reg.k,reg.b.invite,reg.b.email],['POST /auth/register','fly-safe','a@b.de']);
+   eq(W.ACCT.token,'T1');ok(!JSON.stringify(W.ACCT).includes('correct horse')&&!localStorage.getItem('wnpfa-acct').includes('correct horse'),'password stored');
+   const put=m.calls.find(c=>c.k=='PUT /data');ok(put,'no upload');eq(Object.keys(put.b).sort(),['conn','flight','settings']);ok(!JSON.stringify(put.b).includes('s3cr3t'),'autorouter password sent in clear');
+   eq(put.i.headers.authorization,'Bearer T1');eq(FD.getElementById('navAcc').textContent,'Account')}finally{m.done()}});
+ test('Sign in on another device: newer settings, flight and connection from the account win',async()=>{setup();localStorage.setItem('wnpfa-at',JSON.stringify({settings:1000,flight:1000}));
+  const key=await W.deriveKey('correct horse','a@b.de'),conn=await W.encConn({proxy:'https://p.example',arUser:'cloud@ar.de',arPass:'pw2'},key);
+  const m=server({'POST /auth/login':()=>({token:'T2',email:'a@b.de',expires:Date.now()+1e9}),'GET /data':()=>({settings:Object.assign({},W.SDEF,{vfrCeil:'2200'}),flight:Object.assign(W.DEF(),{dep:'EDTY',dst:'EDDS'}),conn,at:{settings:2000,flight:2000,conn:2000},flights:[{id:'abc123',name:'Bodensee',route:'EDDS–EDNY',at:2000}]}),'PUT /data':()=>({ok:true})});
+  try{await W.signIn('a@b.de','correct horse');eq([W.PS.vfrCeil,W.S.dep,W.CONN.arUser,W.CONN.arPass],['2200','EDTY','cloud@ar.de','pw2']);
+   ok(!m.calls.some(c=>c.k=='PUT /data'),'uploaded although the account was newer');has(FD.getElementById('flList').textContent,'Bodensee')}finally{m.done()}});
+ test('Newer local data is kept and uploaded instead',async()=>{setup();localStorage.setItem('wnpfa-at',JSON.stringify({settings:9e12}));W.PS.vfrCeil='1800';
+  const m=server({'GET /data':()=>({settings:Object.assign({},W.SDEF,{vfrCeil:'2200'}),at:{settings:2000},flights:[]}),'PUT /data':()=>({ok:true})});
+  try{W.ACCT={email:'a@b.de',token:'T',key:await W.deriveKey('correct horse','a@b.de')};await W.pull();eq(W.PS.vfrCeil,'1800');eq(m.calls.find(c=>c.k=='PUT /data').b.settings.vfrCeil,'1800')}finally{m.done()}});
+ test('A change is sent once, only the changed part',async()=>{setup();const m=server({'PUT /data':()=>({ok:true})});
+  try{W.ACCT={email:'a@b.de',token:'T',key:await W.deriveKey('correct horse','a@b.de')};W.markLocal('settings');W.markLocal('settings');await W.flushSync();
+   const puts=m.calls.filter(c=>c.k=='PUT /data');eq(puts.length,1);eq(Object.keys(puts[0].b),['settings']);has(FD.getElementById('syncTxt').textContent,'Synced')}finally{m.done()}});
+ test('Saved flights: save under a name, open, delete',async()=>{setup();let list=[];
+  const m=server({'PUT /data/flights/*':c=>{const id=c.k.split('/').pop();list=[{id,name:c.b.name,route:'EDDS–EDNY',at:Date.now()}];return{ok:true,flights:list}},
+   'GET /data/flights/*':()=>({id:'x',name:'Bodensee',flight:Object.assign(W.DEF(),{dep:'EDMA'})}),'DELETE /data/flights/*':()=>({ok:true,flights:[]}),'PUT /data':()=>({ok:true})});
+  try{W.ACCT={email:'a@b.de',token:'T',key:await W.deriveKey('correct horse','a@b.de')};const id=await W.saveFlightAs('Bodensee');
+   const c=m.calls[0];eq([c.b.name,c.b.flight.dep],['Bodensee','EDDS']);ok(/^[a-z0-9]{9}$/.test(id),'id '+id);has(FD.getElementById('flList').textContent,'Bodensee');
+   await W.saveFlightAs('Bodensee');eq(m.calls[1].k,'PUT /data/flights/'+id,'same name overwrites');
+   await W.openFlight(id);eq(W.S.dep,'EDMA');await W.deleteFlight(id);eq(W.FLIGHTS,[]);has(FD.getElementById('flList').textContent,'No saved flights')}finally{m.done();FD.defaultView.location.hash=''}});
+ test('An ended session signs out with a message; sign out removes the session from this device',async()=>{setup();
+  const m=server({'GET /data':()=>[{error:'Session expired. Sign in again.'},false,401],'POST /auth/logout':()=>({ok:true})});
+  try{W.ACCT={email:'a@b.de',token:'T',key:'k'};let err='';try{await W.pull()}catch(e){err=e.message}has(err,'Session expired');eq(W.ACCT,null);has(FD.getElementById('accMsg').textContent,'Signed out');
+   W.ACCT={email:'a@b.de',token:'T',key:'k'};await W.signOut();eq([W.ACCT,localStorage.getItem('wnpfa-acct')],[null,null]);eq(FD.getElementById('navAcc').textContent,'Sign in')}finally{m.done()}});
+ test('Changes made while signed out do not override the account (e.g. typing the server URL on a new device)',async()=>{setup();localStorage.removeItem('wnpfa-at');W.ACCT=null;W.markLocal('conn');W.markLocal('settings');
+  eq(localStorage.getItem('wnpfa-at'),null)});
+ test('Changing the password re-encrypts the connection with the new key',async()=>{setup();const m=server({'POST /auth/password':()=>({ok:true})});
+  try{W.ACCT={email:'a@b.de',token:'T',key:await W.deriveKey('correct horse','a@b.de')};await W.changePw('correct horse','new long password');
+   const b=m.calls[0].b,nk=await W.deriveKey('new long password','a@b.de');eq([b.password,b.newPassword],['correct horse','new long password']);eq((await W.decConn(b.conn,nk)).arPass,'s3cr3t-autorouter');eq(W.ACCT.key,nk)}finally{m.done()}});
+});
+
 /* ================= Runner ================= */
 async function run(){
  const fr=document.getElementById('app');
@@ -269,7 +317,7 @@ async function run(){
  W=fr.contentWindow.__wnpfa;FD=fr.contentDocument;
  const out=document.getElementById('out');let pass=0,fail=0,rows='';
  /* tests change the app's saved data; keep the user's own and put it back afterwards */
- const KEEP=['wnpfa-v2','wnpfa-settings','wnpfa-conn'],kept=KEEP.map(k=>localStorage.getItem(k));const CONN0=W.CONN;
+ const KEEP=['wnpfa-v2','wnpfa-settings','wnpfa-conn','wnpfa-acct','wnpfa-at'],kept=KEEP.map(k=>localStorage.getItem(k));const CONN0=W.CONN,ACCT0=W.ACCT;
  const e=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
  if(!W){document.getElementById('summary').textContent='App did not load: serve this folder over HTTP.';document.getElementById('summary').className='fail';return}
  for(const t of T){
@@ -278,7 +326,7 @@ async function run(){
   try{await t.fn();pass++;rows+='<tr class="pass"><td>pass</td><td>'+e(t.name)+'</td></tr>'}
   catch(err){fail++;rows+='<tr class="fail"><td>FAIL</td><td>'+e(t.name)+'<br><code>'+e(err instanceof Fail?err.message:(err.stack||err))+'</code></td></tr>'}
  }
- KEEP.forEach((k,i)=>{if(kept[i]==null)localStorage.removeItem(k);else localStorage.setItem(k,kept[i])});W.CONN=CONN0;
+ KEEP.forEach((k,i)=>{if(kept[i]==null)localStorage.removeItem(k);else localStorage.setItem(k,kept[i])});W.clearSync();W.CONN=CONN0;W.ACCT=ACCT0;W.renderAcc();
  out.innerHTML=rows;
  const s=document.getElementById('summary');s.textContent=pass+' passed, '+fail+' failed';s.className=fail?'fail':'pass';
  document.body.dataset.result=fail?'fail':'pass';document.title=(fail?'FAIL':'PASS')+' · WNPFA tests';

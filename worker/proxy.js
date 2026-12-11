@@ -6,12 +6,19 @@
  * Settings (Workers → your worker → Settings → Variables and Secrets):
  *   FAA_CLIENT_ID, FAA_CLIENT_SECRET  secrets from api.faa.gov, used when no autorouter login is sent
  *   ALLOWED_ORIGINS                   optional, comma-separated; default https://timmsch.github.io
+ *   ACCOUNTS                          KV namespace binding for user accounts (optional)
+ *   INVITE_CODE                       secret; needed to create an account (invite-only)
  *
  * Routes:
  *   GET  /wx?ids=EDDS,EDNY      → {metar:{EDDS:'METAR …'}, taf:{EDDS:'TAF …'}}
  *   POST /notams                 body {locations:['EDDS','EDGG'], autorouter?:{user,pass,token}}
  *                                → {source, notams:[{id, ad, txt}], token?, expires_in?, warning?}
- *   GET  /                       → {ok:true, faa:boolean}
+ *   GET  /                       → {ok:true, faa:boolean, accounts:boolean}
+ *   Accounts (Authorization: Bearer <session token> unless noted):
+ *   POST /auth/register {email,password,invite} · POST /auth/login {email,password} → {token,email,expires}
+ *   POST /auth/logout · POST /auth/password {password,newPassword,conn?} · POST /auth/delete {password}
+ *   GET  /data → {settings,flight,conn,at,flights:[{id,name,route,at}]} · PUT /data {settings?,flight?,conn?}
+ *   GET|PUT|DELETE /data/flights/<id>   one saved flight {name,flight}
  */
 const AWC = 'https://aviationweather.gov/api/data/';
 const AR = 'https://api.autorouter.aero/v1.0/';
@@ -142,10 +149,112 @@ export async function wx(ids) {
   return { metar, taf, at: Date.now() };
 }
 
+
+/* ---------- Accounts (Cloudflare KV) ---------- */
+const enc = new TextEncoder();
+const b64 = u8 => btoa(String.fromCharCode(...u8)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const rnd = n => b64(crypto.getRandomValues(new Uint8Array(n)));
+const hex = buf => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+const sha = async s => hex(await crypto.subtle.digest('SHA-256', enc.encode(s)));
+const MAXBODY = 1_000_000, SESSION_DAYS = 30, MAX_FAILS = 10, FAIL_TTL = 900, MAX_FLIGHTS = 200;
+export async function pwHash(pw, salt, iter) {
+  const k = await crypto.subtle.importKey('raw', enc.encode(pw), 'PBKDF2', false, ['deriveBits']);
+  return b64(new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode(salt), iterations: iter }, k, 256)));
+}
+const same = (a, b) => { if (typeof a != 'string' || typeof b != 'string' || a.length != b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; };
+const normEmail = e => String(e || '').trim().toLowerCase();
+const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/;
+function kv(env) { if (!env.ACCOUNTS) throw new HttpError(501, 'Accounts are not set up in the worker (KV binding ACCOUNTS missing).'); return env.ACCOUNTS; }
+async function body(req) {
+  const t = await req.text(); if (t.length > MAXBODY) throw new HttpError(413, 'Too much data.');
+  try { return t ? JSON.parse(t) : {}; } catch { throw new HttpError(400, 'Body must be JSON.'); }
+}
+async function newSession(env, u) {
+  const K = kv(env), token = rnd(32), exp = Date.now() + SESSION_DAYS * 864e5, key = 'sess:' + await sha(token);
+  await K.put(key, JSON.stringify({ uid: u.uid, email: u.email, exp }), { expirationTtl: SESSION_DAYS * 86400 });
+  /* remember the user's sessions, so a password change or account deletion can end them */
+  const list = ((await K.get('sessions:' + u.uid, 'json')) || []).filter(x => x.exp > Date.now()).slice(-49);
+  list.push({ key, exp }); await K.put('sessions:' + u.uid, JSON.stringify(list));
+  return { token, email: u.email, expires: exp };
+}
+async function session(req, env) {
+  const m = (req.headers.get('authorization') || '').match(/^Bearer\s+(\S+)$/);
+  if (!m) throw new HttpError(401, 'Not signed in.');
+  const key = 'sess:' + await sha(m[1]), s = await kv(env).get(key, 'json');
+  if (!s || s.exp < Date.now()) throw new HttpError(401, 'Session expired. Sign in again.');
+  return { ...s, key };
+}
+async function checkPw(env, email, pw) {
+  const K = kv(env), fk = 'fail:' + email, fails = +(await K.get(fk) || 0);
+  if (fails >= MAX_FAILS) throw new HttpError(429, 'Too many failed sign-ins. Try again in 15 minutes.');
+  const u = await K.get('user:' + email, 'json');
+  /* hash even for unknown e-mails, so the answer time does not reveal which accounts exist */
+  const ok = u ? same(await pwHash(String(pw || ''), u.salt, u.iter), u.hash) : (await pwHash(String(pw || ''), 'no-such-user', Math.min(100000, +env.PBKDF2_ITER || 100000)), false);
+  if (!ok) { await K.put(fk, String(fails + 1), { expirationTtl: FAIL_TTL }); throw new HttpError(401, 'E-mail or password is wrong.'); }
+  if (fails) await K.delete(fk);
+  return u;
+}
+const pwRule = pw => { if (typeof pw != 'string' || pw.length < 10) throw new HttpError(400, 'The password needs at least 10 characters.'); };
+async function setPw(u, pw, env) { u.salt = rnd(16); u.iter = Math.min(100000, +env.PBKDF2_ITER || 100000); u.hash = await pwHash(pw, u.salt, u.iter); }
+const flightMeta = (id, name, f, at) => ({ id, name: String(name || '').slice(0, 80) || 'Flight', route: f && typeof f == 'object' ? [f.dep, f.dst].filter(Boolean).join('–') : '', etd: f && f.etd || '', at });
+
+export async function accounts(req, env, path) {
+  const K = kv(env), m = req.method;
+  if (path == '/auth/register' && m == 'POST') {
+    const b = await body(req), email = normEmail(b.email);
+    if (!env.INVITE_CODE) throw new HttpError(403, 'Registration is closed.');
+    if (!same(String(b.invite || ''), String(env.INVITE_CODE))) throw new HttpError(403, 'The invite code is wrong.');
+    if (!EMAIL.test(email)) throw new HttpError(400, 'Enter a valid e-mail address.');
+    pwRule(b.password);
+    if (await K.get('user:' + email)) throw new HttpError(409, 'An account with this e-mail already exists. Sign in instead.');
+    const u = { uid: rnd(12), email, created: Date.now() }; await setPw(u, b.password, env);
+    await K.put('user:' + email, JSON.stringify(u));
+    return newSession(env, u);
+  }
+  if (path == '/auth/login' && m == 'POST') { const b = await body(req); return newSession(env, await checkPw(env, normEmail(b.email), b.password)); }
+  const s = await session(req, env), D = 'data:' + s.uid, FL = 'flights:' + s.uid, F = id => 'flight:' + s.uid + ':' + id;
+  if (path == '/auth/logout' && m == 'POST') { await K.delete(s.key); const ss = (await K.get('sessions:' + s.uid, 'json')) || []; await K.put('sessions:' + s.uid, JSON.stringify(ss.filter(x => x.key != s.key))); return { ok: true }; }
+  if (path == '/auth/password' && m == 'POST') {
+    const b = await body(req), u = await checkPw(env, s.email, b.password); pwRule(b.newPassword);
+    await setPw(u, b.newPassword, env); await K.put('user:' + s.email, JSON.stringify(u));
+    const ss = (await K.get('sessions:' + s.uid, 'json')) || [];
+    await Promise.all(ss.filter(x => x.key != s.key).map(x => K.delete(x.key))); await K.put('sessions:' + s.uid, JSON.stringify(ss.filter(x => x.key == s.key)));
+    if ('conn' in b) { const d = await K.get(D, 'json') || {}; d.conn = b.conn; d.at = Date.now(); await K.put(D, JSON.stringify(d)); }
+    return { ok: true };
+  }
+  if (path == '/auth/delete' && m == 'POST') {
+    const b = await body(req); await checkPw(env, s.email, b.password);
+    const list = await K.get(FL, 'json') || [], ss = (await K.get('sessions:' + s.uid, 'json')) || [];
+    await Promise.all([...list.map(f => K.delete(F(f.id))), ...ss.map(x => K.delete(x.key)), K.delete('sessions:' + s.uid), K.delete(FL), K.delete(D), K.delete('user:' + s.email), K.delete(s.key)]);
+    return { ok: true };
+  }
+  if (path == '/data' && m == 'GET') { const d = await K.get(D, 'json') || {}; return { settings: d.settings ?? null, flight: d.flight ?? null, conn: d.conn ?? null, at: d.at || {}, flights: await K.get(FL, 'json') || [] }; }
+  if (path == '/data' && m == 'PUT') {
+    const b = await body(req), d = await K.get(D, 'json') || {}, now = Date.now(); d.at = d.at || {};
+    ['settings', 'flight', 'conn'].forEach(k => { if (k in b) { d[k] = b[k]; d.at[k] = now; } });
+    await K.put(D, JSON.stringify(d)); return { ok: true, at: d.at };
+  }
+  const fm = path.match(/^\/data\/flights\/([A-Za-z0-9_-]{6,40})$/);
+  if (fm) {
+    const id = fm[1], list = await K.get(FL, 'json') || [];
+    if (m == 'GET') { const f = await K.get(F(id), 'json'); if (!f) throw new HttpError(404, 'Flight not found.'); return f; }
+    if (m == 'PUT') {
+      const b = await body(req); if (!b.flight || typeof b.flight != 'object') throw new HttpError(400, 'No flight data.');
+      const i = list.findIndex(f => f.id == id); if (i < 0 && list.length >= MAX_FLIGHTS) throw new HttpError(400, 'Too many saved flights. Delete some first.');
+      const meta = flightMeta(id, b.name, b.flight, Date.now());
+      await K.put(F(id), JSON.stringify({ ...meta, flight: b.flight }));
+      if (i < 0) list.unshift(meta); else list[i] = meta;
+      await K.put(FL, JSON.stringify(list)); return { ok: true, flights: list };
+    }
+    if (m == 'DELETE') { await K.delete(F(id)); const l2 = list.filter(f => f.id != id); await K.put(FL, JSON.stringify(l2)); return { ok: true, flights: l2 }; }
+  }
+  throw new HttpError(404, 'Not found');
+}
+
 function cors(req, env) {
   const allowed = String(env.ALLOWED_ORIGINS || 'https://timmsch.github.io').split(',').map(s => s.trim()).filter(Boolean);
   const o = req.headers.get('origin') || '';
-  return { ok: allowed.includes(o), h: { 'access-control-allow-origin': o, 'access-control-allow-methods': 'GET, POST, OPTIONS', 'access-control-allow-headers': 'content-type', 'access-control-max-age': '86400', vary: 'origin' } };
+  return { ok: allowed.includes(o), h: { 'access-control-allow-origin': o, 'access-control-allow-methods': 'GET, POST, PUT, DELETE, OPTIONS', 'access-control-allow-headers': 'content-type, authorization', 'access-control-max-age': '86400', vary: 'origin' } };
 }
 const json = (data, status, h) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...h } });
 
@@ -156,12 +265,13 @@ export default {
     if (req.method == 'OPTIONS') return new Response(null, { status: 204, headers: c.h });
     const url = new URL(req.url);
     try {
-      if (url.pathname == '/' && req.method == 'GET') return json({ ok: true, faa: !!(env.FAA_CLIENT_ID && env.FAA_CLIENT_SECRET) }, 200, c.h);
+      if (url.pathname == '/' && req.method == 'GET') return json({ ok: true, faa: !!(env.FAA_CLIENT_ID && env.FAA_CLIENT_SECRET), accounts: !!env.ACCOUNTS }, 200, c.h);
       if (url.pathname == '/wx' && req.method == 'GET') return json(await wx(url.searchParams.get('ids')), 200, c.h);
       if (url.pathname == '/notams' && req.method == 'POST') {
         const body = await req.json().catch(() => { throw new HttpError(400, 'Body must be JSON.'); });
         return json(await notams(body, env), 200, c.h);
       }
+      if (url.pathname.startsWith('/auth/') || url.pathname == '/data' || url.pathname.startsWith('/data/')) return json(await accounts(req, env, url.pathname), 200, c.h);
       return json({ error: 'Not found' }, 404, c.h);
     } catch (e) {
       return json({ error: e.message || String(e) }, e.status || 500, c.h);
