@@ -154,6 +154,19 @@ describe('Sun and night',()=>{
 describe('NOTAMs',()=>{
  const N='A0487/26 NOTAMN\nQ) EDGG/QMXLC/IV/M/A/000/999/4841N00913E005\nA) EDDS B) 2612050600 C) 2612202000\nE) TWY B CLSD.\n\nB1203/26 NOTAMN\nA) EDNY B) 2612080700 C) PERM\nE) RWY 24 PAPI U/S.';
  test('Split into NOTAMs with number, aerodrome, times and text',()=>{const n=W.splitN(N);eq(n.map(x=>[x.id,x.ad,x.b,x.c,x.e]),[['A0487/26','EDDS','2612050600','2612202000','TWY B CLSD.'],['B1203/26','EDNY','2612080700','PERM','RWY 24 PAPI U/S.']])});
+ test('Sorted by field A) into departure, destination, alternate and en route',()=>{
+  const ad=x=>({ad:x});
+  eq(['EDDS','edny','EDTY','EDGG','EDMA',''].map(x=>W.catN(ad(x),'EDDS','EDNY','EDTY')),['dep','dst','alt','enr','enr','enr'])});
+ test('Local flight (departure = destination) puts aerodrome NOTAMs under departure',()=>eq(W.catN({ad:'EDDS'},'EDDS','EDDS',''),'dep'));
+ test('Groups keep the order Departure, Destination, Alternate, En route with the aerodrome codes',()=>{
+  const g=W.nGroups(W.splitN(N+'\n\nC0981/26 NOTAMN\nA) EDGG B) 2612090800 C) 2612091600\nE) ED-R 132 ACT.'),{dep:'EDDS',dst:'EDNY',alt:'EDTY'});
+  eq(g.map(x=>[x.k,x.l,x.ic,x.ns.map(n=>n.id)]),[['dep','Departure','EDDS',['A0487/26']],['dst','Destination','EDNY',['B1203/26']],['alt','Alternate','EDTY',[]],['enr','En route','',['C0981/26']]])});
+ test('NOTAM section shows the four groups and no "NOTAM text" card; briefing and text export are grouped',()=>{W.S.nhide={};W.render();
+  eq([...FD.querySelectorAll('#nList .ngrp')].map(e=>e.dataset.cat),['dep','dst','alt','enr']);
+  eq([...FD.querySelectorAll('#nList .ngrp[data-cat="dst"] .notam')].length,2,'sample destination NOTAMs');
+  ok(![...FD.querySelectorAll('#notams h3')].some(h=>h.textContent=='NOTAM text'),'NOTAM text card still there');
+  const sh=FD.getElementById('sheet').textContent;['Departure EDDS','Destination EDNY','Alternate EDTY','En route'].forEach(x=>has(sh,x));
+  const t=W.sheetText();has(t,'Departure EDDS\n  A0487/26 EDDS:');has(t,'Alternate EDTY: none');has(t,'En route\n  C0981/26 EDGG:')});
  test('Old "not relevant" marks become hidden NOTAMs',()=>{const s=W.clean(Object.assign(W.DEF(),{nst:{'A1/26':'n','B2/26':'r'},nhide:{}}));eq([s.nhide,s.nst],[{'A1/26':true},undefined])});
 });
 

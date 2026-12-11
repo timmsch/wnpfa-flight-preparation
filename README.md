@@ -10,7 +10,8 @@ Everything lives in `index.html`: open it in a browser, no build step.
 
 - METAR/TAF decoding, flight category (VFR, MVFR, IFR, LIFR) and approach category
   (CAT I, II, IIIA–C), checked against personal minima in a ±1 h window around ETD/ETA.
-- NOTAM splitting and highlighting; NOTAMs not relevant to the flight can be hidden.
+- NOTAM splitting and highlighting, sorted into departure, destination, alternate and en route
+  by the aerodrome in field A); NOTAMs not relevant to the flight can be hidden.
 - Takeoff and landing distances for D-ELPA (Piper PA-28-181) from the POH charts,
   with surface, slope and safety factors.
 - Fuel plan with legal (Part-NCO) and personal reserves.
