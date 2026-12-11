@@ -57,8 +57,9 @@ autorouter serves the complete Eurocontrol EAD NOTAM database. API access has to
 enabled for your account first: open a support ticket at autorouter.aero and ask for
 API access. Then enter your autorouter e-mail and password in Settings → Live data.
 
-- The login is stored only in your browser (not in share links or the briefing) and is
-  sent only to your worker, which exchanges it for an access token.
+- The login is stored in your browser and, if you use an account, encrypted in it (see
+  above). It is never part of share links or the briefing, and is sent only to your
+  worker, which exchanges it for an access token.
 - The token (valid 1 hour) is kept by the app and reused, because autorouter allows at
   most 20 valid tokens per account.
 - If the login fails, the worker falls back to the FAA (if its key is set) and the app
