@@ -756,7 +756,7 @@ function render(){
  const PC=pilotCheck();$('fplNeedTxt').textContent=PC.need.length?'Flight plan required: '+PC.need.join('; ')+'.':'No flight plan required by SERA.4001(b) for this flight (check national rules and controlled airspace).';
  $('fpl_id').placeholder=acReg().replace('-','');$('fpl_type').placeholder=S.ac=='delpa'?'P28A':'';$('fpl_eq').placeholder=S.ac=='delpa'?'SDFGY/S':'e.g. SY/C';
  const all=Math.max(PC.lvl,...T.map(t=>t[3]));
- $('tiles').innerHTML=T.map(t=>'<a class="tile l'+t[3]+'" href="'+t[2]+'" aria-label="'+t[1]+': '+LV[t[3]]+'"><b>'+t[0]+'</b><i>'+t[1]+' · '+LV[t[3]]+'</i><small>'+esc(t[4])+'</small></a>').join('')+'<a class="res" href="#briefing">Result<small>jump to briefing</small></a>';
+ $('tiles').innerHTML=T.map(t=>'<a class="tile l'+t[3]+'" href="'+t[2]+'" aria-label="'+t[1]+': '+LV[t[3]]+'"><b>'+t[0]+'</b><i>'+t[1]+'</i><small>'+esc(t[4])+'</small></a>').join('')+'<a class="res" href="#briefing">Result<small>jump to briefing</small></a>';
  T.forEach(t=>{$('b'+t[0]).className='big l'+t[3]});
  LAST={wx,pd,pa,F,B,T,all,ns,rel,vis,hid,NI,PC};
  $('sheet').innerHTML=sheet(LAST);

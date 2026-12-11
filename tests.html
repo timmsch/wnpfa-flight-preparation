@@ -181,6 +181,13 @@ describe('Briefing',()=>{
   const d=FD;ok(!d.querySelector('#sheet img')&&!d.getElementById('xss2'),'HTML from user input was rendered');has(d.getElementById('sheet').textContent,'<img src=x id=xss>')});
 });
 
+describe('Annunciator tiles',()=>{
+ test('Tiles show only the area name; the status stays in colour and aria-label',()=>{W.render();
+  const ts=[...FD.querySelectorAll('#tiles a.tile')];eq(ts.length,5,'tile count');
+  eq(ts.map(a=>a.querySelector('i').textContent),['Weather','NOTAMs','Performance','Fuel','Aircraft']);
+  ts.forEach(a=>{ok(/^(Weather|NOTAMs|Performance|Fuel|Aircraft): (OK|Caution|No-go)$/.test(a.getAttribute('aria-label')),'aria-label '+a.getAttribute('aria-label'));ok(/\bl[012]\b/.test(a.className),'status class')})});
+});
+
 /* ================= Runner ================= */
 async function run(){
  const fr=document.getElementById('app');
