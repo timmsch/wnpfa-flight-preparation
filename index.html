@@ -133,7 +133,7 @@ svg text{font:13px Barlow,sans-serif;fill:var(--ink);paint-order:stroke;stroke:v
 .scroll{overflow-x:auto}
 details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
 .links{font-size:14px;color:var(--mut);margin-top:14px}
-.links a{margin-right:12px;white-space:nowrap}
+.links a{margin-right:12px;white-space:nowrap;display:inline-block}
 .foot{color:var(--mut);font-size:14px}
 body[data-rules=VFR] .ifr{display:none}
 body[data-rules=IFR] .vfr{display:none}
@@ -158,6 +158,9 @@ header .acl li span{color:inherit;font-size:15px}
 .res{display:grid;align-content:center;justify-items:center;padding:8px 12px;border-radius:8px;text-decoration:none;min-height:68px;background:var(--ink);color:var(--bg);font:700 26px/1 "Barlow Condensed",sans-serif}
 .res small{font:500 13px Barlow,sans-serif;margin-top:4px;opacity:.85}
 .hidn{margin-top:8px}
+.lbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 14px}
+.aloft{border-collapse:collapse;font-size:14px;width:100%}.aloft th,.aloft td{padding:5px 8px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+.notam .why{color:var(--mut,#6b7280);font-size:13px}
 .ngrp{margin-bottom:14px}.ncat{margin:0 0 8px;display:flex;gap:8px;align-items:baseline}
 .hidn .notam{opacity:.6}
 .share{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0 16px}
@@ -204,7 +207,8 @@ header .acl li span{color:inherit;font-size:15px}
 
 <main id="main">
 <section id="weather" class="band sec"><div class="wrap">
- <div class="sh"><span class="big" id="bW">W</span><div><h2>Weather</h2><p>Paste METAR and TAF. The app decodes them, sets the flight category and checks them against your minima in a window of ±1 h around ETD and ETA.</p></div></div>
+ <div class="sh"><span class="big" id="bW">W</span><div><h2>Weather</h2><p>Load METAR and TAF from aviationweather.gov through your data proxy, or paste them. The app decodes them, sets the flight category and checks them against your minima in a window of ±1 h around ETD and ETA.</p></div></div>
+ <div class="lbar"><button class="pri" id="wxLoad">Load METAR and TAF</button><span class="sum" id="wxSrc"></span></div>
  <div class="grid" id="wxCards"></div>
  <div class="grid" style="margin-top:16px">
   <div class="card vfr"><h3>VFR minima</h3><p id="vfrMinTxt" style="margin:0 0 6px"></p><p class="sum">Your personal minima and wind limits come from <a href="#settings">Settings</a>. SERA values (e.g. 5 km flight visibility, 1500 m ground visibility in a control zone) are the legal floor, not the target.</p></div>
@@ -213,17 +217,19 @@ header .acl li span{color:inherit;font-size:15px}
    <div class="fr"><label class="f"><span>Destination approach</span><select id="iDstT" data-k="iDstT"><option value="3d">3D (ILS, LPV)</option><option value="2d">2D (LNAV, VOR, NDB)</option></select></label><label class="f"><span>Destination DH/MDH ft</span><input id="iDstDH" data-k="iDstDH" inputmode="numeric"></label><label class="f"><span>Destination RVR/VIS m</span><input id="iDstV" data-k="iDstV" inputmode="numeric"></label></div>
    <div class="fr"><label class="f"><span>Alternate approach</span><select id="iAltT" data-k="iAltT"><option value="3d">3D (ILS, LPV)</option><option value="2d">2D (LNAV, VOR, NDB)</option></select></label><label class="f"><span>Alternate DH/MDH ft</span><input id="iAltDH" data-k="iAltDH" inputmode="numeric"></label><label class="f"><span>Alternate RVR/VIS m</span><input id="iAltV" data-k="iAltV" inputmode="numeric"></label></div>
    <p class="sum" id="planMin"></p></div>
+  <div class="card"><h3>Winds aloft (models)</h3><div class="lbar"><button id="alLoad">Load model forecast</button><button id="alUse" hidden>Use for fuel plan</button><span class="sum" id="alSrc"></span></div><div id="aloft"></div>
+   <p class="sum">ICON-D2, ICON-EU, ECMWF IFS and GFS from Open-Meteo at departure, midpoint and destination at the times of the flight, on the pressure level nearest the cruise altitude of the fuel plan.</p></div>
   <div class="card"><h3>Other weather products</h3><ul class="chk" id="chkW"></ul>
-   <div class="links">Sources: <a href="https://aviationweather.gov/data/metar/" target="_blank" rel="noopener">aviationweather.gov</a><a href="https://www.flugwetter.de" target="_blank" rel="noopener">flugwetter.de (DWD)</a><a href="https://www.dwd.de" target="_blank" rel="noopener">dwd.de</a></div></div>
+   <div class="links">Sources: <a href="https://aviationweather.gov/data/metar/" target="_blank" rel="noopener">aviationweather.gov</a><a href="https://www.flugwetter.de" target="_blank" rel="noopener">flugwetter.de (DWD)</a><a href="https://www.dwd.de" target="_blank" rel="noopener">dwd.de</a><a href="https://www.meteoswiss.admin.ch" target="_blank" rel="noopener">MeteoSwiss radar</a><a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo</a></div></div>
  </div>
 </div></section>
 
 <section id="notams" class="band sec"><div class="wrap">
- <div class="sh"><span class="big" id="bN">N</span><div><h2>NOTAMs</h2><p>Paste the NOTAM briefing. Each NOTAM is split out, sorted into departure, destination, alternate and en route by the aerodrome in field A), and key words are highlighted. Every NOTAM goes into the briefing unless you hide it as not relevant.</p></div></div>
+ <div class="sh"><span class="big" id="bN">N</span><div><h2>NOTAMs</h2><p>NOTAMs for departure, destination, alternate and the en-route FIRs are loaded from autorouter (Eurocontrol EAD) with your login from Settings, otherwise from the FAA. They are sorted by the aerodrome in field A) and key words are highlighted. NOTAMs not valid at flight time and en-route NOTAMs outside the route corridor are set aside; every other NOTAM goes into the briefing unless you hide it.</p></div></div>
  <div class="g2">
   <div><div id="nList"></div><p class="sum" id="nEmpty"></p></div>
   <div style="display:grid;gap:16px;align-content:start">
-   <div class="card"><h3>Paste NOTAMs</h3><textarea id="notams" data-k="notams" rows="4" spellcheck="false" aria-label="NOTAM briefing"></textarea><p class="sum">Split at NOTAM numbers (A1234/26) or blank lines, sorted by field A). Sample data.</p></div>
+   <div class="card"><h3>Load NOTAMs</h3><div class="lbar"><button class="pri" id="nLoad">Load NOTAMs</button></div><label class="f"><span>En-route FIRs</span><input id="nfir" data-k="nfir" spellcheck="false" autocomplete="off"></label><p class="sum" id="nSrc"></p></div>
    <div class="card"><h3>Checklist</h3><ul class="chk" id="chkN"></ul>
     <div class="links">Sources: <a href="https://aip.dfs.de" target="_blank" rel="noopener">DFS AIP</a><a href="https://www.ead.eurocontrol.int" target="_blank" rel="noopener">EAD Basic</a><a href="https://notams.aim.faa.gov/notamSearch/" target="_blank" rel="noopener">FAA NOTAM Search</a></div></div>
   </div>
@@ -315,6 +321,13 @@ header .acl li span{color:inherit;font-size:15px}
    <label class="f"><span>Safety factor landing</span><input data-s="sfLdg" id="s_sfLdg" inputmode="decimal"></label>
    <label class="f"><span>Maximum runway use %</span><input data-s="rwyUse" id="s_rwyUse" inputmode="numeric"></label>
    <label class="f"><span>Default takeoff flaps</span><select data-s="flaps" id="s_flaps"><option value="0">0°</option><option value="25">25°</option></select></label></div><p class="sum">UK CAA recommends 1.33 for takeoff and 1.43 for landing.</p></div>
+  <div class="card"><h3>Live data</h3>
+   <label class="f"><span>Data proxy URL</span><input data-c="proxy" id="c_proxy" inputmode="url" spellcheck="false" autocomplete="off" placeholder="https://wnpfa-proxy.example.workers.dev"></label>
+   <div class="fr"><label class="f"><span>autorouter e-mail (optional)</span><input data-c="arUser" id="c_arUser" type="email" autocomplete="username" spellcheck="false"></label>
+   <label class="f"><span>autorouter password</span><input data-c="arPass" id="c_arPass" type="password" autocomplete="current-password"></label></div>
+   <div class="fr"><label class="f"><span>En-route corridor NM</span><input data-s="corr" id="s_corr" inputmode="numeric"></label></div>
+   <p class="sum">With an autorouter login, NOTAMs come from autorouter (Eurocontrol EAD); without one, from the FAA. The login is stored only in this browser, is never part of a share link and is sent only to your proxy. Setup: worker/README.md in the repository.</p>
+   <p><button id="connTest">Test proxy</button> <button id="connForget">Forget login</button> <span class="sum" id="connMsg"></span></p></div>
   <div class="card"><h3>Saved</h3><p id="setInfo" class="sum"></p><p><a href="#weather" class="tag" style="padding:10px 14px;display:inline-block;text-decoration:none">Back to flight</a> <button id="setReset">Restore defaults</button></p></div>
  </div>
 </div></section>
@@ -343,7 +356,7 @@ function chartFull(k,pa,oat,mass,hw){
  return{d,steps:r};
 }
 const AF=[['o_reg','Registration'],['o_bew','Empty mass kg'],['o_bewArm','Empty-mass arm m'],['o_front','Arm front seats m'],['o_rear','Arm rear seats m'],['o_bag','Arm baggage m'],['o_fuelArm','Arm fuel m'],['o_mtow','MTOM kg'],['o_mlw','Max landing mass kg'],['o_cap','Usable fuel L'],['o_dens','Fuel density kg/L'],['o_xw','Demonstrated crosswind kt'],['o_to','Takeoff 15 m at MSL ISA, m'],['o_ld','Landing 15 m at MSL ISA, m'],['o_vr','Vr kt'],['o_vref','Vref kt']];
-const SDEF={vfrCeil:1500,vfrVis:5000,nCeil:2500,nVis:8000,ifrAddH:0,ifrAddV:0,maxWind:25,maxGust:30,maxXw:15,maxTw:5,resDay:45,resNight:60,resIfr:45,cont:5,minLand:45,sfTo:1.33,sfLdg:1.43,rwyUse:80,flaps:'0'};
+const SDEF={vfrCeil:1500,vfrVis:5000,nCeil:2500,nVis:8000,ifrAddH:0,ifrAddV:0,maxWind:25,maxGust:30,maxXw:15,maxTw:5,resDay:45,resNight:60,resIfr:45,cont:5,minLand:45,sfTo:1.33,sfLdg:1.43,rwyUse:80,flaps:'0',corr:10};
 const DEF=()=>({rules:'VFR',ac:'delpa',dep:'EDDS',dst:'EDNY',alt:'EDTY',etd:'2026-12-09T11:00',
  m_dep:'METAR EDDS 090950Z 24012G22KT 9999 FEW030 SCT045 06/01 Q1015 NOSIG',
  t_dep:'TAF EDDS 090800Z 0909/1015 24012KT 9999 SCT035 TEMPO 0912/0918 25018G30KT 6000 -SHRA BKN020 BECMG 0920/0923 4000 BR BKN008',
@@ -352,7 +365,7 @@ const DEF=()=>({rules:'VFR',ac:'delpa',dep:'EDDS',dst:'EDNY',alt:'EDTY',etd:'202
  m_alt:'METAR EDTY 090950Z 25010KT 9999 SCT040 05/00 Q1015',t_alt:'',
  iDepDH:200,iDepV:550,iDstT:'3d',iDstDH:200,iDstV:550,iAltT:'2d',iAltDH:450,iAltV:1500,
  notams:'A0487/26 NOTAMN\nQ) EDGG/QMXLC/IV/M/A/000/999/4841N00913E005\nA) EDDS B) 2612050600 C) 2612202000\nE) TWY B BTN TWY B3 AND B5 CLSD DUE TO WIP.\n\nA0512/26 NOTAMN\nQ) EDMM/QIGAS/I/BO/A/000/999/4740N00932E005\nA) EDNY B) 2612080700 C) 2612121600\nE) ILS RWY 24 GP U/S. LOC AVBL.\n\nB1203/26 NOTAMN\nQ) EDMM/QOBCE/IV/M/A/000/015/4739N00930E001\nA) EDNY B) 2612010000 C) 2612312359\nE) OBST CRANE ERECTED 4739.12N 00929.80E, 350FT AGL, 1720FT AMSL, LGT.\n\nC0981/26 NOTAMN\nQ) EDGG/QRRCA/IV/BO/W/000/055/4831N00932E010\nA) EDGG B) 2612090800 C) 2612091600\nE) ED-R 132 ACT.\nF) GND G) 5500FT AMSL',
- nhide:{'A0487/26':true},
+ nhide:{'A0487/26':true},nsrc:{src:'sample'},nfir:'',aloft:null,wxsrc:null,
  pic:'',pob:1,fpl_st:'none',fpl_lvl:'VFR',fpl_id:'',fpl_type:'',fpl_eq:'',fpl_route:'DCT',
  acoa:'',enr:'',
  p_dep_elev:1276,p_dep_rwy:'25',p_dep_hdg:252,p_dep_len:3345,p_dep_surf:'asph',p_dep_slope:0,p_dep_oat:'',p_dep_qnh:'',p_dep_poh:'',p_dep_flaps:'',p_dep_man:false,
@@ -590,6 +603,76 @@ function splitN(txt){
 const NCAT=[['dep','Departure'],['dst','Destination'],['alt','Alternate'],['enr','En route']];
 function catN(n,dep,dst,alt){const a=(n.ad||'').toUpperCase();if(a){for(const [k,v] of [['dep',dep],['dst',dst],['alt',alt]])if(a===(v||'').trim().toUpperCase())return k}return'enr'}
 const nGroups=(list,S)=>NCAT.map(([k,l])=>({k,l,ic:k=='enr'?'':(S[k]||'').trim().toUpperCase(),ns:list.filter(n=>catN(n,S.dep,S.dst,S.alt)===k)}));
+/* ---------- Live data: data proxy (aviationweather.gov, autorouter, FAA) and Open-Meteo ---------- */
+const CKEY='wnpfa-conn';let CONN={proxy:'',arUser:'',arPass:'',arToken:'',arExp:0};
+try{const c=JSON.parse(localStorage.getItem(CKEY)||'null');if(c&&typeof c=='object')CONN=Object.assign(CONN,c)}catch(e){}
+const saveC=()=>{try{localStorage.setItem(CKEY,JSON.stringify(CONN))}catch(e){}};
+const FIRS={ED:['EDGG','EDMM','EDWW'],ET:['EDGG','EDMM','EDWW'],LS:['LSAS'],LO:['LOVV'],LK:['LKAA'],EP:['EPWW'],EH:['EHAA'],EB:['EBBU'],EL:['EBBU'],LF:['LFFF','LFEE','LFMM','LFRR','LFBB'],LI:['LIMM','LIRR','LIBB'],EK:['EKDK'],LJ:['LJLA'],LH:['LHCC'],LZ:['LZBB'],EG:['EGTT','EGPX'],EI:['EISN'],ES:['ESAA'],EN:['ENOR'],EF:['EFIN'],LD:['LDZO'],LE:['LECM','LECB']};
+/* FIRs for en-route NOTAMs: typed list, else from the countries of departure, destination and alternate */
+function firAuto(s){const o=[];[s.dep,s.dst,s.alt].forEach(x=>(FIRS[(x||'').toUpperCase().slice(0,2)]||[]).forEach(f=>{if(!o.includes(f))o.push(f)}));return o}
+const firList=s=>{const m=(s.nfir||'').toUpperCase().match(/\b[A-Z]{4}\b/g);return m&&m.length?[...new Set(m)]:firAuto(s)};
+/* Q) line position, e.g. 4841N00913E005 → 48°41'N 009°13'E, radius 5 NM */
+function qPos(txt){const m=(txt||'').match(/\bQ\)[^\n]*\/(\d{2})(\d{2})([NS])(\d{3})(\d{2})([EW])(\d{3})?/);return m?{lat:(+m[1]+m[2]/60)*(m[3]=='S'?-1:1),lon:(+m[4]+m[5]/60)*(m[6]=='W'?-1:1),r:m[7]!=null?+m[7]:0}:null}
+const nT=s=>{const m=(s||'').match(/^(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})$/);return m?Date.UTC(2000+ +m[1],m[2]-1,+m[3],+m[4],+m[5]):null};
+/* distance in NM from point p to the segment a–b (flat earth, fine at corridor scale) */
+function segNM(p,a,b){const k=Math.cos((a.lat+b.lat)/2*Math.PI/180),X=q=>q.lon*60*k,Y=q=>q.lat*60,ax=X(a),ay=Y(a),bx=X(b)-ax,by=Y(b)-ay,px=X(p)-ax,py=Y(p)-ay,L=bx*bx+by*by,t=L?Math.max(0,Math.min(1,(px*bx+py*by)/L)):0;return Math.hypot(px-t*bx,py-t*by)}
+/* why a NOTAM does not concern this flight ('' = it does): validity outside ETD−1 h … ETA+1 h, or en route outside the corridor */
+function nWhy(n,c){
+ const b=nT(n.b),e=nT(n.c);
+ if(c.from!=null&&c.to!=null&&((e!=null&&e<c.from)||(b!=null&&b>c.to)))return'not valid at flight time';
+ if(c.cat=='enr'&&c.legs&&c.legs.length){const q=qPos(n.txt);if(q&&q.r<999&&Math.min(...c.legs.map(([a,z])=>segNM(q,a,z)))>q.r+c.corr)return'outside the route corridor'}
+ return'';
+}
+const apPt=k=>{const a=apOf(k);return a&&a[2]!=null?{lat:a[2],lon:a[3]}:null};
+function nCtx(F){const d=etdD(),a=apPt('dep'),z=apPt('dst'),l=apPt('alt'),legs=[];if(a&&z)legs.push([a,z]);if(z&&l)legs.push([z,l]);
+ return{from:d?+d-36e5:null,to:d?+d+F.tripMin*6e4+36e5:null,legs,corr:num(PS.corr)||10}}
+const proxyUrl=()=>(CONN.proxy||'').trim().replace(/\/+$/,'');
+async function px(path,body){const u=proxyUrl();if(!/^(https:\/\/[^/]+|http:\/\/(localhost|127\.0\.0\.1)(:\d+)?)/.test(u))throw new Error('set the data proxy URL in Settings first');
+ let r;try{r=await fetch(u+path,body?{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}:{})}catch(e){throw new Error('the proxy did not answer ('+e.message+')')}
+ const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'proxy error HTTP '+r.status);return j}
+function applyWx(j,ks){const miss=[];
+ ks.forEach(k=>{const ic=(S[k]||'').toUpperCase(),m=j.metar&&j.metar[ic],t=j.taf&&j.taf[ic];S['m_'+k]=m||'';S['t_'+k]=t?String(t).replace(/\s+/g,' ').trim():'';if(!m)miss.push(ic)});
+ S.wxsrc={at:Date.now(),miss};['dep','dst'].forEach(k=>{if(!S['p_'+k+'_man'])autoRwy(k)});sync();save();render()}
+async function loadWx(){const ks=['dep','dst','alt'].filter(k=>/^[A-Z0-9]{4}$/.test((S[k]||'').toUpperCase()));$('wxSrc').textContent='Loading…';
+ try{applyWx(await px('/wx?ids='+ks.map(k=>S[k].toUpperCase()).join(',')),ks)}catch(e){$('wxSrc').textContent='Not loaded: '+String(e.message).replace(/\.+$/,'')+'.'}}
+function applyNotams(j,locs){const ns=(j.notams||[]).filter(n=>n&&n.txt);
+ S.notams=ns.map(n=>String(n.txt).trim()).join('\n\n');
+ const ids=new Set(splitN(S.notams).map(n=>n.id));Object.keys(S.nhide).forEach(k=>{if(!ids.has(k))delete S.nhide[k]});
+ S.nsrc={src:j.source||'proxy',at:Date.now(),n:ns.length,locs,warn:j.warning||''};save();render()}
+async function loadNotams(){$('nSrc').textContent='Loading NOTAMs…';
+ const locs=[...new Set([...[S.dep,S.dst,S.alt].map(x=>(x||'').toUpperCase()).filter(x=>/^[A-Z0-9]{4}$/.test(x)),...firList(S)])];
+ const body={locations:locs};if(CONN.arUser&&CONN.arPass)body.autorouter={user:CONN.arUser,pass:CONN.arPass,token:CONN.arExp>Date.now()?CONN.arToken:''};
+ try{const j=await px('/notams',body);if(j.token){CONN.arToken=j.token;CONN.arExp=Date.now()+(j.expires_in||3600)*1000-120000;saveC()}applyNotams(j,locs)}
+ catch(e){$('nSrc').textContent='NOTAMs not loaded: '+String(e.message).replace(/\.+$/,'')+'.'}}
+function nSrcTxt(){const n=S.nsrc||{};if(n.src=='sample'||!n.at)return'Sample NOTAMs. Load NOTAMs for this flight.';
+ const now=[S.dep,S.dst,S.alt].map(x=>(x||'').toUpperCase()).filter(Boolean),stale=now.some(x=>!(n.locs||[]).includes(x));
+ return(n.src=='autorouter'?'autorouter (Eurocontrol EAD)':n.src)+' · '+n.n+' NOTAMs for '+(n.locs||[]).join(' ')+' · loaded '+utz(new Date(n.at))+(n.warn?' · '+n.warn:'')+(stale?' · Aerodromes changed: load again.':'')}
+/* winds aloft from Open-Meteo (CORS-enabled, no key) */
+const PLV=[1000,925,850,700,600,500],MODELS=[['icon_d2','ICON-D2'],['icon_eu','ICON-EU'],['ecmwf_ifs025','ECMWF'],['gfs_seamless','GFS']];
+const paHpa=ft=>1013.25*Math.pow(1-6.8756e-6*ft,5.2559),hpaFt=p=>(1-Math.pow(p/1013.25,1/5.2559))/6.8756e-6;
+const lvlFor=ft=>PLV.reduce((a,b)=>Math.abs(b-paHpa(ft))<Math.abs(a-paHpa(ft))?b:a);
+const brg=(a,b)=>{const r=Math.PI/180,y=Math.sin((b.lon-a.lon)*r)*Math.cos(b.lat*r),x=Math.cos(a.lat*r)*Math.sin(b.lat*r)-Math.sin(a.lat*r)*Math.cos(b.lat*r)*Math.cos((b.lon-a.lon)*r);return(Math.atan2(y,x)/r+360)%360};
+function aloftPts(F){const a=apPt('dep'),b=apPt('dst'),d=etdD();if(!a||!b||!d)return null;const t0=+d,t1=t0+F.tripMin*6e4;
+ return[{n:'Departure '+S.dep.toUpperCase(),lat:a.lat,lon:a.lon,t:t0},{n:'Midpoint',lat:(a.lat+b.lat)/2,lon:(a.lon+b.lon)/2,t:(t0+t1)/2},{n:'Destination '+S.dst.toUpperCase(),lat:b.lat,lon:b.lon,t:t1}]}
+function aloftUrl(pts,lvl){const h=t=>new Date(Math.round(t/36e5)*36e5).toISOString().slice(0,13)+':00',ts=pts.map(p=>p.t);
+ return'https://api.open-meteo.com/v1/forecast?latitude='+pts.map(p=>p.lat.toFixed(3)).join(',')+'&longitude='+pts.map(p=>p.lon.toFixed(3)).join(',')+'&hourly='+['wind_speed','wind_direction','temperature'].map(v=>v+'_'+lvl+'hPa').join(',')+',freezing_level_height&models='+MODELS.map(m=>m[0]).join(',')+'&wind_speed_unit=kn&timezone=GMT&start_hour='+h(Math.min(...ts))+'&end_hour='+h(Math.max(...ts))}
+function aloftParse(j,pts,lvl){const arr=Array.isArray(j)?j:[j];
+ return pts.map((p,i)=>{const H=(arr[i]||{}).hourly||{},T=(H.time||[]).map(s=>Date.parse(s+'Z'));let ix=-1,best=Infinity;T.forEach((t,k)=>{const d=Math.abs(t-p.t);if(d<best){best=d;ix=k}});
+  const m={};MODELS.forEach(([id])=>{const g=v=>{const a=H[v+'_'+id];return a&&ix>=0&&a[ix]!=null?a[ix]:null},ws=g('wind_speed_'+lvl+'hPa'),wd=g('wind_direction_'+lvl+'hPa');if(ws!=null&&wd!=null)m[id]={ws,wd,t:g('temperature_'+lvl+'hPa'),fz:g('freezing_level_height')}});
+  return{n:p.n,t:p.t,m}})}
+/* mean wind component along the track (− = headwind, as in the fuel plan), finest model available at each point */
+function aloftWind(al){if(!al||!al.pts)return null;const c=[],used=[];al.pts.forEach(p=>{const id=MODELS.map(m=>m[0]).find(k=>p.m[k]);if(!id)return;const w=p.m[id];if(!used.includes(id))used.push(id);c.push(-w.ws*Math.cos((w.wd-al.track)*Math.PI/180))});
+ return c.length?{comp:c.reduce((a,b)=>a+b,0)/c.length,models:used.map(k=>MODELS.find(m=>m[0]==k)[1])}:null}
+async function loadAloft(){const F=fuel(),pts=aloftPts(F);if(!pts){$('alSrc').textContent='Departure, destination and ETD are needed.';return}
+ const lvl=lvlFor(num(S.f_pa));$('alSrc').textContent='Loading…';
+ try{const r=await fetch(aloftUrl(pts,lvl)),j=await r.json().catch(()=>({}));if(!r.ok||j.error)throw new Error(j.reason||'HTTP '+r.status);
+  S.aloft={at:Date.now(),lvl,ft:num(S.f_pa),track:brg(apPt('dep'),apPt('dst')),pts:aloftParse(j,pts,lvl)};save();render()}
+ catch(e){$('alSrc').textContent='Not loaded: '+e.message}}
+const wTxt=w=>w?String(Math.round(w.wd)%360||360).padStart(3,'0')+'° '+Math.round(w.ws)+' kt'+(w.t!=null?' · '+fm(w.t)+' °C':''):'–';
+function aloftHtml(al){if(!al||!al.pts)return'<p class="sum">No model forecast loaded.</p>';const W2=aloftWind(al);
+ return'<div style="overflow-x:auto"><table class="aloft"><thead><tr><th></th>'+MODELS.map(m=>'<th>'+m[1]+'</th>').join('')+'<th>0 °C level</th></tr></thead><tbody>'+al.pts.map(p=>{const fz=MODELS.map(m=>p.m[m[0]]&&p.m[m[0]].fz).find(v=>v!=null);
+  return'<tr><th>'+esc(p.n)+'<br><span class="sum">'+utz(new Date(p.t))+'</span></th>'+MODELS.map(m=>'<td class="nu">'+wTxt(p.m[m[0]])+'</td>').join('')+'<td class="nu">'+(fz!=null?fm(Math.round(fz*3.28084/100)*100)+' ft':'–')+'</td></tr>'}).join('')+'</tbody></table></div>'+
+  '<p class="sum">'+al.lvl+' hPa ≈ '+fm(Math.round(hpaFt(al.lvl)/100)*100)+' ft pressure altitude, nearest to '+fm(al.ft)+' ft cruise. Track '+String(Math.round(al.track)%360).padStart(3,'0')+'° true.'+(W2?' Mean wind component '+(W2.comp<0?'':'+')+fm(W2.comp)+' kt ('+W2.models.join(', ')+').':'')+' Loaded '+utz(new Date(al.at))+'.</p>'}
 const nTime=s=>s=='PERM'?'PERM':s?s.slice(4,6)+'/'+s.slice(2,4)+' '+s.slice(6,8)+':'+s.slice(8,10)+'Z':'';
 const hl=s=>esc(s).replace(/\b(CLSD|CLOSED|U\/S|UNSERVICEABLE|NOT AVBL|UNAVBL|WIP|ACT)\b/g,'<mark class="x">$1</mark>').replace(/\b(RWY|TWY|ILS|LOC|GP|VOR|DME|NDB|RNAV|RNP|GNSS|GPS|OBST|CRANE|ED-R|TRA|TMZ|RMZ|PJE|PAPI|LGT)\b/g,'<mark>$1</mark>');
 
@@ -707,6 +790,7 @@ function build(){
 function sync(){
  document.querySelectorAll('[data-k]').forEach(el=>{const v=S[el.dataset.k];if(el.type=='radio')el.checked=el.value==v;else el.value=v??''});
  document.querySelectorAll('[data-s]').forEach(el=>{el.value=PS[el.dataset.s]??''});
+ document.querySelectorAll('[data-c]').forEach(el=>{el.value=CONN[el.dataset.c]??''});
 }
 
 /* ---------- Render ---------- */
@@ -725,11 +809,15 @@ function render(){
  ['W','N','A','B'].forEach(g=>$('chk'+g).innerHTML=ckHtml(g));
  let lW=Math.max(...['dep','dst','alt'].map(k=>wx[k].skip?0:wx[k].lvl));if(ckOpen('W').length)lW=Math.max(lW,1);
  // NOTAMs
- const ns=splitN(S.notams);
- const vis=ns.filter(n=>!S.nhide[n.id]),hid=ns.filter(n=>S.nhide[n.id]),rel=vis.length;
- const card=(n,h)=>'<div class="notam"><div class="nh"><span>'+esc(n.id)+'</span>'+(n.ad?'<span class="tag">'+esc(n.ad)+'</span>':'')+(n.b?'<span class="sum nu">'+esc(nTime(n.b))+' to '+esc(nTime(n.c))+'</span>':'')+'</div><pre>'+hl(n.txt)+'</pre><div class="nb"><button data-n="'+esc(n.id)+'" data-v="'+(h?'':'h')+'">'+(h?'Show again':'Hide')+'</button></div></div>';
- $('nList').innerHTML=nGroups(vis,S).map(g=>'<div class="ngrp" data-cat="'+g.k+'"><h3 class="ncat">'+g.l+(g.ic?' '+esc(g.ic):'')+' <span class="sum">'+g.ns.length+'</span></h3>'+(g.ns.length?g.ns.map(n=>card(n,false)).join(''):'<p class="sum">No NOTAMs.</p>')+'</div>').join('')+(hid.length?'<details class="hidn"><summary>Hidden as not relevant ('+hid.length+')</summary>'+hid.map(n=>card(n,true)).join('')+'</details>':'');
- $('nEmpty').textContent=ns.length?rel+' NOTAMs go into the briefing'+(hid.length?', '+hid.length+' hidden.':'.'):'No NOTAMs pasted. Paste the briefing or confirm in the checklist.';
+ const ns=splitN(S.notams),nc=nCtx(F);ns.forEach(n=>{n.cat=catN(n,S.dep,S.dst,S.alt);n.why=nWhy(n,Object.assign({cat:n.cat},nc))});
+ const vis=ns.filter(n=>!S.nhide[n.id]&&!n.why),hid=ns.filter(n=>S.nhide[n.id]),out=ns.filter(n=>!S.nhide[n.id]&&n.why),rel=vis.length;
+ const card=(n,h)=>'<div class="notam"><div class="nh"><span>'+esc(n.id)+'</span>'+(n.ad?'<span class="tag">'+esc(n.ad)+'</span>':'')+(n.b?'<span class="sum nu">'+esc(nTime(n.b))+' to '+esc(nTime(n.c))+'</span>':'')+'</div><pre>'+hl(n.txt)+'</pre>'+(n.why&&!h?'<p class="why">Set aside: '+esc(n.why)+'</p>':'<div class="nb"><button data-n="'+esc(n.id)+'" data-v="'+(h?'':'h')+'">'+(h?'Show again':'Hide')+'</button></div>')+'</div>';
+ $('nSrc').textContent=nSrcTxt();$('nfir').placeholder='Auto: '+(firAuto(S).join(' ')||'none');
+ $('nList').innerHTML=nGroups(vis,S).map(g=>'<div class="ngrp" data-cat="'+g.k+'"><h3 class="ncat">'+g.l+(g.ic?' '+esc(g.ic):'')+' <span class="sum">'+g.ns.length+'</span></h3>'+(g.ns.length?g.ns.map(n=>card(n,false)).join(''):'<p class="sum">No NOTAMs.</p>')+'</div>').join('')+(out.length?'<details class="hidn"><summary>Not valid at flight time or outside the route corridor ('+out.length+')</summary>'+out.map(n=>card(n,false)).join('')+'</details>':'')+(hid.length?'<details class="hidn"><summary>Hidden as not relevant ('+hid.length+')</summary>'+hid.map(n=>card(n,true)).join('')+'</details>':'');
+ $('nEmpty').textContent=ns.length?rel+' NOTAMs go into the briefing'+(out.length?', '+out.length+' set aside':'')+(hid.length?', '+hid.length+' hidden.':'.'):'No NOTAMs loaded. Load them or confirm in the checklist.';
+ // live weather status and winds aloft
+ $('wxSrc').textContent=S.wxsrc&&S.wxsrc.at?'aviationweather.gov · loaded '+utz(new Date(S.wxsrc.at))+(S.wxsrc.miss&&S.wxsrc.miss.length?' · no METAR for '+S.wxsrc.miss.join(', '):''):'Sample METAR and TAF.';
+ $('aloft').innerHTML=aloftHtml(S.aloft);$('alSrc').textContent='';{const W2=aloftWind(S.aloft);$('alUse').hidden=!W2;if(W2)$('alUse').textContent='Use '+(W2.comp<0?'':'+')+fm(W2.comp)+' kt in fuel plan'}
  const lN=ckOpen('N').length?1:0;
  // Performance
  const pd=perf('dep',wx.dep,B.T.m),pa=perf('dst',wx.dst,B.L.m);
@@ -752,7 +840,7 @@ function render(){
  drawEnv();
  const lA=Math.max(B.lvl,ckOpen('A').length?1:0);
  const T=[['W','Weather','#weather',lW,['dep','dst','alt'].filter(k=>!wx[k].skip&&wx[k].ic).map(k=>wx[k].ic+' '+(wx[k].met?wx[k].cat:'–')).join(' · ')],
-  ['N','NOTAMs','#notams',lN,ns.length?rel+' to brief'+(hid.length?', '+hid.length+' hidden':''):'none pasted'],
+  ['N','NOTAMs','#notams',lN,ns.length?rel+' to brief'+(hid.length?', '+hid.length+' hidden':''):'none loaded'],
   ['P','Performance','#performance',lP,'TO '+fm(pd.req)+'/'+fm(pd.av)+' · LDG '+fm(pa.req)+'/'+fm(pa.av)+' m'],
   ['F','Fuel','#fuel',F.lvl,F.fob>=F.req?'+'+fm(F.fob-F.req)+' L above minimum':fm(F.req-F.fob)+' L short'],
   ['A','Aircraft','#aircraft',lA,fm(B.T.m)+' kg · CG '+fm(B.T.cg,3)+' m']];
@@ -763,7 +851,7 @@ function render(){
  const all=Math.max(PC.lvl,...T.map(t=>t[3]));
  $('tiles').innerHTML=T.map(t=>'<a class="tile l'+t[3]+'" href="'+t[2]+'" aria-label="'+t[1]+': '+LV[t[3]]+'"><b>'+t[0]+'</b><i>'+t[1]+'</i><small>'+esc(t[4])+'</small></a>').join('')+'<a class="res" href="#briefing">Result<small>jump to briefing</small></a>';
  T.forEach(t=>{$('b'+t[0]).className='big l'+t[3]});
- LAST={wx,pd,pa,F,B,T,all,ns,rel,vis,hid,NI,PC};
+ LAST={wx,pd,pa,F,B,T,all,ns,rel,vis,hid,out,NI,PC};
  $('sheet').innerHTML=sheet(LAST);
  $('setInfo').textContent='VFR '+PS.vfrCeil+' ft / '+PS.vfrVis+' m (night '+PS.nCeil+' ft / '+PS.nVis+' m) · wind '+PS.maxWind+' G'+PS.maxGust+' kt, cross '+PS.maxXw+' kt, tail '+PS.maxTw+' kt · reserve '+PS.resDay+'/'+PS.resNight+'/'+PS.resIfr+' min · landing fuel ≥ '+PS.minLand+' min · factors '+PS.sfTo+' / '+PS.sfLdg+'.';
 }
@@ -845,11 +933,11 @@ function sheet(L){
  // W
  h+='<h3>'+lt(0)+'Meteorological information</h3>'+ref('NCO.OP.135(a)(2), NCO.OP.160, SERA.2010(b), ICAO Annex 2 2.3.2, Annex 6 Part II 2.2.3');
  ['dep','dst','alt'].forEach(k=>{const R=wx[k];if(R.skip)return;h+='<p style="margin:10px 0 2px"><b>'+({dep:'Departure',dst:'Destination',alt:'Alternate'})[k]+' '+esc(R.ic)+'</b> '+(R.met?'<span class="pill c-'+R.cat+'">'+R.cat+'</span> '+catPill(R.ap)+(R.tafAp?' TAF '+catPill(R.tafAp):'')+' '+esc(windTxt(R.met))+', '+visTxt(R.met)+', ceiling '+(R.met.ceil==null?'none':fm(R.met.ceil)+' ft')+', QNH '+(R.met.qnh||'–'):'')+'</p><pre>'+esc((S['m_'+k]||'').trim()||'no METAR')+(S['t_'+k]?'\n'+esc(S['t_'+k].trim()):'')+'</pre>'+li(R.msgs)});
- h+='<p style="margin:10px 0 2px"><b>En route</b></p>'+li(ckRec('W'));
+ h+='<p style="margin:10px 0 2px"><b>En route</b></p>'+(S.aloft&&S.aloft.pts?'<p>Model wind '+S.aloft.lvl+' hPa: '+S.aloft.pts.map(p=>{const id=MODELS.map(m=>m[0]).find(k=>p.m[k]);return esc(p.n)+' '+(id?wTxt(p.m[id])+' ('+MODELS.find(m=>m[0]==id)[1]+')':'–')}).join('; ')+'</p>':'')+li(ckRec('W'));
  // N
  h+='<h3>'+lt(1)+'NOTAMs, aeronautical information and facilities</h3>'+ref('NCO.OP.135(a)(1), SERA.2010(b), ICAO Annex 2 2.3.2');
  h+=L.vis.length?nGroups(L.vis,S).map(g=>'<p style="margin:10px 0 2px"><b>'+g.l+(g.ic?' '+esc(g.ic):'')+'</b></p>'+(g.ns.length?g.ns.map(n=>'<pre>'+esc(n.id+(n.ad?' '+n.ad:'')+(n.b?' '+nTime(n.b)+'–'+nTime(n.c):'')+'\n'+n.e)+'</pre>').join(''):'<p>No NOTAMs.</p>')).join(''):'<p>No NOTAMs to brief.</p>';
- h+=li([...ckRec('N'),...(L.hid.length?[[0,L.hid.length+' NOTAM'+(L.hid.length>1?'s':'')+' hidden as not relevant: '+L.hid.map(n=>n.id).join(', ')]]:[])]);
+ h+=li([...ckRec('N'),...(S.nsrc&&S.nsrc.at?[[0,'Source: '+nSrcTxt()]]:[]),...(L.out.length?[[0,L.out.length+' NOTAM'+(L.out.length>1?'s':'')+' set aside (not valid at flight time or outside the '+fm(num(PS.corr)||10)+' NM route corridor): '+L.out.map(n=>n.id).join(', ')]]:[]),...(L.hid.length?[[0,L.hid.length+' NOTAM'+(L.hid.length>1?'s':'')+' hidden as not relevant: '+L.hid.map(n=>n.id).join(', ')]]:[])]);
  if((S.enr||'').trim())h+='<p style="margin:10px 0 2px"><b>Route notes</b></p><pre>'+esc(S.enr.trim())+'</pre>';
  // P
  h+='<h3>'+lt(2)+'Performance</h3>'+ref('NCO.POL.110, aircraft flight manual Section 5')+'<div class="scroll"><table class="t"><thead><tr><th></th><th>Takeoff '+esc(S.dep)+' rwy '+esc(S.p_dep_rwy)+'</th><th>Landing '+esc(S.dst)+' rwy '+esc(S.p_dst_rwy)+'</th></tr></thead><tbody>'+
@@ -875,8 +963,8 @@ function sheetText(){
  out.push('ETD '+utz(d)+' · ETA '+utz(e)+' · EET '+hm(F.tripMin)+' · ALTN '+(S.alt||'–')+' · Level '+(S.fpl_lvl||'–')+' · TAS '+fm(F.tas)+' kt · Endurance '+hm(F.end));
  out.push('','1 PILOT IN COMMAND');ckRec('B').forEach(x=>out.push('  '+x[1]));
  T.forEach(t=>out.push(t[0]+' '+t[1]+': '+LV[t[3]]+' – '+t[4]));
- out.push('','WEATHER');['dep','dst','alt'].forEach(k=>{const R=wx[k];if(R.skip)return;out.push(R.ic+(R.met?' ['+R.cat+(R.ap?', '+R.ap.c:'')+(R.tafAp?', TAF '+R.tafAp.c:'')+']':'')+': '+(S['m_'+k]||'no METAR').trim());if(S['t_'+k])out.push('  '+S['t_'+k].trim());R.msgs.forEach(m=>out.push('  ['+LV[m[0]]+'] '+m[1]))});ckRec('W').forEach(x=>out.push('  '+x[1]));
- out.push('','NOTAMS');if(LAST.vis.length)nGroups(LAST.vis,S).forEach(g=>{out.push(g.l+(g.ic?' '+g.ic:'')+(g.ns.length?'':': none'));g.ns.forEach(n=>out.push('  '+n.id+' '+n.ad+': '+n.e.replace(/\s+/g,' ')))});if(LAST.hid.length)out.push('(hidden as not relevant: '+LAST.hid.map(n=>n.id).join(', ')+')');ckRec('N').forEach(x=>out.push('  '+x[1]));
+ out.push('','WEATHER');['dep','dst','alt'].forEach(k=>{const R=wx[k];if(R.skip)return;out.push(R.ic+(R.met?' ['+R.cat+(R.ap?', '+R.ap.c:'')+(R.tafAp?', TAF '+R.tafAp.c:'')+']':'')+': '+(S['m_'+k]||'no METAR').trim());if(S['t_'+k])out.push('  '+S['t_'+k].trim());R.msgs.forEach(m=>out.push('  ['+LV[m[0]]+'] '+m[1]))});if(S.aloft&&S.aloft.pts)out.push('Model wind '+S.aloft.lvl+' hPa: '+S.aloft.pts.map(p=>{const id=MODELS.map(m=>m[0]).find(k=>p.m[k]);return p.n+' '+(id?wTxt(p.m[id]):'–')}).join('; '));ckRec('W').forEach(x=>out.push('  '+x[1]));
+ out.push('','NOTAMS');if(LAST.vis.length)nGroups(LAST.vis,S).forEach(g=>{out.push(g.l+(g.ic?' '+g.ic:'')+(g.ns.length?'':': none'));g.ns.forEach(n=>out.push('  '+n.id+' '+n.ad+': '+n.e.replace(/\s+/g,' ')))});if(LAST.out.length)out.push('(set aside, not valid at flight time or outside the route corridor: '+LAST.out.map(n=>n.id).join(', ')+')');if(LAST.hid.length)out.push('(hidden as not relevant: '+LAST.hid.map(n=>n.id).join(', ')+')');ckRec('N').forEach(x=>out.push('  '+x[1]));
  if((S.enr||'').trim())out.push('Route notes: '+S.enr.trim());
  out.push('','PERFORMANCE');[pd,pa].forEach(p=>out.push((p.to?'Takeoff ':'Landing ')+(p.to?S.dep:S.dst)+' rwy '+(p.to?S.p_dep_rwy:S.p_dst_rwy)+': PA '+fm(p.pa)+' ft, DA '+fm(p.da)+' ft, '+fm(p.mass)+' kg, required '+fm(p.req)+' m of '+fm(p.av)+' m ('+fm(p.use)+' %)'));
  out.push('','FUEL');F.rows.forEach(r=>out.push(r[0]+': '+fm(r[2],1)+' L'));out.push('Minimum '+fm(F.req,1)+' L, on board '+fm(F.fob,1)+' L, at destination '+fm(F.land,1)+' L ('+hm(F.landMin)+' h)');
@@ -895,6 +983,7 @@ function clean(s){
  if(!['VFR','IFR'].includes(s.rules))s.rules='VFR';if(!['delpa','own'].includes(s.ac))s.ac='delpa';if(!['55','65','75'].includes(String(s.f_pwr)))s.f_pwr='65';
  s.nhide=s.nhide&&typeof s.nhide=='object'?s.nhide:{};s.chk=s.chk&&typeof s.chk=='object'?s.chk:{};
  if(typeof s.acoa_auto!='boolean')s.acoa_auto=!(s.acoa||'').trim()||/^Weather below minima en route or at \w+: divert to \w+ or return to \w+\.$/.test(s.acoa.trim());
+ ['nsrc','aloft','wxsrc'].forEach(k=>{if(!s[k]||typeof s[k]!='object')s[k]=k=='nsrc'?{src:'sample'}:null});if(typeof s.nfir!='string')s.nfir='';
  if(s.nst&&typeof s.nst=='object'){Object.keys(s.nst).forEach(k=>{if(s.nst[k]=='n')s.nhide[k]=true});delete s.nst}
  return s;
 }
@@ -947,6 +1036,7 @@ function start(d){
 window.addEventListener('hashchange',route);
 document.addEventListener('input',e=>{
  const el=e.target;
+ if(el.dataset.c){const c=el.dataset.c;CONN[c]=c=='arPass'?el.value:el.value.trim();if(c!='proxy'){CONN.arToken='';CONN.arExp=0}saveC();return}
  if(el.dataset.ck)S.chk[el.dataset.ck]=el.checked;
  else if(el.dataset.s){PS[el.dataset.s]=el.value;saveS();render();return}
  else if(el.dataset.k){const k=el.dataset.k;if(k=='acoa')S.acoa_auto=false;if(el.type=='radio'&&!el.checked)return;S[k]=['dep','dst','alt'].includes(k)?el.value.toUpperCase().trim().slice(0,4):el.value;
@@ -957,6 +1047,10 @@ document.addEventListener('input',e=>{
  save();render();
 });
 document.addEventListener('click',e=>{const b=e.target.closest('[data-n]');if(!b)return;const id=b.dataset.n;if(b.dataset.v=='h')S.nhide[id]=true;else delete S.nhide[id];save();render()});
+$('wxLoad').addEventListener('click',loadWx);$('nLoad').addEventListener('click',loadNotams);$('alLoad').addEventListener('click',loadAloft);
+$('alUse').addEventListener('click',()=>{const W2=aloftWind(S.aloft);if(!W2)return;S.f_wind=Math.round(W2.comp);sync();save();render()});
+$('connTest').addEventListener('click',async()=>{const m=$('connMsg');m.textContent='Testing…';try{const j=await px('/');m.textContent='Proxy OK · NOTAMs from '+(CONN.arUser&&CONN.arPass?'autorouter':'the FAA')+(j.faa?' · FAA key set':' · no FAA key in the worker')+'.'}catch(e){m.textContent='Proxy not reachable: '+String(e.message).replace(/\.+$/,'')+'.'}});
+$('connForget').addEventListener('click',()=>{CONN.arUser='';CONN.arPass='';CONN.arToken='';CONN.arExp=0;saveC();sync();$('connMsg').textContent='Login removed from this browser.'});
 $('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(sheetText());$('toast').textContent='Briefing copied.'}catch(err){$('toast').textContent='Copying was not allowed.'}setTimeout(()=>$('toast').textContent='',3000)});
 const twoStep=(btn,label,fn)=>{let armed=false;btn.addEventListener('click',()=>{if(!armed){armed=true;btn.textContent='Sure? Click again';setTimeout(()=>{armed=false;btn.textContent=label},4000);return}armed=false;btn.textContent=label;fn()})};
 twoStep($('reset'),'Clear flight data',()=>{try{localStorage.removeItem(KEY)}catch(e){}S=clean(DEF());['dep','dst'].forEach(k=>{if(apOf(k))newAirport(k)});sync();render()});
@@ -964,7 +1058,7 @@ twoStep($('setReset'),'Restore defaults',()=>{PS=Object.assign({},SDEF);saveS();
 /* Test hook for tests.html: read access to state and the calculation functions */
 window.__wnpfa={get S(){return S},set S(v){S=v},get PS(){return PS},set PS(v){PS=v},get AP(){return AP},
  DEF,SDEF,DELPA,CH,CR,chartFull,parseMetar,parseTaf,catOf,apCat,evalWx,minima,fuel,wb,inPoly,perf,sunEl,nightInfo,
- fplText,fplNeed,pilotCheck,acoaGen,splitN,catN,nGroups,rwyEnds,autoRwy,clean,acFind,render,sheetText};
+ fplText,fplNeed,pilotCheck,acoaGen,splitN,catN,nGroups,firAuto,firList,qPos,nWhy,segNM,applyWx,applyNotams,loadNotams,loadWx,lvlFor,brg,aloftUrl,aloftParse,aloftWind,loadAloft,get CONN(){return CONN},set CONN(v){CONN=v},rwyEnds,autoRwy,clean,acFind,render,sheetText};
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
 }
 </script>

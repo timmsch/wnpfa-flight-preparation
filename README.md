@@ -8,10 +8,14 @@ Everything lives in `index.html`: open it in a browser, no build step.
 
 ## Features
 
-- METAR/TAF decoding, flight category (VFR, MVFR, IFR, LIFR) and approach category
+- METAR/TAF loaded from aviationweather.gov (or pasted) and decoded, flight category (VFR, MVFR, IFR, LIFR) and approach category
   (CAT I, II, IIIA–C), checked against personal minima in a ±1 h window around ETD/ETA.
-- NOTAM splitting and highlighting, sorted into departure, destination, alternate and en route
-  by the aerodrome in field A); NOTAMs not relevant to the flight can be hidden.
+- NOTAMs loaded for departure, destination, alternate and the en-route FIRs: from autorouter
+  (Eurocontrol EAD) with your login from Settings, otherwise from the FAA. Sorted into
+  departure, destination, alternate and en route by field A); NOTAMs not valid at flight time
+  or outside the route corridor are set aside; others can be hidden as not relevant.
+- Winds aloft from the ICON-D2, ICON-EU, ECMWF and GFS models (Open-Meteo) at departure,
+  midpoint and destination, with the mean wind component for the fuel plan.
 - Takeoff and landing distances for D-ELPA (Piper PA-28-181) from the POH charts,
   with surface, slope and safety factors.
 - Fuel plan with legal (Part-NCO) and personal reserves.
@@ -19,6 +23,13 @@ Everything lives in `index.html`: open it in a browser, no build step.
 - European aerodromes by ICAO code or name, with runways, true headings and lengths.
 - Automatic day/night from the sun position, light/dark theme, personal minima settings.
 - ICAO flight plan draft (Doc 4444), alternative course of action, share links.
+
+## Live data
+
+METAR/TAF and NOTAMs go through a small data proxy (a free Cloudflare Worker), because
+those services do not accept calls from a web page and the FAA needs a key. Setup and
+autorouter login: [worker/README.md](worker/README.md). Without a proxy the app still works
+with pasted METAR/TAF; winds aloft need no proxy.
 
 ## Tests
 
@@ -32,7 +43,9 @@ HTML escaping). No install needed:
 python -m http.server 8000
 ```
 
-then open http://localhost:8000/tests.html. The page shows "N passed, M failed".
+then open http://localhost:8000/tests.html. The page shows "N passed, M failed". The tests
+put your saved flight, settings and login back when they finish. The proxy has its own
+tests: `node worker/test.mjs`.
 
 ## Data
 
