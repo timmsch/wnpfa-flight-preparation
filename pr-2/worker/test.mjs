@@ -1,0 +1,159 @@
+/* Tests for the data proxy. Run: node worker/test.mjs  (no install, no network: fetch is mocked) */
+import assert from 'node:assert/strict';
+import worker, { arToNotam, faaToNotam, ymdhm } from './proxy.js';
+
+let pass = 0, fail = 0;
+const T = async (name, fn) => { try { await fn(); pass++; console.log('pass', name); } catch (e) { fail++; console.log('FAIL', name, '\n ', e.message); } };
+const ORIGIN = 'https://timmsch.github.io';
+const call = (path, init = {}, env = {}) => worker.fetch(new Request('https://proxy.example' + path, { ...init, headers: { origin: ORIGIN, 'content-type': 'application/json', ...(init.headers || {}) } }), env);
+let calls = [];
+const mock = handler => { calls = []; globalThis.fetch = async (u, init = {}) => { calls.push({ u: String(u), init }); return handler(String(u), init); }; };
+const J = (d, s = 200) => new Response(JSON.stringify(d), { status: s, headers: { 'content-type': 'application/json' } });
+
+/* the documented autorouter example row (autorouter.aero/wiki/api/notams) */
+const AR_ROW = { code23: 'FA', code45: 'LT', endvalidity: 1493596740, estimation: null, fir: 'EDGG', id: 1499589, itema: ['EDDS'], itemd: null,
+  iteme: 'MIL SIDE NO TRANSIENT ALERT AVBL DLY 2000-0400, EXCEPT SELECTED\nFLIGHTS.', itemf: null, itemg: null, lat: 580814790, lon: 109959116, lower: 0,
+  nof: 'ETCZ', number: 825, purpose: 'NBO ', radius: 5, referrednumber: 7633, referredseries: 'P', referredyear: 16, scope: 'A  ', series: 'P',
+  startvalidity: 1485763560, traffic: 'IV', type: 'R', upper: 999, year: 17 };
+
+await T('Unix time to NOTAM time (UTC)', () => assert.equal(ymdhm(1485763560), '1701300806'));
+await T('autorouter row becomes an ICAO NOTAM text (documented example)', () => {
+  const n = arToNotam(AR_ROW);
+  assert.equal(n.id, 'P0825/17'); assert.equal(n.ad, 'EDDS');
+  assert.equal(n.txt, 'P0825/17 NOTAMR P7633/16\nQ) EDGG/QFALT/IV/NBO/A/000/999/4840N00912E005\nA) EDDS B) 1701300806 C) 1704302359\nE) MIL SIDE NO TRANSIENT ALERT AVBL DLY 2000-0400, EXCEPT SELECTED\nFLIGHTS.');
+});
+await T('autorouter: open end is PERM, estimated end is EST, F) and G) kept', () => {
+  const n = arToNotam({ ...AR_ROW, type: 'N', referrednumber: null, endvalidity: 4294967295, itemf: 'GND', itemg: '5500FT AMSL' });
+  assert.match(n.txt, /^P0825\/17 NOTAMN\n/); assert.match(n.txt, /C\) PERM\n/); assert.match(n.txt, /\nF\) GND G\) 5500FT AMSL$/);
+  assert.match(arToNotam({ ...AR_ROW, estimation: 'EST' }).txt, /C\) 1704302359 EST/);
+});
+await T('FAA item: uses the ICAO formatted text', () => {
+  const it = { properties: { coreNOTAMData: { notam: { number: 'A0487/26', icaoLocation: 'EDDS' }, notamTranslation: [{ type: 'LOCAL_FORMAT', simpleText: 'x' }, { type: 'ICAO', formattedText: 'A0487/26 NOTAMN\nQ) EDGG/QMXLC/IV/M/A/000/999/4841N00913E005\nA) EDDS B) 2612050600 C) 2612202000\nE) TWY B CLSD.' }] } } };
+  const n = faaToNotam(it); assert.equal(n.id, 'A0487/26'); assert.equal(n.ad, 'EDDS'); assert.match(n.txt, /E\) TWY B CLSD\.$/);
+});
+await T('FAA item without ICAO text is built from its fields', () => {
+  const n = faaToNotam({ properties: { coreNOTAMData: { notam: { number: 'B1203/26', type: 'N', icaoLocation: 'EDNY', effectiveStart: '2026-12-01T00:00:00.000Z', effectiveEnd: 'PERM', text: 'RWY 24 PAPI U/S.' } } } });
+  assert.equal(n.txt, 'B1203/26 NOTAMN\nA) EDNY B) 2612010000 C) PERM\nE) RWY 24 PAPI U/S.');
+});
+await T('Requests from other origins are refused', async () => {
+  const r = await worker.fetch(new Request('https://proxy.example/wx?ids=EDDS', { headers: { origin: 'https://evil.example' } }), {});
+  assert.equal(r.status, 403);
+});
+await T('CORS preflight answers for the app origin', async () => {
+  const r = await call('/notams', { method: 'OPTIONS' }); assert.equal(r.status, 204); assert.equal(r.headers.get('access-control-allow-origin'), ORIGIN);
+});
+await T('/wx returns the latest METAR and TAF per station from aviationweather.gov', async () => {
+  mock(u => u.includes('/metar') ? J([{ icaoId: 'EDDS', rawOb: 'METAR EDDS 111350Z 28012KT 9999 FEW033 05/M01 Q1012' }, { icaoId: 'EDDS', rawOb: 'older' }]) : J([{ icaoId: 'EDDS', rawTAF: 'TAF EDDS 111100Z 1112/1212 29012KT 9999 FEW020' }]));
+  const r = await call('/wx?ids=edds,EDNY,bad!'); const j = await r.json();
+  assert.equal(r.status, 200); assert.equal(j.metar.EDDS, 'METAR EDDS 111350Z 28012KT 9999 FEW033 05/M01 Q1012'); assert.equal(j.taf.EDDS, 'TAF EDDS 111100Z 1112/1212 29012KT 9999 FEW020');
+  assert.match(calls[0].u, /ids=EDDS,EDNY$/);
+});
+await T('NOTAMs via autorouter: login, paging, token returned to the app', async () => {
+  const rows = Array.from({ length: 130 }, (_, i) => ({ ...AR_ROW, number: i + 1, type: 'N', referrednumber: null }));
+  mock((u, init) => {
+    if (u.endsWith('oauth2/token')) { assert.match(String(init.body), /client_id=me%40x.de/); return J({ access_token: 'tok1', expires_in: 3600, token_type: 'Bearer' }); }
+    const off = +new URL(u).searchParams.get('offset'); assert.equal(init.headers.authorization, 'Bearer tok1');
+    assert.deepEqual(JSON.parse(new URL(u).searchParams.get('itemas')), ['EDDS', 'EDGG']);
+    return J({ total: 130, rows: rows.slice(off, off + 100) });
+  });
+  const r = await call('/notams', { method: 'POST', body: JSON.stringify({ locations: ['EDDS', 'EDGG'], autorouter: { user: 'me@x.de', pass: 'pw' } }) });
+  const j = await r.json();
+  assert.equal(r.status, 200); assert.equal(j.source, 'autorouter'); assert.equal(j.notams.length, 130); assert.equal(j.token, 'tok1');
+  assert.equal(calls.filter(c => c.u.endsWith('oauth2/token')).length, 1);
+});
+await T('autorouter: a stored token is reused, and renewed once when expired', async () => {
+  mock((u, init) => { if (u.endsWith('oauth2/token')) return J({ access_token: 'tok2', expires_in: 3600 }); return init.headers.authorization == 'Bearer old' ? J({}, 401) : J({ total: 1, rows: [AR_ROW] }); });
+  const j = await (await call('/notams', { method: 'POST', body: JSON.stringify({ locations: ['EDDS'], autorouter: { user: 'me@x.de', pass: 'pw', token: 'old' } }) })).json();
+  assert.equal(j.token, 'tok2'); assert.equal(j.notams.length, 1);
+  mock(() => J({ total: 1, rows: [AR_ROW] }));
+  const k = await (await call('/notams', { method: 'POST', body: JSON.stringify({ locations: ['EDDS'], autorouter: { user: 'me@x.de', pass: 'pw', token: 'good' } }) })).json();
+  assert.equal(k.token, undefined); assert.equal(calls.length, 1);
+});
+await T('Wrong autorouter login falls back to the FAA with a warning', async () => {
+  mock(u => u.endsWith('oauth2/token') ? J({ error: 'invalid_client', error_description: 'The client credentials are invalid' }, 403)
+    : J({ items: [{ properties: { coreNOTAMData: { notam: { number: 'A0001/26', icaoLocation: 'EDDS', effectiveStart: '2026-12-01T00:00:00Z', effectiveEnd: 'PERM', text: 'X' } } } }] }));
+  const j = await (await call('/notams', { method: 'POST', body: JSON.stringify({ locations: ['EDDS'], autorouter: { user: 'me@x.de', pass: 'bad' } }) }, { FAA_CLIENT_ID: 'id', FAA_CLIENT_SECRET: 's' })).json();
+  assert.equal(j.source, 'FAA'); assert.match(j.warning, /credentials are invalid/); assert.equal(j.notams[0].id, 'A0001/26');
+});
+await T('Without autorouter login the FAA is used with the worker secrets', async () => {
+  mock((u, init) => { assert.equal(init.headers.client_id, 'id'); return J({ items: [] }); });
+  const j = await (await call('/notams', { method: 'POST', body: JSON.stringify({ locations: ['EDDS', 'EDNY'] }) }, { FAA_CLIENT_ID: 'id', FAA_CLIENT_SECRET: 's' })).json();
+  assert.equal(j.source, 'FAA'); assert.equal(calls.length, 2); assert.match(calls[1].u, /icaoLocation=EDNY/);
+});
+await T('No source configured gives a clear error', async () => {
+  const r = await call('/notams', { method: 'POST', body: JSON.stringify({ locations: ['EDDS'] }) });
+  assert.equal(r.status, 400); assert.match((await r.json()).error, /autorouter login in Settings/);
+});
+
+/* ---------- accounts ---------- */
+function memKV() { const m = new Map(); return { m,
+  async get(k, t) { const e = m.get(k); if (!e || (e.exp && e.exp < Date.now())) return null; return t == 'json' ? JSON.parse(e.v) : e.v; },
+  async put(k, v, o = {}) { m.set(k, { v, exp: o.expirationTtl ? Date.now() + o.expirationTtl * 1000 : 0 }); },
+  async delete(k) { m.delete(k); } }; }
+const AENV = () => ({ ACCOUNTS: memKV(), INVITE_CODE: 'fly-safe', PBKDF2_ITER: '1000' });
+const A = (env, path, method = 'GET', b, token) => call(path, { method, body: b === undefined ? undefined : JSON.stringify(b), headers: token ? { authorization: 'Bearer ' + token } : {} }, env);
+const reg = async (env, email = 'Pilot@Example.com', password = 'correct horse') => (await A(env, '/auth/register', 'POST', { email, password, invite: 'fly-safe' })).json();
+
+await T('Accounts: registration needs the invite code', async () => {
+  const env = AENV();
+  assert.equal((await A(env, '/auth/register', 'POST', { email: 'a@b.de', password: 'long enough pw', invite: 'nope' })).status, 403);
+  assert.equal((await A({ ACCOUNTS: memKV() }, '/auth/register', 'POST', { email: 'a@b.de', password: 'long enough pw', invite: '' })).status, 403);
+});
+await T('Accounts: register, password stored only as PBKDF2 hash, duplicate refused', async () => {
+  const env = AENV(), j = await reg(env);
+  assert.equal(j.email, 'pilot@example.com'); assert.ok(j.token.length >= 40);
+  const u = JSON.parse(env.ACCOUNTS.m.get('user:pilot@example.com').v);
+  assert.ok(u.hash && u.salt && !JSON.stringify(u).includes('correct horse'));
+  assert.ok(![...env.ACCOUNTS.m.keys()].some(k => k.includes(j.token)), 'raw session token stored');
+  assert.equal((await A(env, '/auth/register', 'POST', { email: 'pilot@example.com', password: 'correct horse', invite: 'fly-safe' })).status, 409);
+  assert.equal((await A(env, '/auth/register', 'POST', { email: 'x@y.de', password: 'short', invite: 'fly-safe' })).status, 400);
+});
+await T('Accounts: login, wrong password, lockout after 10 failures', async () => {
+  const env = AENV(); await reg(env);
+  const ok = await A(env, '/auth/login', 'POST', { email: ' PILOT@example.com', password: 'correct horse' }); assert.equal(ok.status, 200);
+  const bad = await A(env, '/auth/login', 'POST', { email: 'pilot@example.com', password: 'wrong' }); assert.equal(bad.status, 401);
+  assert.equal((await A(env, '/auth/login', 'POST', { email: 'nobody@example.com', password: 'wrong' })).status, 401);
+  for (let i = 0; i < 9; i++) await A(env, '/auth/login', 'POST', { email: 'pilot@example.com', password: 'wrong' });
+  assert.equal((await A(env, '/auth/login', 'POST', { email: 'pilot@example.com', password: 'correct horse' })).status, 429);
+});
+await T('Accounts: data needs a session; settings, flight and conn are stored per user', async () => {
+  const env = AENV(), { token } = await reg(env), other = (await reg(env, 'two@example.com')).token;
+  assert.equal((await A(env, '/data')).status, 401); assert.equal((await A(env, '/data', 'GET', undefined, 'bogus')).status, 401);
+  assert.equal((await A(env, '/data', 'PUT', { settings: { vfrCeil: 2000 }, conn: { iv: 'x', ct: 'y' }, logbook: { v: 1, list: [{ id: 'a', date: '2026-12-12' }] } }, token)).status, 200);
+  const d = await (await A(env, '/data', 'GET', undefined, token)).json();
+  assert.deepEqual([d.settings, d.conn, d.flight, d.logbook.list[0].id], [{ vfrCeil: 2000 }, { iv: 'x', ct: 'y' }, null, 'a']); assert.ok(d.at.settings > 0);
+  assert.equal((await (await A(env, '/data', 'GET', undefined, other)).json()).settings, null);
+});
+await T('Accounts: saved flights list, open, overwrite, delete', async () => {
+  const env = AENV(), { token } = await reg(env);
+  let r = await (await A(env, '/data/flights/abc123', 'PUT', { name: 'Bodensee', flight: { dep: 'EDDS', dst: 'EDNY', etd: '2026-12-09T11:00' } }, token)).json();
+  assert.deepEqual(r.flights.map(f => [f.id, f.name, f.route]), [['abc123', 'Bodensee', 'EDDS–EDNY']]);
+  await A(env, '/data/flights/def456', 'PUT', { name: 'Two', flight: { dep: 'EDTY' } }, token);
+  await A(env, '/data/flights/abc123', 'PUT', { name: 'Bodensee 2', flight: { dep: 'EDDS', dst: 'EDNY' } }, token);
+  const d = await (await A(env, '/data', 'GET', undefined, token)).json(); assert.deepEqual(d.flights.map(f => f.name), ['Two', 'Bodensee 2']);
+  assert.equal((await (await A(env, '/data/flights/abc123', 'GET', undefined, token)).json()).flight.dep, 'EDDS');
+  r = await (await A(env, '/data/flights/abc123', 'DELETE', undefined, token)).json(); assert.deepEqual(r.flights.map(f => f.id), ['def456']);
+  assert.equal((await A(env, '/data/flights/abc123', 'GET', undefined, token)).status, 404);
+});
+await T('Accounts: change password (re-encrypted conn saved), logout, delete account', async () => {
+  const env = AENV(), { token } = await reg(env);
+  assert.equal((await A(env, '/auth/password', 'POST', { password: 'wrong', newPassword: 'another long one' }, token)).status, 401);
+  assert.equal((await A(env, '/auth/password', 'POST', { password: 'correct horse', newPassword: 'another long one', conn: { iv: '1', ct: '2' } }, token)).status, 200);
+  assert.deepEqual((await (await A(env, '/data', 'GET', undefined, token)).json()).conn, { iv: '1', ct: '2' });
+  assert.equal((await A(env, '/auth/login', 'POST', { email: 'pilot@example.com', password: 'another long one' })).status, 200);
+  const elsewhere = (await (await A(env, '/auth/login', 'POST', { email: 'pilot@example.com', password: 'another long one' })).json()).token;
+  await A(env, '/auth/password', 'POST', { password: 'another long one', newPassword: 'another long one' }, token);
+  assert.equal((await A(env, '/data', 'GET', undefined, elsewhere)).status, 401, 'other device still signed in after password change');
+  await A(env, '/auth/logout', 'POST', {}, token); assert.equal((await A(env, '/data', 'GET', undefined, token)).status, 401);
+  const t2 = (await (await A(env, '/auth/login', 'POST', { email: 'pilot@example.com', password: 'another long one' })).json()).token;
+  await A(env, '/data/flights/abc123', 'PUT', { name: 'x', flight: { dep: 'EDDS' } }, t2);
+  assert.equal((await A(env, '/auth/delete', 'POST', { password: 'another long one' }, t2)).status, 200);
+  assert.deepEqual([...env.ACCOUNTS.m.keys()].filter(k => !k.startsWith('fail:')), []);
+});
+await T('Accounts: clear error when KV is not bound; CORS allows Authorization', async () => {
+  const r = await A({}, '/auth/login', 'POST', { email: 'a@b.de', password: 'x' }); assert.equal(r.status, 501);
+  const p = await call('/data', { method: 'OPTIONS' }); assert.match(p.headers.get('access-control-allow-headers'), /authorization/); assert.match(p.headers.get('access-control-allow-methods'), /PUT/);
+});
+
+console.log(`\n${pass} passed, ${fail} failed`);
+process.exit(fail ? 1 : 0);

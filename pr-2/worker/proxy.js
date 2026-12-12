@@ -1,0 +1,280 @@
+/* WNPFA data proxy: a Cloudflare Worker that lets the web app read METAR/TAF from the
+ * Aviation Weather Center and NOTAMs from autorouter (Eurocontrol EAD) or the FAA.
+ * Those services do not allow calls from a browser page (no CORS) and the FAA needs a key,
+ * so the app talks to this worker instead.
+ *
+ * Settings (Workers → your worker → Settings → Variables and Secrets):
+ *   FAA_CLIENT_ID, FAA_CLIENT_SECRET  secrets from api.faa.gov, used when no autorouter login is sent
+ *   ALLOWED_ORIGINS                   optional, comma-separated; default https://timmsch.github.io
+ *   ACCOUNTS                          KV namespace binding for user accounts (optional)
+ *   INVITE_CODE                       secret; needed to create an account (invite-only)
+ *
+ * Routes:
+ *   GET  /wx?ids=EDDS,EDNY      → {metar:{EDDS:'METAR …'}, taf:{EDDS:'TAF …'}}
+ *   POST /notams                 body {locations:['EDDS','EDGG'], autorouter?:{user,pass,token}}
+ *                                → {source, notams:[{id, ad, txt}], token?, expires_in?, warning?}
+ *   GET  /                       → {ok:true, faa:boolean, accounts:boolean}
+ *   Accounts (Authorization: Bearer <session token> unless noted):
+ *   POST /auth/register {email,password,invite} · POST /auth/login {email,password} → {token,email,expires}
+ *   POST /auth/logout · POST /auth/password {password,newPassword,conn?} · POST /auth/delete {password}
+ *   GET  /data → {settings,flight,conn,logbook,at,flights:[{id,name,route,at}]} · PUT /data {settings?,flight?,conn?,logbook?}
+ *   GET|PUT|DELETE /data/flights/<id>   one saved flight {name,flight}
+ */
+const AWC = 'https://aviationweather.gov/api/data/';
+const AR = 'https://api.autorouter.aero/v1.0/';
+const FAA = 'https://external-api.faa.gov/notamapi/v1/notams';
+const ID = /^[A-Z0-9]{4}$/;
+const MAX_LOC = 16, AR_PAGE = 100, AR_MAX = 1000;
+
+class HttpError extends Error { constructor(status, msg) { super(msg); this.status = status; } }
+
+const pad = (n, l) => String(n).padStart(l, '0');
+/* unix seconds → YYMMDDHHMM (UTC), the NOTAM B)/C) format */
+export function ymdhm(sec) {
+  const d = new Date(sec * 1000);
+  return pad(d.getUTCFullYear() % 100, 2) + pad(d.getUTCMonth() + 1, 2) + pad(d.getUTCDate(), 2) + pad(d.getUTCHours(), 2) + pad(d.getUTCMinutes(), 2);
+}
+/* Garmin semicircle-like units used by autorouter: value * 90 / 2^30 = degrees */
+const garmin = v => v * 90 / 1073741824;
+function qPos(lat, lon) {
+  const f = (v, w, p, n) => { const a = Math.abs(v) + 1e-9, d = Math.floor(a), m = Math.floor((a - d) * 60); return pad(d, w) + pad(m, 2) + (v < 0 ? n : p); };
+  return f(lat, 2, 'N', 'S') + f(lon, 3, 'E', 'W');
+}
+
+/* one autorouter row (see autorouter.aero/wiki/api/notams) → ICAO text */
+export function arToNotam(r) {
+  const yy = pad((r.year ?? 0) % 100, 2);
+  const id = (r.series || '') + pad(r.number ?? 0, 4) + '/' + yy;
+  const ref = r.referrednumber != null && r.referredseries ? ' ' + r.referredseries + pad(r.referrednumber, 4) + '/' + pad((r.referredyear ?? 0) % 100, 2) : '';
+  const items = Array.isArray(r.itema) ? r.itema : r.itema ? [r.itema] : [];
+  const tr = s => String(s ?? '').trim();
+  let q = '';
+  if (r.fir) {
+    const pos = r.lat != null && r.lon != null ? qPos(garmin(r.lat), garmin(r.lon)) + pad(r.radius ?? 999, 3) : '';
+    q = 'Q) ' + r.fir + '/Q' + tr(r.code23) + tr(r.code45) + '/' + tr(r.traffic) + '/' + tr(r.purpose) + '/' + tr(r.scope) + '/' + pad(r.lower ?? 0, 3) + '/' + pad(r.upper ?? 999, 3) + '/' + pos + '\n';
+  }
+  const end = r.endvalidity;
+  const c = end == null || end >= 4294967295 || end >= 4102444800 ? 'PERM' : ymdhm(end) + (r.estimation ? ' EST' : '');
+  let txt = id + ' NOTAM' + (r.type || 'N') + ref + '\n' + q + 'A) ' + items.join(' ') + ' B) ' + ymdhm(r.startvalidity ?? 0) + ' C) ' + c + '\n';
+  if (tr(r.itemd)) txt += 'D) ' + tr(r.itemd) + '\n';
+  txt += 'E) ' + tr(r.iteme);
+  if (tr(r.itemf) || tr(r.itemg)) txt += '\nF) ' + (tr(r.itemf) || '-') + ' G) ' + (tr(r.itemg) || '-');
+  return { id, ad: items[0] || '', txt };
+}
+
+/* one FAA NOTAM API item (geoJson) → ICAO text; prefers the API's own ICAO formatting */
+const isoY = s => { const t = Date.parse(s); return isNaN(t) ? '' : ymdhm(t / 1000); };
+export function faaToNotam(item) {
+  const core = item?.properties?.coreNOTAMData || item?.coreNOTAMData || {};
+  const n = core.notam || {};
+  const icao = (core.notamTranslation || []).find(t => t && t.type == 'ICAO' && t.formattedText);
+  const ad = n.icaoLocation || n.location || '';
+  if (icao) {
+    const txt = String(icao.formattedText).trim();
+    const id = (txt.match(/^[A-Z]\d{4}\/\d{2}/) || [])[0] || n.number || '';
+    return { id, ad: (txt.match(/\bA\)\s*([A-Z0-9]{4})/) || [])[1] || ad, txt };
+  }
+  const id = /^[A-Z]\d{4}\/\d{2}$/.test(n.number || '') ? n.number : (n.series || '') + (n.number || n.id || '');
+  const c = !n.effectiveEnd || /PERM/i.test(n.effectiveEnd) ? 'PERM' : isoY(n.effectiveEnd) + (/EST/i.test(n.effectiveEnd) ? ' EST' : '');
+  const txt = id + ' NOTAM' + (n.type || 'N') + '\nA) ' + ad + ' B) ' + isoY(n.effectiveStart) + ' C) ' + c + '\nE) ' + String(n.text || '').trim();
+  return { id, ad, txt };
+}
+
+async function arToken(user, pass) {
+  const r = await fetch(AR + 'oauth2/token', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ grant_type: 'client_credentials', client_id: user, client_secret: pass }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.access_token) throw new HttpError(401, 'autorouter login failed: ' + (j.error_description || j.error || 'HTTP ' + r.status) + '. Check e-mail and password, and that API access is enabled for your account.');
+  return { token: j.access_token, expires_in: j.expires_in || 3600 };
+}
+async function arPage(token, locs, offset) {
+  const u = AR + 'notam?itemas=' + encodeURIComponent(JSON.stringify(locs)) + '&offset=' + offset + '&limit=' + AR_PAGE;
+  return fetch(u, { headers: { authorization: 'Bearer ' + token, accept: 'application/json' } });
+}
+export async function fromAutorouter(locs, a) {
+  let token = a.token || '', fresh = null, rows = [], offset = 0, total = Infinity;
+  if (!token) { fresh = await arToken(a.user, a.pass); token = fresh.token; }
+  while (offset < total && offset < AR_MAX) {
+    let r = await arPage(token, locs, offset);
+    if (r.status == 401 && !fresh) { fresh = await arToken(a.user, a.pass); token = fresh.token; r = await arPage(token, locs, offset); }
+    if (!r.ok) throw new HttpError(502, 'autorouter NOTAM query failed: HTTP ' + r.status);
+    const j = await r.json();
+    const page = Array.isArray(j.rows) ? j.rows : [];
+    rows = rows.concat(page); total = Number.isFinite(j.total) ? j.total : rows.length;
+    if (page.length < AR_PAGE) break;
+    offset += AR_PAGE;
+  }
+  const out = { source: 'autorouter', notams: rows.map(arToNotam) };
+  if (fresh) { out.token = fresh.token; out.expires_in = fresh.expires_in; }
+  return out;
+}
+export async function fromFaa(locs, env) {
+  const all = [];
+  for (const l of locs) {
+    const r = await fetch(FAA + '?responseFormat=geoJson&pageSize=1000&icaoLocation=' + l, { headers: { client_id: env.FAA_CLIENT_ID, client_secret: env.FAA_CLIENT_SECRET, accept: 'application/json' } });
+    if (r.status == 401 || r.status == 403) throw new HttpError(502, 'FAA NOTAM API refused the key (HTTP ' + r.status + '). Check FAA_CLIENT_ID and FAA_CLIENT_SECRET in the worker.');
+    if (!r.ok) throw new HttpError(502, 'FAA NOTAM API failed for ' + l + ': HTTP ' + r.status);
+    const j = await r.json();
+    (j.items || []).forEach(it => all.push(faaToNotam(it)));
+  }
+  return { source: 'FAA', notams: all };
+}
+const dedupe = ns => { const s = new Set(); return ns.filter(n => { const k = n.id + '|' + n.ad; if (s.has(k)) return false; s.add(k); return true; }); };
+
+export async function notams(body, env) {
+  const locs = [...new Set((body.locations || []).map(x => String(x).toUpperCase().trim()))].filter(x => ID.test(x)).slice(0, MAX_LOC);
+  if (!locs.length) throw new HttpError(400, 'No valid ICAO locations.');
+  const a = body.autorouter || {}, faaOk = !!(env.FAA_CLIENT_ID && env.FAA_CLIENT_SECRET);
+  let res;
+  if (a.user && (a.pass || a.token)) {
+    try { res = await fromAutorouter(locs, a); }
+    catch (e) {
+      if (!faaOk) throw e;
+      res = await fromFaa(locs, env); res.warning = e.message + ' FAA NOTAMs are shown instead.';
+    }
+  } else if (faaOk) res = await fromFaa(locs, env);
+  else throw new HttpError(400, 'No NOTAM source: enter your autorouter login in Settings, or set FAA_CLIENT_ID and FAA_CLIENT_SECRET in the worker.');
+  res.notams = dedupe(res.notams);
+  return res;
+}
+
+export async function wx(ids) {
+  const list = [...new Set(String(ids || '').toUpperCase().split(',').map(s => s.trim()))].filter(x => ID.test(x)).slice(0, MAX_LOC);
+  if (!list.length) throw new HttpError(400, 'No valid ICAO locations.');
+  const get = async kind => { const r = await fetch(AWC + kind + '?format=json&ids=' + list.join(','), { headers: { accept: 'application/json' } }); if (r.status == 204) return []; if (!r.ok) throw new HttpError(502, 'aviationweather.gov ' + kind + ' failed: HTTP ' + r.status); return r.json(); };
+  const [m, t] = await Promise.all([get('metar'), get('taf')]);
+  const metar = {}, taf = {};
+  (m || []).forEach(x => { if (x.icaoId && x.rawOb && !metar[x.icaoId]) metar[x.icaoId] = x.rawOb; });
+  (t || []).forEach(x => { if (x.icaoId && x.rawTAF && !taf[x.icaoId]) taf[x.icaoId] = x.rawTAF; });
+  return { metar, taf, at: Date.now() };
+}
+
+
+/* ---------- Accounts (Cloudflare KV) ---------- */
+const enc = new TextEncoder();
+const b64 = u8 => btoa(String.fromCharCode(...u8)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const rnd = n => b64(crypto.getRandomValues(new Uint8Array(n)));
+const hex = buf => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+const sha = async s => hex(await crypto.subtle.digest('SHA-256', enc.encode(s)));
+const MAXBODY = 1_000_000, SESSION_DAYS = 30, MAX_FAILS = 10, FAIL_TTL = 900, MAX_FLIGHTS = 200;
+export async function pwHash(pw, salt, iter) {
+  const k = await crypto.subtle.importKey('raw', enc.encode(pw), 'PBKDF2', false, ['deriveBits']);
+  return b64(new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode(salt), iterations: iter }, k, 256)));
+}
+const same = (a, b) => { if (typeof a != 'string' || typeof b != 'string' || a.length != b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; };
+const normEmail = e => String(e || '').trim().toLowerCase();
+const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/;
+function kv(env) { if (!env.ACCOUNTS) throw new HttpError(501, 'Accounts are not set up in the worker (KV binding ACCOUNTS missing).'); return env.ACCOUNTS; }
+async function body(req) {
+  const t = await req.text(); if (t.length > MAXBODY) throw new HttpError(413, 'Too much data.');
+  try { return t ? JSON.parse(t) : {}; } catch { throw new HttpError(400, 'Body must be JSON.'); }
+}
+async function newSession(env, u) {
+  const K = kv(env), token = rnd(32), exp = Date.now() + SESSION_DAYS * 864e5, key = 'sess:' + await sha(token);
+  await K.put(key, JSON.stringify({ uid: u.uid, email: u.email, exp }), { expirationTtl: SESSION_DAYS * 86400 });
+  /* remember the user's sessions, so a password change or account deletion can end them */
+  const list = ((await K.get('sessions:' + u.uid, 'json')) || []).filter(x => x.exp > Date.now()).slice(-49);
+  list.push({ key, exp }); await K.put('sessions:' + u.uid, JSON.stringify(list));
+  return { token, email: u.email, expires: exp };
+}
+async function session(req, env) {
+  const m = (req.headers.get('authorization') || '').match(/^Bearer\s+(\S+)$/);
+  if (!m) throw new HttpError(401, 'Not signed in.');
+  const key = 'sess:' + await sha(m[1]), s = await kv(env).get(key, 'json');
+  if (!s || s.exp < Date.now()) throw new HttpError(401, 'Session expired. Sign in again.');
+  return { ...s, key };
+}
+async function checkPw(env, email, pw) {
+  const K = kv(env), fk = 'fail:' + email, fails = +(await K.get(fk) || 0);
+  if (fails >= MAX_FAILS) throw new HttpError(429, 'Too many failed sign-ins. Try again in 15 minutes.');
+  const u = await K.get('user:' + email, 'json');
+  /* hash even for unknown e-mails, so the answer time does not reveal which accounts exist */
+  const ok = u ? same(await pwHash(String(pw || ''), u.salt, u.iter), u.hash) : (await pwHash(String(pw || ''), 'no-such-user', Math.min(100000, +env.PBKDF2_ITER || 100000)), false);
+  if (!ok) { await K.put(fk, String(fails + 1), { expirationTtl: FAIL_TTL }); throw new HttpError(401, 'E-mail or password is wrong.'); }
+  if (fails) await K.delete(fk);
+  return u;
+}
+const pwRule = pw => { if (typeof pw != 'string' || pw.length < 10) throw new HttpError(400, 'The password needs at least 10 characters.'); };
+async function setPw(u, pw, env) { u.salt = rnd(16); u.iter = Math.min(100000, +env.PBKDF2_ITER || 100000); u.hash = await pwHash(pw, u.salt, u.iter); }
+const flightMeta = (id, name, f, at) => ({ id, name: String(name || '').slice(0, 80) || 'Flight', route: f && typeof f == 'object' ? [f.dep, f.dst].filter(Boolean).join('–') : '', etd: f && f.etd || '', at });
+
+export async function accounts(req, env, path) {
+  const K = kv(env), m = req.method;
+  if (path == '/auth/register' && m == 'POST') {
+    const b = await body(req), email = normEmail(b.email);
+    if (!env.INVITE_CODE) throw new HttpError(403, 'Registration is closed.');
+    if (!same(String(b.invite || ''), String(env.INVITE_CODE))) throw new HttpError(403, 'The invite code is wrong.');
+    if (!EMAIL.test(email)) throw new HttpError(400, 'Enter a valid e-mail address.');
+    pwRule(b.password);
+    if (await K.get('user:' + email)) throw new HttpError(409, 'An account with this e-mail already exists. Sign in instead.');
+    const u = { uid: rnd(12), email, created: Date.now() }; await setPw(u, b.password, env);
+    await K.put('user:' + email, JSON.stringify(u));
+    return newSession(env, u);
+  }
+  if (path == '/auth/login' && m == 'POST') { const b = await body(req); return newSession(env, await checkPw(env, normEmail(b.email), b.password)); }
+  const s = await session(req, env), D = 'data:' + s.uid, FL = 'flights:' + s.uid, F = id => 'flight:' + s.uid + ':' + id;
+  if (path == '/auth/logout' && m == 'POST') { await K.delete(s.key); const ss = (await K.get('sessions:' + s.uid, 'json')) || []; await K.put('sessions:' + s.uid, JSON.stringify(ss.filter(x => x.key != s.key))); return { ok: true }; }
+  if (path == '/auth/password' && m == 'POST') {
+    const b = await body(req), u = await checkPw(env, s.email, b.password); pwRule(b.newPassword);
+    await setPw(u, b.newPassword, env); await K.put('user:' + s.email, JSON.stringify(u));
+    const ss = (await K.get('sessions:' + s.uid, 'json')) || [];
+    await Promise.all(ss.filter(x => x.key != s.key).map(x => K.delete(x.key))); await K.put('sessions:' + s.uid, JSON.stringify(ss.filter(x => x.key == s.key)));
+    if ('conn' in b) { const d = await K.get(D, 'json') || {}; d.conn = b.conn; d.at = Date.now(); await K.put(D, JSON.stringify(d)); }
+    return { ok: true };
+  }
+  if (path == '/auth/delete' && m == 'POST') {
+    const b = await body(req); await checkPw(env, s.email, b.password);
+    const list = await K.get(FL, 'json') || [], ss = (await K.get('sessions:' + s.uid, 'json')) || [];
+    await Promise.all([...list.map(f => K.delete(F(f.id))), ...ss.map(x => K.delete(x.key)), K.delete('sessions:' + s.uid), K.delete(FL), K.delete(D), K.delete('user:' + s.email), K.delete(s.key)]);
+    return { ok: true };
+  }
+  if (path == '/data' && m == 'GET') { const d = await K.get(D, 'json') || {}; return { settings: d.settings ?? null, flight: d.flight ?? null, conn: d.conn ?? null, logbook: d.logbook ?? null, at: d.at || {}, flights: await K.get(FL, 'json') || [] }; }
+  if (path == '/data' && m == 'PUT') {
+    const b = await body(req), d = await K.get(D, 'json') || {}, now = Date.now(); d.at = d.at || {};
+    ['settings', 'flight', 'conn', 'logbook'].forEach(k => { if (k in b) { d[k] = b[k]; d.at[k] = now; } });
+    await K.put(D, JSON.stringify(d)); return { ok: true, at: d.at };
+  }
+  const fm = path.match(/^\/data\/flights\/([A-Za-z0-9_-]{6,40})$/);
+  if (fm) {
+    const id = fm[1], list = await K.get(FL, 'json') || [];
+    if (m == 'GET') { const f = await K.get(F(id), 'json'); if (!f) throw new HttpError(404, 'Flight not found.'); return f; }
+    if (m == 'PUT') {
+      const b = await body(req); if (!b.flight || typeof b.flight != 'object') throw new HttpError(400, 'No flight data.');
+      const i = list.findIndex(f => f.id == id); if (i < 0 && list.length >= MAX_FLIGHTS) throw new HttpError(400, 'Too many saved flights. Delete some first.');
+      const meta = flightMeta(id, b.name, b.flight, Date.now());
+      await K.put(F(id), JSON.stringify({ ...meta, flight: b.flight }));
+      if (i < 0) list.unshift(meta); else list[i] = meta;
+      await K.put(FL, JSON.stringify(list)); return { ok: true, flights: list };
+    }
+    if (m == 'DELETE') { await K.delete(F(id)); const l2 = list.filter(f => f.id != id); await K.put(FL, JSON.stringify(l2)); return { ok: true, flights: l2 }; }
+  }
+  throw new HttpError(404, 'Not found');
+}
+
+function cors(req, env) {
+  const allowed = String(env.ALLOWED_ORIGINS || 'https://timmsch.github.io').split(',').map(s => s.trim()).filter(Boolean);
+  const o = req.headers.get('origin') || '';
+  return { ok: allowed.includes(o), h: { 'access-control-allow-origin': o, 'access-control-allow-methods': 'GET, POST, PUT, DELETE, OPTIONS', 'access-control-allow-headers': 'content-type, authorization', 'access-control-max-age': '86400', vary: 'origin' } };
+}
+const json = (data, status, h) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...h } });
+
+export default {
+  async fetch(req, env) {
+    const c = cors(req, env);
+    if (!c.ok) return json({ error: 'Origin not allowed. Add it to ALLOWED_ORIGINS.' }, 403, {});
+    if (req.method == 'OPTIONS') return new Response(null, { status: 204, headers: c.h });
+    const url = new URL(req.url);
+    try {
+      if (url.pathname == '/' && req.method == 'GET') return json({ ok: true, faa: !!(env.FAA_CLIENT_ID && env.FAA_CLIENT_SECRET), accounts: !!env.ACCOUNTS }, 200, c.h);
+      if (url.pathname == '/wx' && req.method == 'GET') return json(await wx(url.searchParams.get('ids')), 200, c.h);
+      if (url.pathname == '/notams' && req.method == 'POST') {
+        const body = await req.json().catch(() => { throw new HttpError(400, 'Body must be JSON.'); });
+        return json(await notams(body, env), 200, c.h);
+      }
+      if (url.pathname.startsWith('/auth/') || url.pathname == '/data' || url.pathname.startsWith('/data/')) return json(await accounts(req, env, url.pathname), 200, c.h);
+      return json({ error: 'Not found' }, 404, c.h);
+    } catch (e) {
+      return json({ error: e.message || String(e) }, e.status || 500, c.h);
+    }
+  }
+};

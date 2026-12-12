@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WNPFA tests</title>
+<style>
+body{font:15px/1.45 system-ui,sans-serif;margin:24px;color:#111;background:#fff}
+h1{font-size:22px;margin:0 0 4px}
+#summary{font-weight:700;font-size:18px;margin:8px 0 16px}
+#summary.pass{color:#0d7a46}#summary.fail{color:#c0211a}
+table{border-collapse:collapse;width:100%}
+td{border-bottom:1px solid #ddd;padding:5px 8px;vertical-align:top}
+td:first-child{width:4.5em;font-weight:700}
+tr.pass td:first-child{color:#0d7a46}tr.fail td:first-child{color:#c0211a}
+tr.group td{background:#f2f4f6;font-weight:700;padding-top:12px}
+code{font-size:13px;color:#c0211a;white-space:pre-wrap}
+iframe{position:absolute;left:-9999px;width:1200px;height:900px;border:0}
+</style>
+</head>
+<body>
+<h1>WNPFA Flight Preparation: tests</h1>
+<p>Loads <code style="color:inherit">index.html</code> in a hidden frame and checks the calculations against hand-computed values. Serve the folder over HTTP (for example <code style="color:inherit">python -m http.server</code>) and open <code style="color:inherit">tests.html</code>.</p>
+<div id="summary">Running…</div>
+<table><tbody id="out"></tbody></table>
+<iframe id="app" src="index.html" title="App under test"></iframe>
+<script>
+'use strict';
+const T=[];let group='';
+const describe=(g,fn)=>{T.push({group:g});fn()};
+const test=(name,fn)=>T.push({name,fn});
+class Fail extends Error{}
+const eq=(a,b,m='')=>{if(JSON.stringify(a)!==JSON.stringify(b))throw new Fail((m?m+': ':'')+'expected '+JSON.stringify(b)+', got '+JSON.stringify(a))};
+const near=(a,b,tol,m='')=>{if(!(Math.abs(a-b)<=tol))throw new Fail((m?m+': ':'')+'expected '+b+' ± '+tol+', got '+a)};
+const ok=(c,m)=>{if(!c)throw new Fail(m||'expected true')};
+const has=(s,sub,m='')=>{if(!String(s).includes(sub))throw new Fail((m?m+': ':'')+'expected to contain '+JSON.stringify(sub)+', got '+JSON.stringify(String(s).slice(0,300)))};
+const p2=n=>String(n).padStart(2,'0');
+/* datetime-local value for a UTC instant, so time-dependent tests work in any time zone */
+const localInput=ms=>{const d=new Date(ms);return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())+'T'+p2(d.getHours())+':'+p2(d.getMinutes())};
+let W,FD;
+function reset(){W.S=W.clean(W.DEF());W.PS=Object.assign({},W.SDEF);W.S.light='day';W.S.etd=localInput(Date.UTC(2026,11,9,10,0))}
+
+/* ================= Tests ================= */
+describe('POH charts (D-ELPA)',()=>{
+ test('Takeoff 0° flaps, sea level, 0 °C, 1157 kg, no wind = chart value 539 m',()=>near(W.chartFull('to0',0,0,1157,0).d,539,0.01));
+ test('Interpolates between pressure altitudes (1000 ft, 0 °C → 585 m)',()=>near(W.chartFull('to0',1000,0,1157,0).d,585,0.01));
+ test('Temperature slope (2000 ft, 15 °C → 631 + 7.0 × 15 = 736 m)',()=>near(W.chartFull('to0',2000,15,1157,0).d,736,0.01));
+ test('Mass correction with exponent 3.15 (90 % of MTOM)',()=>near(W.chartFull('to0',0,0,1157*0.9,0).d,539*Math.pow(0.9,3.15),0.01));
+ test('Takeoff headwind 10 kt: d − 10 × (0.00744 d + 2.65)',()=>near(W.chartFull('to0',0,0,1157,10).d,539-10*(0.00744*539+2.65),0.01));
+ test('Takeoff tailwind 5 kt: +3.7 % per kt',()=>near(W.chartFull('to0',0,0,1157,-5).d,539*1.185,0.01));
+ test('Takeoff 25° flaps chart, sea level, 0 °C = 435 m',()=>near(W.chartFull('to25',0,0,1157,0).d,435,0.01));
+ test('Landing: −4 m per kt headwind, +7.5 m per kt tailwind',()=>{near(W.chartFull('ldg',0,0,1157,10).d,368,0.01);near(W.chartFull('ldg',0,0,1157,-4).d,438,0.01)});
+ test('Wind is clamped to the chart range (headwind 30 kt counts as 15 kt)',()=>near(W.chartFull('ldg',0,0,1157,30).d,408-60,0.01));
+});
+
+describe('METAR parser',()=>{
+ test('Wind, gusts, visibility, clouds, ceiling, temperature, QNH',()=>{
+  const m=W.parseMetar('METAR EDDS 091020Z 25012G25KT 9999 FEW030 BKN045 05/M01 Q1018');
+  eq([m.wd,m.ws,m.gs,m.vis,m.ceil,m.t,m.td,m.qnh],[250,12,25,10000,4500,5,-1,1018])});
+ test('CAVOK means 10 km and no ceiling',()=>{const m=W.parseMetar('METAR EDDS 091020Z 25005KT CAVOK 05/01 Q1018');eq([m.vis,m.ceil,m.cavok],[10000,null,true])});
+ test('Vertical visibility counts as ceiling',()=>eq(W.parseMetar('METAR EDNY 090950Z 00000KT 0200 FG VV002 02/02 Q1016').ceil,200));
+ test('RVR is read, lowest value kept, feet converted',()=>{
+  eq(W.parseMetar('METAR EDNY 090950Z 23003KT 0400 R24/0350N R06/0500U FG VV002 02/02 Q1016').rvr,350);
+  eq(W.parseMetar('METAR KJFK 090950Z 23003KT 1/4SM R04R/1200FT FG VV002 02/02 A2992').rvr,366)});
+ test('Wind in m/s is converted to knots',()=>eq(W.parseMetar('METAR UUEE 091000Z 05005MPS 9999 SCT030 M05/M10 Q1020').ws,10));
+ test('Visibility in statute miles and altimeter in inches',()=>{const m=W.parseMetar('METAR KJFK 091051Z 31010KT 3SM BKN012 08/04 A2992');eq([m.vis,m.qnh],[4827,1013])});
+ test('Remarks and trend groups are ignored',()=>eq(W.parseMetar('METAR EDDS 091020Z 25005KT 9999 FEW030 05/01 Q1018 TEMPO 3000 BKN008').ceil,null));
+ test('Present weather: 4-letter groups such as TSRA, SHRA, BCFG are kept',()=>{
+  const m=W.parseMetar('METAR EDDS 091020Z 25010KT 9999 TSRA BCFG FEW030CB 15/10 Q1010');eq(m.wx,['TSRA','BCFG'])});
+ test('Present weather: groups with intensity (-SHRA, +TSRA)',()=>eq(W.parseMetar('METAR EDDS 091020Z 25010KT 6000 -SHRA +TSRA BKN030 15/10 Q1010').wx,['-SHRA','+TSRA']));
+ test('Thunderstorm in TSRA raises the hazard warning',()=>{W.S.m_dep='METAR EDDS 091020Z 25008KT 9999 TSRA SCT040 15/10 Q1018';W.S.t_dep='TAF EDDS 090500Z 0906/1012 25010KT 9999 SCT040';const R=W.evalWx('dep',35);ok(R.msgs.some(m=>/thunderstorm/.test(m[1])),'no thunderstorm warning');eq(R.lvl,1)});
+ test('Station identifiers are not taken as weather',()=>eq(W.parseTaf('TAF EDDS 090500Z 0906/1012 25010KT 9999 SCT040',new Date(Date.UTC(2026,11,9,10))).g[0].o.wx,[]));
+ test('Empty or broken input gives null',()=>{eq(W.parseMetar(''),null);eq(W.parseMetar('hello world'),null)});
+});
+
+describe('Flight and approach categories',()=>{
+ test('Flight category boundaries (VFR, MVFR, IFR, LIFR)',()=>{
+  eq([W.catOf(null,10000),W.catOf(3500,10000),W.catOf(3000,10000),W.catOf(800,10000),W.catOf(400,10000)],['VFR','VFR','MVFR','IFR','LIFR']);
+  eq([W.catOf(null,8000),W.catOf(null,4000),W.catOf(null,1500)],['MVFR','IFR','LIFR'])});
+ const c=(ceil,vis,rvr)=>W.apCat({ceil,vis,rvr})?.c;
+ test('CAT I at the boundary (DH 200 ft, RVR 550 m)',()=>eq(c(200,550),'CAT I'));
+ test('CAT II (ceiling 150 ft, RVR 350 m)',()=>eq(c(150,800,350),'CAT II'));
+ test('CAT IIIA, IIIB, IIIC',()=>eq([c(50,null,200),c(0,null,100),c(0,null,40)],['CAT IIIA','CAT IIIB','CAT IIIC']));
+ test('RVR is used before visibility',()=>eq(c(300,1000,300),'CAT II'));
+ test('No ceiling and no visibility gives no category',()=>eq(W.apCat({}),null));
+});
+
+describe('TAF parser and weather check',()=>{
+ const taf='TAF EDNY 090800Z 0909/1009 23008KT 8000 BKN025 BECMG 0912/0914 9999 SCT030 PROB30 TEMPO 0911/0915 4000 -RA BKN012 FM091800 27015KT 9999 SCT040 FM100300 VRB03KT 3000 BR';
+ test('Groups and types',()=>{const t=W.parseTaf(taf,new Date(Date.UTC(2026,11,9,10)));eq(t.g.map(g=>g.type),['Base','BECMG','PROB30 TEMPO','FM091800','FM100300'])});
+ test('Group times; an FM group ends at the next FM',()=>{const t=W.parseTaf(taf,new Date(Date.UTC(2026,11,9,10)));
+  eq(t.g[1].from,Date.UTC(2026,11,9,12));eq(t.g[2].to,Date.UTC(2026,11,9,15));eq(t.g[3].to,Date.UTC(2026,11,10,3));eq(t.g[4].to,Date.UTC(2026,11,10,9))});
+ test('Validity over a month boundary',()=>{const t=W.parseTaf('TAF EDDS 311700Z 3118/0124 25010KT 9999 SCT030',new Date(Date.UTC(2026,11,31,18)));eq(t.val,[Date.UTC(2026,11,31,18),Date.UTC(2027,0,2,0)])});
+ test('METAR below VFR minima is no-go',()=>{W.S.m_dep='METAR EDDS 091020Z 25010KT 3000 BR BKN008 05/04 Q1018';eq(W.evalWx('dep',35).lvl,2)});
+ test('Good METAR and TAF give OK',()=>{W.S.m_dep='METAR EDDS 091020Z 25008KT 9999 SCT040 05/01 Q1018';W.S.t_dep='TAF EDDS 090500Z 0906/1012 25010KT 9999 SCT040';eq(W.evalWx('dep',35).lvl,0)});
+ test('TEMPO below minima inside the window is caution',()=>{W.S.m_dep='METAR EDDS 091020Z 25008KT 9999 SCT040 05/01 Q1018';W.S.t_dep='TAF EDDS 090500Z 0906/1012 25010KT 9999 SCT040 TEMPO 0909/0913 3000 BKN010';eq(W.evalWx('dep',35).lvl,1)});
+ test('TEMPO outside the ±1 h window is ignored',()=>{W.S.m_dep='METAR EDDS 091020Z 25008KT 9999 SCT040 05/01 Q1018';W.S.t_dep='TAF EDDS 090500Z 0906/1012 25010KT 9999 SCT040 TEMPO 0918/0922 3000 BKN010';eq(W.evalWx('dep',35).lvl,0)});
+ test('Wind above personal limit is no-go',()=>{W.S.m_dep='METAR EDDS 091020Z 25030G40KT 9999 SCT040 05/01 Q1018';W.S.t_dep='';eq(W.evalWx('dep',35).lvl,2)});
+ test('Night uses the night minima',()=>{W.S.m_dep='METAR EDDS 091020Z 25008KT 7000 BKN020 05/01 Q1018';W.S.t_dep='TAF EDDS 090500Z 0906/1012 25010KT 7000 BKN020';eq(W.evalWx('dep',35).lvl,0);W.S.light='night';eq(W.evalWx('dep',35).lvl,2)});
+});
+
+describe('Performance',()=>{
+ const setDep=()=>Object.assign(W.S,{p_dep_elev:1000,p_dep_qnh:'',p_dep_oat:'',p_dep_hdg:250,p_dep_rwy:'25',p_dep_len:1000,p_dep_surf:'asph',p_dep_slope:0,p_dep_flaps:'0',p_dep_poh:''});
+ test('Pressure and density altitude from METAR QNH and OAT',()=>{setDep();const p=W.perf('dep',{met:W.parseMetar('METAR EDDS 091020Z 25010KT 9999 FEW030 15/05 Q1003')},1157);
+  near(p.pa,1276.75,0.01);near(p.da,1276.75+118.8*(15-(15-1.98*1.27675)),0.1)});
+ test('Required takeoff distance with 50 % headwind credit and safety factor 1.33',()=>{setDep();const p=W.perf('dep',{met:W.parseMetar('METAR EDDS 091020Z 25010KT 9999 FEW030 15/05 Q1003')},1157);
+  near(p.hw,10,0.01);near(p.req,(697.85-5*(0.00744*697.85+2.65))*1.33,1.5)});
+ test('Crosswind and headwind components',()=>{setDep();const p=W.perf('dep',{met:W.parseMetar('METAR EDDS 091020Z 34010KT 9999 FEW030 15/05 Q1013')},1157);near(p.xw,10,0.01);near(p.hw,0,0.01)});
+ test('Gusts count for crosswind',()=>{setDep();const p=W.perf('dep',{met:W.parseMetar('METAR EDDS 091020Z 34010G20KT 9999 FEW030 15/05 Q1013')},1157);near(p.xwg,20,0.01);eq(p.lvl,2)});
+ test('Grass and upslope factors',()=>{setDep();W.S.p_dep_surf='gdry';W.S.p_dep_slope=2;const p=W.perf('dep',{met:W.parseMetar('METAR EDDS 091020Z 25000KT 9999 FEW030 15/05 Q1013')},1157);eq(p.f.map(x=>+x[1].toFixed(2)),[1.2,1.1,1.33])});
+ test('Runway too short is no-go',()=>{setDep();W.S.p_dep_len=600;eq(W.perf('dep',{met:W.parseMetar('METAR EDDS 091020Z 25000KT 9999 FEW030 15/05 Q1013')},1157).lvl,2)});
+ test('Tailwind above personal limit is no-go',()=>{setDep();W.S.p_dep_len=3000;const p=W.perf('dep',{met:W.parseMetar('METAR EDDS 091020Z 07008KT 9999 FEW030 15/05 Q1013')},1157);near(p.tw,8,0.01);eq(p.lvl,2)});
+});
+
+describe('Fuel (Part-NCO and personal reserve)',()=>{
+ test('POH cruise 65 % at 4500 ft: 116.4 KTAS, 9.5 gal/h',()=>{const F=W.fuel();near(F.tas,116.445,0.01);near(F.burn,9.5*3.785,0.001)});
+ test('Trip time and minimum fuel for the sample flight',()=>{const F=W.fuel();near(F.tripMin,62/106.445*60,0.01);near(F.req,4+28.944+1.447+26.968,0.05)});
+ test('Final reserve: legal 30 min VFR day, personal 45 min wins',()=>{const F=W.fuel();eq([F.legal,F.resM],[30,45])});
+ test('Night and IFR: legal reserve 45 min',()=>{W.S.light='night';eq(W.fuel().legal,45);W.S.light='day';W.S.rules='IFR';eq(W.fuel().legal,45)});
+ test('Not enough fuel is no-go',()=>{W.S.f_fob=40;eq(W.fuel().lvl,2)});
+ test('More fuel than usable capacity is no-go',()=>{W.S.f_fob=190;eq(W.fuel().lvl,2)});
+ test('Removed wheel fairings cost 3 KTAS',()=>{W.S.f_fair='off';near(W.fuel().tas,113.445,0.01)});
+ test('Endurance from fuel on board',()=>{const F=W.fuel();near(F.end,146/(9.5*3.785)*60,0.01)});
+});
+
+describe('Mass and balance (weighing report 27.01.2016)',()=>{
+ const F={fob:150,taxi:4,land:117.06};
+ test('Takeoff mass and CG for the sample loading',()=>{const B=W.wb(F);near(B.T.m,1059.12,0.01);near(B.T.cg,2347.189/1059.12,0.0005);eq(B.lvl,0)});
+ test('Landing mass after fuel burn',()=>near(W.wb(F).L.m,1059.12-146*0.72+117.06*0.72,0.01));
+ test('Over MTOM is no-go',()=>{W.S.w_rear=200;const B=W.wb(F);eq(B.lvl,2);has(B.ms.join(),'over MTOM')});
+ test('Baggage over 90 kg is no-go',()=>{W.S.w_bag=95;has(W.wb(F).ms.join(),'Baggage over 90 kg')});
+ test('CG envelope: forward limit between 1116 and 1157 kg',()=>{const E=W.DELPA.env;ok(W.inPoly(2.20,1000,E),'2.20 m at 1000 kg inside');ok(!W.inPoly(2.10,800,E),'2.10 m outside');ok(!W.inPoly(2.25,1150,E),'2.25 m at 1150 kg outside');ok(W.inPoly(2.26,1150,E),'2.26 m at 1150 kg inside')});
+});
+
+describe('Aerodromes and runways',()=>{
+ test('Database loaded with European aerodromes',()=>ok(Object.keys(W.AP).length>2000,'only '+Object.keys(W.AP).length));
+ test('Runway ends: true heading, TORA and LDA with displaced threshold',()=>{const e=W.rwyEnds(W.AP.EDDS);
+  eq(e.map(x=>[x.id,x.hdg,x.tora,x.lda]),[['07',72,3345,3045],['25',252,3345,3345]])});
+ test('Runway most into wind is chosen automatically',()=>{W.S.m_dep='METAR EDDS 091020Z 07010KT 9999 FEW030 05/01 Q1018';W.autoRwy('dep');eq(W.S.p_dep_rwy,'07');
+  W.S.m_dep='METAR EDDS 091020Z 25010KT 9999 FEW030 05/01 Q1018';W.autoRwy('dep');eq([W.S.p_dep_rwy,W.S.p_dep_hdg,W.S.p_dep_len],['25',252,3345])});
+ test('A runway picked by hand is kept',()=>{W.S.p_dep_man=true;W.S.p_dep_rwy='07';W.S.m_dep='METAR EDDS 091020Z 25010KT 9999 FEW030 05/01 Q1018';W.autoRwy('dep');eq(W.S.p_dep_rwy,'07')});
+ test('Search by ICAO code',()=>eq(W.acFind('EDDS')[0][0],'EDDS'));
+ test('Search by name',()=>ok(W.acFind('fried').some(a=>a[0]=='EDNY'),'EDNY not found'));
+ test('Empty search lists the departure country',()=>{const r=W.acFind('');ok(r.length>50&&r.every(a=>a[5]=='DE'))});
+});
+
+describe('Sun and night',()=>{
+ test('Sun elevation at solar noon, summer solstice, Stuttgart ≈ 64.7°',()=>near(W.sunEl(Date.UTC(2026,5,21,11,25),48.69,9.22),90-48.69+23.44,0.6));
+ test('Sun far below the horizon at midnight UTC in December',()=>ok(W.sunEl(Date.UTC(2026,11,9,0,0),48.69,9.22)<-50));
+ test('Night detected for a 01:00 UTC departure',()=>{W.S.etd=localInput(Date.UTC(2026,11,9,1,0));eq(W.nightInfo(35).night,true)});
+ test('Day for a 10:00 UTC departure, with end of civil twilight',()=>{const n=W.nightInfo(35);eq(n.night,false);has(n.txt,'civil twilight ends')});
+});
+
+describe('NOTAMs',()=>{
+ const N='A0487/26 NOTAMN\nQ) EDGG/QMXLC/IV/M/A/000/999/4841N00913E005\nA) EDDS B) 2612050600 C) 2612202000\nE) TWY B CLSD.\n\nB1203/26 NOTAMN\nA) EDNY B) 2612080700 C) PERM\nE) RWY 24 PAPI U/S.';
+ test('Split into NOTAMs with number, aerodrome, times and text',()=>{const n=W.splitN(N);eq(n.map(x=>[x.id,x.ad,x.b,x.c,x.e]),[['A0487/26','EDDS','2612050600','2612202000','TWY B CLSD.'],['B1203/26','EDNY','2612080700','PERM','RWY 24 PAPI U/S.']])});
+ test('Old "not relevant" marks become hidden NOTAMs',()=>{const s=W.clean(Object.assign(W.DEF(),{nst:{'A1/26':'n','B2/26':'r'},nhide:{}}));eq([s.nhide,s.nst],[{'A1/26':true},undefined])});
+});
+
+describe('Flight plan (SERA.4001, ICAO Doc 4444)',()=>{
+ test('ICAO flight plan text',()=>{W.S.pob=2;const t=W.fplText({tas:116.4,tripMin:35,end:240});
+  eq(t,'(FPL-DELPA-VG\n-P28A/L-SDFGY/S\n-EDDS1000\n-N0116VFR DCT\n-EDNY0035 EDTY\n-DOF/261209\n-E/0400 P/002)')});
+ test('No flight plan required for a domestic VFR day flight',()=>eq(W.fplNeed(),[]));
+ test('Required for IFR',()=>{W.S.rules='IFR';has(W.fplNeed().join(),'IFR')});
+ test('Required when crossing a border',()=>{W.S.dst='LSZH';has(W.fplNeed().join(),'border')});
+ test('Missing pilot name is an open item',()=>{W.S.pic='';const P=W.pilotCheck();eq(P.lvl,1);has(P.ms.map(m=>m[1]).join(),'pilot in command missing')});
+});
+
+describe('Alternative course of action',()=>{
+ test('Generated from departure, destination and alternate',()=>{const t=W.acoaGen(W.fuel(),{night:false,txt:''});has(t,'turn back to EDDS');has(t,'divert to EDTY')});
+ test('Follows a changed alternate',()=>{W.S.alt='EDFE';has(W.acoaGen(W.fuel(),{night:false,txt:''}),'divert to EDFE')});
+ test('Without alternate: return to departure',()=>{W.S.alt='';has(W.acoaGen(W.fuel(),{night:false,txt:''}),'no alternate planned')});
+ test('Text written by the pilot is kept; the old sample text is replaced',()=>{
+  eq(W.clean(Object.assign(W.DEF(),{acoa:'My own plan'})).acoa_auto,false);
+  eq(W.clean(Object.assign(W.DEF(),{acoa:'Weather below minima en route or at EDNY: divert to EDTY or return to EDDS.'})).acoa_auto,true)});
+});
+
+describe('Briefing',()=>{
+ test('Renders and exports text with all sections',()=>{W.render();const t=W.sheetText();['PRE-FLIGHT BRIEFING','1 PILOT IN COMMAND','WEATHER','NOTAMS','PERFORMANCE','FUEL','MASS & BALANCE','2 ATS FLIGHT PLAN','3 ALTERNATIVE COURSE OF ACTION'].forEach(s=>has(t,s))});
+ test('User text is escaped (no HTML injection)',()=>{W.S.pic='<img src=x id=xss>';W.S.acoa_auto=false;W.S.acoa='<b id=xss2>x</b>';W.render();
+  const d=FD;ok(!d.querySelector('#sheet img')&&!d.getElementById('xss2'),'HTML from user input was rendered');has(d.getElementById('sheet').textContent,'<img src=x id=xss>')});
+});
+
+describe('Annunciator tiles',()=>{
+ test('Tiles show only the area name; the status stays in colour and aria-label',()=>{W.render();
+  const ts=[...FD.querySelectorAll('#tiles a.tile')];eq(ts.length,5,'tile count');
+  eq(ts.map(a=>a.querySelector('i').textContent),['Weather','NOTAMs','Performance','Fuel','Aircraft']);
+  ts.forEach(a=>{ok(/^(Weather|NOTAMs|Performance|Fuel|Aircraft): (OK|Caution|No-go)$/.test(a.getAttribute('aria-label')),'aria-label '+a.getAttribute('aria-label'));ok(/\bl[012]\b/.test(a.className),'status class')})});
+});
+
+/* ================= Runner ================= */
+async function run(){
+ const fr=document.getElementById('app');
+ if(!fr.contentWindow?.__wnpfa)await new Promise(r=>fr.addEventListener('load',r,{once:true}));
+ W=fr.contentWindow.__wnpfa;FD=fr.contentDocument;
+ const out=document.getElementById('out');let pass=0,fail=0,rows='';
+ const e=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+ if(!W){document.getElementById('summary').textContent='App did not load: serve this folder over HTTP.';document.getElementById('summary').className='fail';return}
+ for(const t of T){
+  if(t.group){rows+='<tr class="group"><td colspan="2">'+e(t.group)+'</td></tr>';continue}
+  reset();
+  try{await t.fn();pass++;rows+='<tr class="pass"><td>pass</td><td>'+e(t.name)+'</td></tr>'}
+  catch(err){fail++;rows+='<tr class="fail"><td>FAIL</td><td>'+e(t.name)+'<br><code>'+e(err instanceof Fail?err.message:(err.stack||err))+'</code></td></tr>'}
+ }
+ out.innerHTML=rows;
+ const s=document.getElementById('summary');s.textContent=pass+' passed, '+fail+' failed';s.className=fail?'fail':'pass';
+ document.body.dataset.result=fail?'fail':'pass';document.title=(fail?'FAIL':'PASS')+' · WNPFA tests';
+ window.__results={pass,fail};
+}
+run();
+</script>
+</body>
+</html>

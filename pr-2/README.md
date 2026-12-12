@@ -1,0 +1,69 @@
+# WNPFA Flight Preparation
+
+Single-page web app for VFR and IFR flight preparation following the WNPFA scheme
+(Weather, NOTAMs, Performance, Fuel, Aircraft). It ends in a briefing laid out as a
+flight preparation record under EASA Part-NCO, SERA and ICAO Annex 2 / Annex 6 Part II.
+
+Everything lives in `index.html`: open it in a browser, no build step.
+
+## Features
+
+- METAR/TAF loaded from aviationweather.gov (or pasted) and decoded, flight category (VFR, MVFR, IFR, LIFR) and approach category
+  (CAT I, II, IIIA–C), checked against personal minima in a ±1 h window around ETD/ETA.
+- NOTAMs loaded for departure, destination, alternate and the en-route FIRs: from autorouter
+  (Eurocontrol EAD) with your login from Settings, otherwise from the FAA. Sorted into
+  departure, destination, alternate and en route by field A); NOTAMs not valid at flight time
+  or outside the route corridor are set aside; others can be hidden as not relevant.
+- Winds aloft from the ICON-D2, ICON-EU, ECMWF and GFS models (Open-Meteo) at departure,
+  midpoint and destination, with the mean wind component for the fuel plan.
+- Takeoff and landing distances for D-ELPA (Piper PA-28-181) from the POH charts,
+  with surface, slope and safety factors.
+- Fuel plan with legal (Part-NCO) and personal reserves.
+- Mass and balance with CG envelope from the D-ELPA weighing report (27.01.2016).
+- European aerodromes by ICAO code or name, with runways, true headings and lengths.
+- Automatic day/night from the sun position, light/dark theme, personal minima settings.
+- ICAO flight plan draft (Doc 4444), alternative course of action, share links.
+- Pilot logbook in the EASA format (FCL.050, AMC1 FCL.050): flights and FSTD sessions, night
+  time and night landings computed from the sun position, brought-forward totals, passenger
+  recency (FCL.060), SEP revalidation by experience (FCL.740.A), rating/medical/LP expiry
+  dates with warnings in the pilot check, CSV export and printable logbook pages.
+- Logbook import from other apps' CSV exports (PILOTLOG/mccPILOTLOG, ForeFlight, LogTen,
+  myFlightbook, …): columns recognised by name and adjustable, date and time formats detected,
+  duplicates skipped. JSON backup and restore of the whole logbook.
+- Optional user accounts (invite-only) that sync settings, the current flight, saved flights,
+  the logbook and the live-data connection across devices; see [worker/README.md](worker/README.md).
+
+## Live data
+
+METAR/TAF and NOTAMs go through a small data proxy (a free Cloudflare Worker), because
+those services do not accept calls from a web page and the FAA needs a key. Setup and
+autorouter login: [worker/README.md](worker/README.md). Without a proxy the app still works
+with pasted METAR/TAF; winds aloft need no proxy.
+
+## Tests
+
+`tests.html` loads the app in a hidden frame and checks the calculations against
+hand-computed values: POH charts, METAR/TAF parsing, flight and approach categories,
+weather checks, performance, fuel, mass and balance, runways, sun and night, NOTAMs,
+the ICAO flight plan, the alternative course of action and the briefing (including
+HTML escaping). No install needed:
+
+```
+python -m http.server 8000
+```
+
+then open http://localhost:8000/tests.html. The page shows "N passed, M failed". The tests
+put your saved flight, settings and login back when they finish. The proxy has its own
+tests: `node worker/test.mjs`.
+
+## Data
+
+`airports.json` is the aerodrome data embedded in `index.html`, built from
+[OurAirports](https://ourairports.com/data/) (public domain): European aerodromes with
+an ICAO code, one record per line:
+`[icao, name, lat, lon, elevFt, country, [[le, he, lengthM, leHdgTrue, heHdgTrue, surface, leDisplacedM, heDisplacedM], ...]]`.
+
+## Disclaimer
+
+Planning aid, not an approved flight-planning system. The aircraft flight manual, the AIP
+and official weather and NOTAM sources prevail.
