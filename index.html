@@ -141,6 +141,11 @@ body[data-ac=delpa] .own{display:none}
 body[data-ac=own] .poh{display:none}
 body.set #main,body.set .strip,body.acc #main,body.acc .strip{display:none}
 body:not(.acc) #account{display:none}
+body.lgb #main,body.lgb .strip{display:none}body:not(.lgb) #logbook{display:none}
+.lgt{border-collapse:collapse;font-size:13px;white-space:nowrap;min-width:100%}.lgt th,.lgt td{border:1px solid var(--line);padding:4px 6px;text-align:center;vertical-align:middle}.lgt td.l{text-align:left}.lgt thead th{font-weight:600;background:var(--bg)}.lgt tr.sum td{font-weight:700;background:var(--bg)}.lgt tbody tr[data-lg]{cursor:pointer}.lgt tbody tr[data-lg]:hover td{background:var(--bg)}
+.lgcard .big2{font-size:28px;font-weight:700;margin:2px 0}.pill.ok{background:#16a34a;color:#fff}.pill.warn{background:#eab308;color:#111}.pill.bad{background:#dc2626;color:#fff}
+#lgPrintArea{display:none}
+@media print{@page{size:A4 landscape;margin:8mm}body.printlog>*{display:none!important}body.printlog #lgPrintArea{display:block!important}#lgPrintArea .pg{page-break-after:always}#lgPrintArea .lgt{font-size:8pt;width:100%}#lgPrintArea h4{margin:0 0 4px;font:600 10pt sans-serif}}
 .fl{list-style:none;margin:0;padding:0}.fl li{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--line)}.fl li span{flex:1 1 12em}
 body:not(.set) #settings{display:none}
 .toast{font-size:14px;color:var(--ok);margin-left:8px}
@@ -192,7 +197,7 @@ header .acl li span{color:inherit;font-size:15px}
 <div class="banner" id="banner" hidden><span id="bannerTxt"></span><button id="ownBtn">Back to my own flight</button></div>
 <header class="band">
  <div class="wrap">
-  <div class="top"><h1>WNPFA Flight Preparation</h1><nav><a href="#account" id="navAcc">Sign in</a><a href="#settings" id="navSet">Settings</a><button id="themeBtn" class="themeb" aria-label="Switch colour theme"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="5" fill="currentColor"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span id="themeTxt">Dark</span></button></nav></div>
+  <div class="top"><h1>WNPFA Flight Preparation</h1><nav><a href="#logbook" id="navLog">Logbook</a><a href="#account" id="navAcc">Sign in</a><a href="#settings" id="navSet">Settings</a><button id="themeBtn" class="themeb" aria-label="Switch colour theme"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="5" fill="currentColor"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span id="themeTxt">Dark</span></button></nav></div>
   <div class="flight">
    <div class="f"><span>Flight rules</span><div class="seg"><label><input type="radio" name="rules" value="VFR" data-k="rules" id="r_vfr"><span>VFR</span></label><label><input type="radio" name="rules" value="IFR" data-k="rules" id="r_ifr"><span>IFR</span></label></div></div>
    <label class="f"><span>Aircraft</span><select id="ac" data-k="ac"><option value="delpa">D-ELPA · PA-28-181</option><option value="own">Other aircraft (manual data)</option></select></label>
@@ -296,6 +301,29 @@ header .acl li span{color:inherit;font-size:15px}
  <p class="foot" style="margin-top:22px">Planning aid, not an approved flight-planning system. The flight manual, the AIP and official weather and NOTAM sources prevail. Chart values for D-ELPA were read from the scanned POH and reproduce its worked examples within about 2 %. Your entries stay in this browser only. <button id="reset">Clear flight data</button></p>
 </div></section>
 </main>
+
+<section id="logbook" class="band"><div class="wrap">
+ <div class="sh"><span class="big" style="font-size:40px">L</span><div><h2>Logbook</h2><p>Pilot logbook in the EASA format (FCL.050, AMC1 FCL.050) with recent experience (FCL.060), SEP class rating revalidation by experience (FCL.740.A) and expiry dates. Times are UTC block times (off-block to on-block). Kept in this browser and, when signed in, in your account.</p></div></div>
+ <div class="grid" id="lgStat"></div>
+ <div class="lbar" style="margin-top:16px"><button class="pri" id="lgNew">New flight</button><button id="lgPlan">Log the planned flight</button><button id="lgFstdNew">New FSTD session</button><button id="lgCsv">Export CSV</button><button id="lgPrint">Print EASA logbook</button><span class="sum" id="lgMsg"></span></div>
+ <div class="card" id="lgForm" hidden><h3 id="lgFormT">New flight</h3>
+  <div class="fr"><label class="f"><span>Date (UTC)</span><input id="lg_date" type="date"></label><label class="f lgfl"><span>Departure</span><input id="lg_dep" spellcheck="false" autocomplete="off" maxlength="4"></label><label class="f lgfl"><span>Off-block UTC</span><input id="lg_off" placeholder="hh:mm" inputmode="numeric" autocomplete="off"></label><label class="f lgfl"><span>Arrival</span><input id="lg_arr" spellcheck="false" autocomplete="off" maxlength="4"></label><label class="f lgfl"><span>On-block UTC</span><input id="lg_on" placeholder="hh:mm" inputmode="numeric" autocomplete="off"></label></div>
+  <div class="fr lgfl"><label class="f"><span>Aircraft type</span><input id="lg_type" autocomplete="off"></label><label class="f"><span>Registration</span><input id="lg_reg" spellcheck="false" autocomplete="off"></label><label class="f"><span>Class / type</span><select id="lg_cls"><option value="SEP">SEP (land)</option><option value="MEP">MEP (land)</option><option value="TMG">TMG</option><option value="TYPE">Type rating</option></select></label><label class="f"><span>Operation</span><select id="lg_mode"><option value="SE">Single-pilot SE</option><option value="ME">Single-pilot ME</option><option value="MP">Multi-pilot</option></select></label></div>
+  <div class="fr lgfl"><label class="f"><span>Total time h:mm</span><input id="lg_tot" inputmode="decimal" autocomplete="off"></label><label class="f"><span>Name of PIC</span><input id="lg_pic" autocomplete="off"></label><label class="f"><span>Pilot function</span><select id="lg_fn"><option value="PIC">PIC</option><option value="COP">Co-pilot</option><option value="DUAL">Dual</option><option value="INSTR">Instructor</option></select></label><label class="f"><span>Landings day</span><input id="lg_ldgD" inputmode="numeric" autocomplete="off"></label><label class="f"><span>Landings night</span><input id="lg_ldgN" inputmode="numeric" autocomplete="off"></label></div>
+  <div class="fr lgfl"><label class="f"><span>Night h:mm</span><input id="lg_night" inputmode="decimal" autocomplete="off"></label><label class="f"><span>IFR h:mm</span><input id="lg_ifr" inputmode="decimal" autocomplete="off"></label><label class="f" style="align-self:end"><span><input type="checkbox" id="lg_auto" checked> Night time and landings from the sun (civil twilight)</span></label><label class="f" style="align-self:end"><span><input type="checkbox" id="lg_trn"> Training flight with an instructor (FCL.740.A)</span></label></div>
+  <div class="fr lgfs" hidden><label class="f"><span>FSTD type and qualification no.</span><input id="lg_fstdType" autocomplete="off"></label><label class="f"><span>Session time h:mm</span><input id="lg_fstdTime" inputmode="decimal" autocomplete="off"></label></div>
+  <label class="f"><span>Remarks and endorsements</span><input id="lg_rmk" autocomplete="off"></label>
+  <p class="sum" id="lgCalc"></p>
+  <p><button class="pri" id="lgSave">Save</button> <button id="lgCancel">Cancel</button> <button id="lgDel" hidden>Delete</button></p></div>
+ <div style="overflow-x:auto;margin-top:16px"><table class="lgt" id="lgTable"></table></div>
+ <div class="grid" style="margin-top:16px">
+  <div class="card"><h3>Expiry dates</h3><div class="fr"><label class="f"><span>SEP class rating valid until</span><input type="date" data-lm="expSEP" id="lm_expSEP"></label><label class="f"><span>Medical valid until</span><input type="date" data-lm="expMED" id="lm_expMED"></label><label class="f"><span>Language proficiency valid until</span><input type="date" data-lm="expLPC" id="lm_expLPC"></label></div>
+   <div class="fr"><label class="f"><span>Your name in the PIC column</span><input data-lm="self" id="lm_self" autocomplete="off"></label></div></div>
+  <div class="card"><h3>Brought forward</h3><p class="sum" style="margin-top:0">Totals from earlier logbooks (h:mm), counted in all totals.</p>
+   <div class="fr"><label class="f"><span>Total time</span><input data-lb="tot" id="lb_tot" inputmode="decimal" autocomplete="off"></label><label class="f"><span>PIC</span><input data-lb="pic" id="lb_pic" inputmode="decimal" autocomplete="off"></label><label class="f"><span>Dual</span><input data-lb="dual" id="lb_dual" inputmode="decimal" autocomplete="off"></label><label class="f"><span>Co-pilot</span><input data-lb="cop" id="lb_cop" inputmode="decimal" autocomplete="off"></label><label class="f"><span>Instructor</span><input data-lb="instr" id="lb_instr" inputmode="decimal" autocomplete="off"></label><label class="f"><span>Night</span><input data-lb="night" id="lb_night" inputmode="decimal" autocomplete="off"></label><label class="f"><span>IFR</span><input data-lb="ifr" id="lb_ifr" inputmode="decimal" autocomplete="off"></label><label class="f"><span>Single-pilot SE</span><input data-lb="se" id="lb_se" inputmode="decimal" autocomplete="off"></label><label class="f"><span>Single-pilot ME</span><input data-lb="me" id="lb_me" inputmode="decimal" autocomplete="off"></label><label class="f"><span>Multi-pilot</span><input data-lb="mp" id="lb_mp" inputmode="decimal" autocomplete="off"></label><label class="f"><span>Landings day</span><input data-lb="ldgD" id="lb_ldgD" inputmode="decimal" autocomplete="off"></label><label class="f"><span>Landings night</span><input data-lb="ldgN" id="lb_ldgN" inputmode="decimal" autocomplete="off"></label><label class="f"><span>FSTD</span><input data-lb="fstd" id="lb_fstd" inputmode="decimal" autocomplete="off"></label></div></div>
+ </div>
+</div></section>
+<div id="lgPrintArea"></div>
 
 <section id="account" class="band"><div class="wrap">
  <div class="sh"><span class="big" style="font-size:40px">U</span><div><h2>Account</h2><p>Sign in to keep your settings, the current flight, saved flights and the live-data connection on all your devices. Accounts live on your data proxy (Cloudflare Worker); a new account needs an invite code.</p></div></div>
@@ -723,16 +751,17 @@ async function api(path,method='GET',body){const u=proxyUrl();if(!/^(https:\/\/[
 async function signIn(email,pw,invite){email=(email||'').trim().toLowerCase();
  const j=await api(invite!=null?'/auth/register':'/auth/login','POST',invite!=null?{email,password:pw,invite}:{email,password:pw});
  ACCT={email:j.email,token:j.token,exp:j.expires,key:await deriveKey(pw,j.email)};saveA();
- if(invite!=null){setLat('settings',Date.now());setLat('flight',Date.now());setLat('conn',Date.now())}
+ if(invite!=null){['settings','flight','conn','logbook'].forEach(k=>setLat(k,Date.now()))}
  await pull();return ACCT}
 /* newer wins, per part: the account's copy or this device's */
 async function pull(){if(!ACCT)return;const d=await api('/data'),L=lat(),at=d.at||{};FLIGHTS=d.flights||[];let ch=false;
  if(d.settings&&(at.settings||0)>(L.settings||0)){PS=Object.assign({},SDEF,d.settings);try{localStorage.setItem(SKEY,JSON.stringify(PS))}catch(e){}setLat('settings',at.settings);ch=true}else if(L.settings)SYNC.dirty.settings=true;
  if(d.flight&&(at.flight||0)>(L.flight||0)&&!SHARED){S=clean(Object.assign(DEF(),d.flight));try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}setLat('flight',at.flight);ch=true}else if(L.flight)SYNC.dirty.flight=true;
+ if(d.logbook&&(at.logbook||0)>(L.logbook||0)){LOG=Object.assign(LDEF(),d.logbook,{meta:Object.assign(LDEF().meta,d.logbook.meta||{})});try{localStorage.setItem(LKEY,JSON.stringify(LOG))}catch(e){}setLat('logbook',at.logbook);ch=true}else if(L.logbook)SYNC.dirty.logbook=true;
  if(d.conn&&(at.conn||0)>(L.conn||0)){try{const c=await decConn(d.conn,ACCT.key);Object.assign(CONN,c);CONN.arToken='';CONN.arExp=0;saveC(false);setLat('conn',at.conn);ch=true}catch(e){SYNC.txt='The saved connection could not be decrypted.'}}else if(L.conn)SYNC.dirty.conn=true;
- if(ch){sync();render()}await flushSync();if(!SYNC.txt||/^Synced|^Up to date/.test(SYNC.txt))SYNC.txt='Up to date · '+utz(new Date());renderAcc()}
+ if(ch){sync();render();renderLog()}await flushSync();if(!SYNC.txt||/^Synced|^Up to date/.test(SYNC.txt))SYNC.txt='Up to date · '+utz(new Date());renderAcc()}
 async function flushSync(){clearTimeout(SYNC.timer);if(!ACCT||SHARED)return;const ks=Object.keys(SYNC.dirty);if(!ks.length)return;SYNC.dirty={};const b={};
- if(ks.includes('settings'))b.settings=PS;if(ks.includes('flight'))b.flight=S;if(ks.includes('conn'))b.conn=await encConn(CONN,ACCT.key);
+ if(ks.includes('settings'))b.settings=PS;if(ks.includes('logbook'))b.logbook=LOG;if(ks.includes('flight'))b.flight=S;if(ks.includes('conn'))b.conn=await encConn(CONN,ACCT.key);
  try{await api('/data','PUT',b);SYNC.txt='Synced · '+utz(new Date())}catch(e){ks.forEach(k=>SYNC.dirty[k]=true);SYNC.txt='Not synced: '+String(e.message).replace(/\.+$/,'')+'.'}renderAcc()}
 async function signOut(){try{await api('/auth/logout','POST',{})}catch(e){}ACCT=null;FLIGHTS=[];SYNC={dirty:{},timer:0,txt:''};saveA();renderAcc()}
 const flName=()=>[S.dep,S.dst].filter(Boolean).join('–')+(S.etd?' '+S.etd.slice(0,10):'');
@@ -747,6 +776,85 @@ function renderAcc(){const on=!!ACCT;$('accOut').hidden=on;$('accIn').hidden=!on
  if(!on){if(SYNC.txt&&/^Signed out/.test(SYNC.txt))$('accMsg').textContent=SYNC.txt;return}
  $('accWho').innerHTML='<b>'+esc(ACCT.email)+'</b>';$('syncTxt').textContent=SYNC.txt||'Not synced yet.';if(!$('fl_name').value)$('fl_name').placeholder=flName();
  $('flList').innerHTML=FLIGHTS.length?FLIGHTS.map(f=>'<li><span><b>'+esc(f.name)+'</b><br><span class="sum">'+esc([f.route,f.etd?f.etd.replace('T',' '):'','saved '+new Date(f.at).toISOString().slice(0,16).replace('T',' ')+'Z'].filter(Boolean).join(' · '))+'</span></span><button data-fo="'+esc(f.id)+'">Open</button><button data-fd="'+esc(f.id)+'">Delete</button></li>').join(''):'<li class="sum">No saved flights yet.</li>'}
+/* ---------- Logbook (EASA FCL.050 / AMC1 FCL.050), recency FCL.060, SEP revalidation FCL.740.A ---------- */
+const LKEY='wnpfa-log';const LDEF=()=>({v:1,list:[],meta:{self:'SELF',expSEP:'',expMED:'',expLPC:'',bf:{}}});let LOG=LDEF(),LGEDIT=null;
+try{const l=JSON.parse(localStorage.getItem(LKEY)||'null');if(l&&Array.isArray(l.list))LOG=Object.assign(LDEF(),l,{meta:Object.assign(LDEF().meta,l.meta||{})})}catch(e){}
+const saveL=()=>{try{localStorage.setItem(LKEY,JSON.stringify(LOG))}catch(e){}markLocal('logbook')};
+/* "1:35", "1.5" (hours) or "95" (minutes, no separator and > 9) → minutes */
+function pMin(v){v=String(v??'').trim().replace(',','.');if(!v)return 0;let m=v.match(/^(\d+):(\d{1,2})$/);if(m)return +m[1]*60+ +m[2];if(/^\d+\.\d+$/.test(v))return Math.round(parseFloat(v)*60);if(/^\d+$/.test(v))return +v>9?+v:+v*60;return 0}
+const hmz=m=>m?hm(m):'';
+/* hh:mm (or hhmm) UTC on a date → ms */
+function utcAt(date,t){const m=String(t||'').trim().match(/^(\d{1,2}):?(\d{2})$/),d=String(date||'').match(/^(\d{4})-(\d{2})-(\d{2})$/);return m&&d?Date.UTC(+d[1],d[2]-1,+d[3],+m[1],+m[2]):null}
+/* block time; on-block before off-block means after midnight */
+function blockMin(date,off,on){const a=utcAt(date,off),b=utcAt(date,on);if(a==null||b==null)return 0;return Math.round(((b-a)/6e4+1440)%1440)}
+/* night = sun more than 6° below the horizon (end of evening to start of morning civil twilight), along the straight line between the aerodromes */
+function nightCalc(dep,arr,t0,mins){const A=AP[(dep||'').toUpperCase()],B=AP[(arr||'').toUpperCase()]||A,P=A||B;if(!P||t0==null||!(mins>0))return null;const a=A||B;let n=0;
+ for(let i=0;i<mins;i++){const f=(i+.5)/mins,lat=a[2]+(B[2]-a[2])*f,lon=a[3]+(B[3]-a[3])*f;if(sunEl(t0+(i+.5)*6e4,lat,lon)<-6)n++}
+ return{night:n,ldgNight:sunEl(t0+mins*6e4,B[2],B[3])<-6}}
+function lgTotals(list,bf){const k=['se','me','mp','tot','ldgD','ldgN','night','ifr','pic','cop','dual','instr','fstd'],t={};k.forEach(x=>t[x]=0);
+ if(bf)k.forEach(x=>t[x]+=x=='ldgD'||x=='ldgN'?num(bf[x]):pMin(bf[x]));
+ list.forEach(e=>{if(e.kind=='fstd'){t.fstd+=e.fstdMin||0;return}const m=e.tot||0;t.tot+=m;t[e.mode=='ME'?'me':e.mode=='MP'?'mp':'se']+=m;t.ldgD+=e.ldgD||0;t.ldgN+=e.ldgN||0;t.night+=e.night||0;t.ifr+=e.ifr||0;
+  if(e.fn=='PIC'||e.fn=='INSTR')t.pic+=m;if(e.fn=='INSTR')t.instr+=m;if(e.fn=='COP')t.cop+=m;if(e.fn=='DUAL')t.dual+=m});return t}
+const lgTime=e=>utcAt(e.date,e.on||e.off||'12:00')??Date.parse((e.date||'1970-01-01')+'T12:00:00Z');
+const lgSorted=()=>LOG.list.slice().sort((a,b)=>lgTime(a)-lgTime(b));
+/* FCL.060(b): 3 take-offs, approaches and landings in the preceding 90 days in the same class or type to carry passengers; at night at least 1 of them at night */
+function recency(list,now,cls='SEP'){const from=now-90*864e5,ev=[];list.forEach(e=>{if(e.kind=='fstd'||(e.cls||'SEP')!=cls)return;const t=lgTime(e);if(t>now||t<from)return;for(let i=0;i<(e.ldgD||0);i++)ev.push({t,n:false});for(let i=0;i<(e.ldgN||0);i++)ev.push({t,n:true})});
+ ev.sort((a,b)=>b.t-a.t);const n=ev.length,nN=ev.filter(x=>x.n).length,until=n>=3?ev[2].t+90*864e5:null,lastN=ev.find(x=>x.n);
+ return{n,nN,ok:n>=3,until,nightOk:n>=3&&nN>=1,nightUntil:n>=3&&lastN?Math.min(until,lastN.t+90*864e5):null}}
+/* FCL.740.A(b)(1)(ii): within the 12 months before expiry 12 h in the class incl. 6 h PIC, 12 take-offs and 12 landings, and a training flight of at least 1 h with an instructor */
+function reval(list,exp,cls='SEP'){const d=String(exp||'').match(/^(\d{4})-(\d{2})-(\d{2})$/);if(!d)return null;const end=Date.UTC(+d[1],d[2]-1,+d[3],23,59),start=Date.UTC(+d[1]-1,d[2]-1,+d[3],23,59);
+ let tot=0,pic=0,ldg=0,trn=false;list.forEach(e=>{if(e.kind=='fstd'||(e.cls||'SEP')!=cls)return;const t=lgTime(e);if(t<=start||t>end)return;tot+=e.tot||0;if(e.fn=='PIC'||e.fn=='INSTR')pic+=e.tot||0;ldg+=(e.ldgD||0)+(e.ldgN||0);if((e.trn||e.fn=='DUAL')&&(e.tot||0)>=60)trn=true});
+ return{start,end,tot,pic,ldg,trn,ok:tot>=720&&pic>=360&&ldg>=12&&trn}}
+const daysTo=(t,now)=>Math.floor((t-now)/864e5);
+function expState(date,now){const d=String(date||'').match(/^(\d{4})-(\d{2})-(\d{2})$/);if(!d)return null;const t=Date.UTC(+d[1],d[2]-1,+d[3],23,59),left=daysTo(t,now);return{t,left,l:left<0?2:left<=90?1:0}}
+const ymd=t=>new Date(t).toISOString().slice(0,10);
+const pillL=(l,txt)=>'<span class="pill '+['ok','warn','bad'][l]+'">'+esc(txt)+'</span>';
+function lgStatHtml(now){const M=LOG.meta,rc=recency(LOG.list,now),rv=reval(LOG.list,M.expSEP),T=lgTotals(LOG.list,M.bf);
+ const c1='<div class="card lgcard"><h3>Passengers (FCL.060)</h3><p class="big2">'+rc.n+' landings</p><p style="margin:0">'+(rc.ok?pillL(0,'Day: until '+ymd(rc.until)):pillL(2,'Day: '+(3-rc.n)+' more needed'))+' '+(rc.nightOk?pillL(0,'Night: until '+ymd(rc.nightUntil)):pillL(rc.ok?1:2,'Night: '+(rc.ok?'1 night landing needed':'not current')))+'</p><p class="sum">SEP, last 90 days: '+rc.n+' take-offs and landings, '+rc.nN+' at night.</p></div>';
+ const bar=(v,n,u)=>(v>=n?pillL(0,u(v)+' / '+u(n)):pillL(1,u(v)+' / '+u(n)));
+ const c2='<div class="card lgcard"><h3>SEP revalidation (FCL.740.A)</h3>'+(rv?'<p class="big2">'+(rv.ok?'Requirements met':'In progress')+'</p><p style="margin:0">'+bar(rv.tot,720,hm)+' total '+bar(rv.pic,360,hm)+' PIC '+bar(rv.ldg,12,String)+' T/O+LDG '+(rv.trn?pillL(0,'Training flight ✓'):pillL(1,'Training flight 1 h with FI'))+'</p><p class="sum">Experience between '+ymd(rv.start+60000)+' and the expiry on '+ymd(rv.end)+'. Then sign-off by an instructor or examiner.</p>':'<p class="sum">Enter the expiry date of your SEP class rating below.</p>')+'</div>';
+ const ex=[['SEP class rating',M.expSEP],['Medical',M.expMED],['Language proficiency',M.expLPC]].map(([n,d])=>{const x=expState(d,now);return'<li>'+esc(n)+': '+(x?pillL(x.l,ymd(x.t)+(x.left<0?' expired':' · '+x.left+' days')):'<span class="sum">not set</span>')+'</li>'}).join('');
+ const c3='<div class="card lgcard"><h3>Totals</h3><p class="big2">'+hm(T.tot)+' h</p><p class="sum" style="margin:0">PIC '+hm(T.pic)+' · dual '+hm(T.dual)+' · night '+hm(T.night)+' · IFR '+hm(T.ifr)+' · landings '+T.ldgD+' day / '+T.ldgN+' night'+(T.fstd?' · FSTD '+hm(T.fstd):'')+'</p><ul class="chk" style="margin-top:10px">'+ex+'</ul></div>';
+ return c1+c2+c3}
+const LGHEAD='<thead><tr><th rowspan="2">Date</th><th colspan="2">Departure</th><th colspan="2">Arrival</th><th colspan="2">Aircraft</th><th colspan="2">Single-pilot</th><th rowspan="2">Multi-<br>pilot</th><th rowspan="2">Total<br>time</th><th rowspan="2">Name PIC</th><th colspan="2">Landings</th><th colspan="2">Operational<br>condition</th><th colspan="4">Pilot function time</th><th colspan="2">FSTD session</th><th rowspan="2">Remarks and endorsements</th></tr><tr><th>Place</th><th>Time</th><th>Place</th><th>Time</th><th>Type</th><th>Reg.</th><th>SE</th><th>ME</th><th>Day</th><th>Night</th><th>Night</th><th>IFR</th><th>PIC</th><th>Co-pilot</th><th>Dual</th><th>Instr.</th><th>Type</th><th>Time</th></tr></thead>';
+function lgRow(e){const f=e.kind=='fstd',m=e.tot||0,c=v=>'<td>'+esc(v??'')+'</td>';
+ return'<tr data-lg="'+esc(e.id)+'">'+c(e.date)+(f?'<td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td>'+c(e.fstdType)+c(hm(e.fstdMin||0)):c(e.dep)+c(e.off)+c(e.arr)+c(e.on)+c(e.type)+c(e.reg)+c(e.mode=='SE'?hmz(m):'')+c(e.mode=='ME'?hmz(m):'')+c(e.mode=='MP'?hmz(m):'')+c(hmz(m))+'<td class="l">'+esc(e.pic||'')+'</td>'+c(e.ldgD||'')+c(e.ldgN||'')+c(hmz(e.night))+c(hmz(e.ifr))+c(e.fn=='PIC'||e.fn=='INSTR'?hmz(m):'')+c(e.fn=='COP'?hmz(m):'')+c(e.fn=='DUAL'?hmz(m):'')+c(e.fn=='INSTR'?hmz(m):'')+'<td></td><td></td>')+'<td class="l">'+esc((e.trn?'Training flight with instructor. ':'')+(e.rmk||''))+'</td></tr>'}
+function lgSumRow(label,t){const c=v=>'<td>'+v+'</td>';return'<tr class="sum"><td colspan="7" class="l">'+label+'</td>'+c(hmz(t.se))+c(hmz(t.me))+c(hmz(t.mp))+c(hmz(t.tot))+'<td></td>'+c(t.ldgD||'')+c(t.ldgN||'')+c(hmz(t.night))+c(hmz(t.ifr))+c(hmz(t.pic))+c(hmz(t.cop))+c(hmz(t.dual))+c(hmz(t.instr))+'<td></td>'+c(hmz(t.fstd))+'<td></td></tr>'}
+function lgTableHtml(){const L=lgSorted().reverse(),T=lgTotals(LOG.list,LOG.meta.bf),B=lgTotals([],LOG.meta.bf);
+ return LGHEAD+'<tbody>'+(L.length?L.map(lgRow).join(''):'<tr><td colspan="24" class="l sum">No entries yet. Add a flight or log the planned flight.</td></tr>')+'</tbody><tfoot>'+lgSumRow('Total of entries',lgTotals(LOG.list))+lgSumRow('Brought forward',B)+lgSumRow('Total time',T)+'</tfoot>'}
+/* print: chronological pages with page total, total from previous pages and total time, as in the paper logbook */
+function lgPrintHtml(per=18){const L=lgSorted(),pages=[];let prev=lgTotals([],LOG.meta.bf);
+ for(let i=0;i<Math.max(1,L.length);i+=per){const pg=L.slice(i,i+per),pt=lgTotals(pg),tt=lgTotals([],null);Object.keys(tt).forEach(k=>tt[k]=pt[k]+prev[k]);
+  pages.push('<div class="pg"><h4>Pilot logbook · '+esc(LOG.meta.self||'')+' · page '+(pages.length+1)+'</h4><table class="lgt">'+LGHEAD+'<tbody>'+pg.map(lgRow).join('')+'</tbody><tfoot>'+lgSumRow('Total this page',pt)+lgSumRow('Total from previous pages',prev)+lgSumRow('Total time',tt)+'</tfoot></table></div>');prev=tt}
+ return pages.join('')}
+function lgCsv(){const h=['Date','Departure','Off-block UTC','Arrival','On-block UTC','Aircraft type','Registration','Class','SE','ME','Multi-pilot','Total time','PIC name','Landings day','Landings night','Night','IFR','PIC','Co-pilot','Dual','Instructor','FSTD type','FSTD time','Remarks'];
+ const q=v=>{v=String(v??'');return/[",;\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+ return[h,...lgSorted().map(e=>{const f=e.kind=='fstd',m=e.tot||0;return f?[e.date,'','','','','','','','','','','','','','','','','','','','',e.fstdType,hm(e.fstdMin||0),e.rmk]:[e.date,e.dep,e.off,e.arr,e.on,e.type,e.reg,e.cls,e.mode=='SE'?hm(m):'',e.mode=='ME'?hm(m):'',e.mode=='MP'?hm(m):'',hm(m),e.pic,e.ldgD||0,e.ldgN||0,hmz(e.night),hmz(e.ifr),e.fn=='PIC'||e.fn=='INSTR'?hm(m):'',e.fn=='COP'?hm(m):'',e.fn=='DUAL'?hm(m):'',e.fn=='INSTR'?hm(m):'','','',(e.trn?'Training flight with instructor. ':'')+(e.rmk||'')]})].map(r=>r.map(q).join(',')).join('\n')}
+/* an entry from the planned flight: aerodromes, aircraft, ETD and the planned flight time */
+function lgFromPlan(){const d=etdD(),F=fuel(),off=d?new Date(Math.round(+d/6e4)*6e4):new Date(),on=new Date(+off+Math.round(F.tripMin)*6e4),t=x=>String(x.getUTCHours()).padStart(2,'0')+':'+String(x.getUTCMinutes()).padStart(2,'0');
+ return{kind:'flight',date:off.toISOString().slice(0,10),dep:(S.dep||'').toUpperCase(),off:t(off),arr:(S.dst||'').toUpperCase(),on:t(on),type:S.ac=='delpa'?'PA-28-181':'',reg:S.ac=='delpa'?'D-ELPA':(S.o_reg||''),cls:'SEP',mode:'SE',fn:'PIC',pic:(S.pic||'').trim()||LOG.meta.self||'SELF',ldgD:1,ldgN:0,rmk:''}}
+const lgF=['date','dep','off','arr','on','type','reg','cls','mode','tot','pic','fn','ldgD','ldgN','night','ifr','fstdType','fstdTime','rmk'];
+function lgOpen(e){LGEDIT=e&&e.id?e.id:null;e=Object.assign({kind:'flight',date:new Date().toISOString().slice(0,10),cls:'SEP',mode:'SE',fn:'PIC',pic:LOG.meta.self||'SELF',ldgD:1,ldgN:0},e||{});const f=e.kind=='fstd';
+ $('lgForm').hidden=false;$('lgForm').dataset.kind=e.kind;$('lgFormT').textContent=(LGEDIT?'Edit ':'New ')+(f?'FSTD session':'flight');
+ document.querySelectorAll('#lgForm .lgfl').forEach(x=>x.hidden=f);document.querySelector('#lgForm .lgfs').hidden=!f;$('lgDel').hidden=!LGEDIT;
+ lgF.forEach(k=>{const el=$('lg_'+k);if(!el)return;const v=k=='tot'||k=='night'||k=='ifr'?hmz(e[k]):k=='fstdTime'?hmz(e.fstdMin):e[k];el.value=v??''});$('lg_trn').checked=!!e.trn;$('lg_auto').checked=!LGEDIT;
+ if(!LGEDIT&&!f)lgAuto();$('lgCalc').textContent='';$('lgForm').scrollIntoView({block:'nearest'})}
+/* recompute total, night time and landings from date, times and aerodromes */
+function lgAuto(){const g=k=>$('lg_'+k).value.trim();const tot=blockMin(g('date'),g('off'),g('on'));if(tot)$('lg_tot').value=hm(tot);
+ if(!$('lg_auto').checked||!tot){$('lgCalc').textContent='';return}const n=nightCalc(g('dep'),g('arr'),utcAt(g('date'),g('off')),tot);
+ if(!n){$('lgCalc').textContent='Night time not calculated: aerodromes not in the database.';return}
+ $('lg_night').value=hmz(n.night);const L=num(g('ldgD'))+num(g('ldgN'))||1;$('lg_ldgD').value=n.ldgNight?0:L;$('lg_ldgN').value=n.ldgNight?L:0;
+ $('lgCalc').textContent='Block time '+hm(tot)+', of which night '+hm(n.night)+' (sun below −6°). Landing '+(n.ldgNight?'at night':'by day')+'.'}
+function lgRead(){const g=k=>$('lg_'+k).value.trim(),kind=$('lgForm').dataset.kind||'flight';
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(g('date')))throw new Error('enter the date');
+ if(kind=='fstd')return{id:LGEDIT||'',kind,date:g('date'),fstdType:g('fstdType'),fstdMin:pMin(g('fstdTime')),rmk:g('rmk')};
+ const tot=pMin(g('tot'))||blockMin(g('date'),g('off'),g('on'));if(!tot)throw new Error('enter off-block and on-block time or the total time');
+ return{id:LGEDIT||'',kind,date:g('date'),dep:g('dep').toUpperCase(),off:g('off'),arr:g('arr').toUpperCase(),on:g('on'),type:g('type'),reg:g('reg').toUpperCase(),cls:g('cls'),mode:g('mode'),tot,pic:g('pic'),fn:g('fn'),
+  ldgD:Math.max(0,Math.round(num(g('ldgD')))),ldgN:Math.max(0,Math.round(num(g('ldgN')))),night:Math.min(tot,pMin(g('night'))),ifr:Math.min(tot,pMin(g('ifr'))),trn:$('lg_trn').checked,rmk:g('rmk')}}
+function lgSave(e){if(!e.id)e.id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);const i=LOG.list.findIndex(x=>x.id==e.id);if(i<0)LOG.list.push(e);else LOG.list[i]=e;saveL();renderLog();return e}
+function lgDelete(id){LOG.list=LOG.list.filter(x=>x.id!=id);saveL();renderLog()}
+function renderLog(){if(!$('lgStat'))return;$('lgStat').innerHTML=lgStatHtml(Date.now());$('lgTable').innerHTML=lgTableHtml();
+ document.querySelectorAll('[data-lm]').forEach(el=>{if(document.activeElement!==el)el.value=LOG.meta[el.dataset.lm]??''});document.querySelectorAll('[data-lb]').forEach(el=>{if(document.activeElement!==el)el.value=(LOG.meta.bf||{})[el.dataset.lb]??''})}
 const nTime=s=>s=='PERM'?'PERM':s?s.slice(4,6)+'/'+s.slice(2,4)+' '+s.slice(6,8)+':'+s.slice(8,10)+'Z':'';
 const hl=s=>esc(s).replace(/\b(CLSD|CLOSED|U\/S|UNSERVICEABLE|NOT AVBL|UNAVBL|WIP|ACT)\b/g,'<mark class="x">$1</mark>').replace(/\b(RWY|TWY|ILS|LOC|GP|VOR|DME|NDB|RNAV|RNP|GNSS|GPS|OBST|CRANE|ED-R|TRA|TMZ|RMZ|PJE|PAPI|LGT)\b/g,'<mark>$1</mark>');
 
@@ -971,6 +1079,10 @@ function acoaGen(F,NI){
 }
 function pilotCheck(){
  const ms=[],need=fplNeed();
+ if(LOG.list.length||LOG.meta.expSEP||LOG.meta.expMED){const d=etdD(),now=d?+d:Date.now(),rc=recency(LOG.list,now),pax=num(S.pob)>1;
+  if(LOG.list.length&&pax&&!rc.ok)ms.push([1,'FCL.060: '+rc.n+' take-offs and landings in the last 90 days (3 needed to carry passengers)']);
+  else if(LOG.list.length&&pax&&S.light=='night'&&!rc.nightOk)ms.push([1,'FCL.060: no night take-off and landing in the last 90 days (needed for passengers at night)']);
+  [['SEP class rating',LOG.meta.expSEP],['Medical',LOG.meta.expMED],['Language proficiency',LOG.meta.expLPC]].forEach(([n,x])=>{const e=expState(x,now);if(e&&e.left<0)ms.push([2,n+' expired on '+ymd(e.t)]);else if(e&&e.left<=30)ms.push([1,n+' expires on '+ymd(e.t)])})}
  if(!(S.pic||'').trim())ms.push([1,'Name of the pilot in command missing']);
  const pob=num(S.pob);if(!(pob>=1))ms.push([1,'Persons on board missing']);
  ckOpen('B').forEach(x=>ms.push([1,'Open: '+x]));
@@ -978,7 +1090,7 @@ function pilotCheck(){
  if(S.fpl_st=='todo')ms.push([1,'Flight plan still to be filed']);
  if(S.fpl_st!='none'&&!fplEq())ms.push([1,'Flight plan: enter equipment (item 10)']);
  if(!(S.acoa||'').trim())ms.push([1,'No alternative course of action planned (SERA.2010(b))']);
- return{lvl:ms.length?1:0,ms,need};
+ return{lvl:Math.max(0,...ms.map(m=>m[0])),ms,need};
 }
 
 /* ---------- Briefing ---------- */
@@ -1052,7 +1164,7 @@ function sheetText(){
 
 /* ---------- Views, events ---------- */
 const SHARE_RE=/^#b-([a-z0-9]{6,16})$/;
-function route(){const s=location.hash=='#settings',a=location.hash=='#account';document.body.classList.toggle('set',s);document.body.classList.toggle('acc',a);$('navSet').classList.toggle('on',s);$('navAcc').classList.toggle('on',a);if(a)window.scrollTo(0,0);if(s)window.scrollTo(0,0);const m=location.hash.match(SHARE_RE);if(m&&SHARED!==m[1])openShared(m[1])}
+function route(){const s=location.hash=='#settings',a=location.hash=='#account',g=location.hash=='#logbook';document.body.classList.toggle('set',s);document.body.classList.toggle('acc',a);document.body.classList.toggle('lgb',g);$('navSet').classList.toggle('on',s);$('navAcc').classList.toggle('on',a);$('navLog').classList.toggle('on',g);if(a||g)window.scrollTo(0,0);if(g)renderLog();if(s)window.scrollTo(0,0);const m=location.hash.match(SHARE_RE);if(m&&SHARED!==m[1])openShared(m[1])}
 function clean(s){
  if(!['VFR','IFR'].includes(s.rules))s.rules='VFR';if(!['delpa','own'].includes(s.ac))s.ac='delpa';if(!['55','65','75'].includes(String(s.f_pwr)))s.f_pwr='65';
  s.nhide=s.nhide&&typeof s.nhide=='object'?s.nhide:{};s.chk=s.chk&&typeof s.chk=='object'?s.chk:{};
@@ -1105,7 +1217,7 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change',themeLabe
 function start(d){
  loadLocal(d);
  build();sync();render();route();envRO.observe($('env'));themeLabel();loadAirports();
- renderAcc();if(ACCT&&!SHARED&&!TESTMODE)pull().catch(e=>{SYNC.txt='Not synced: '+String(e.message).replace(/\.+$/,'')+'.';renderAcc()});
+ renderAcc();renderLog();if(ACCT&&!SHARED&&!TESTMODE)pull().catch(e=>{SYNC.txt='Not synced: '+String(e.message).replace(/\.+$/,'')+'.';renderAcc()});
  window.claude?.hot?.snapshot?.(()=>S);
 }
 window.addEventListener('hashchange',route);
@@ -1136,6 +1248,16 @@ $('flList').addEventListener('click',e=>{const o=e.target.closest('[data-fo]'),d
  if(o)accRun('flMsg',async()=>{await openFlight(o.dataset.fo);return''})();
  if(d){if(d.dataset.armed){accRun('flMsg',async()=>{await deleteFlight(d.dataset.fd);return'Deleted.'})()}else{d.dataset.armed='1';d.textContent='Sure?';setTimeout(()=>{delete d.dataset.armed;d.textContent='Delete'},4000)}}});
 $('a_chpw').addEventListener('click',accRun('pwMsg',async()=>{await changePw($('a_pw0').value,$('a_pw1').value);$('a_pw0').value=$('a_pw1').value='';return'Password changed. Other devices are signed out.'}));
+$('lgNew').addEventListener('click',()=>lgOpen());$('lgFstdNew').addEventListener('click',()=>lgOpen({kind:'fstd'}));$('lgPlan').addEventListener('click',()=>{lgOpen(lgFromPlan())});
+$('lgCancel').addEventListener('click',()=>{$('lgForm').hidden=true;LGEDIT=null});
+['date','dep','arr','off','on'].forEach(k=>$('lg_'+k).addEventListener('input',lgAuto));$('lg_auto').addEventListener('change',lgAuto);
+$('lgSave').addEventListener('click',()=>{try{lgSave(lgRead());$('lgForm').hidden=true;LGEDIT=null;$('lgMsg').textContent='Saved.';render()}catch(e){$('lgCalc').textContent=String(e.message).replace(/^./,c=>c.toUpperCase())+'.'}});
+$('lgDel').addEventListener('click',()=>{const b=$('lgDel');if(!b.dataset.armed){b.dataset.armed='1';b.textContent='Sure? Click again';setTimeout(()=>{delete b.dataset.armed;b.textContent='Delete'},4000);return}delete b.dataset.armed;b.textContent='Delete';if(LGEDIT)lgDelete(LGEDIT);$('lgForm').hidden=true;LGEDIT=null;render()});
+$('lgTable').addEventListener('click',e=>{const r=e.target.closest('[data-lg]');if(!r)return;const x=LOG.list.find(y=>y.id==r.dataset.lg);if(x)lgOpen(Object.assign({},x))});
+$('lgCsv').addEventListener('click',()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+lgCsv()],{type:'text/csv'}));a.download='logbook-'+new Date().toISOString().slice(0,10)+'.csv';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)});
+$('lgPrint').addEventListener('click',()=>{$('lgPrintArea').innerHTML=lgPrintHtml();document.body.classList.add('printlog');setTimeout(()=>{window.print()},50)});
+window.addEventListener('afterprint',()=>document.body.classList.remove('printlog'));
+document.addEventListener('input',e=>{const el=e.target;if(el.dataset.lm){LOG.meta[el.dataset.lm]=el.value;saveL();$('lgStat').innerHTML=lgStatHtml(Date.now());render()}else if(el.dataset.lb){LOG.meta.bf=LOG.meta.bf||{};LOG.meta.bf[el.dataset.lb]=el.value;saveL();$('lgStat').innerHTML=lgStatHtml(Date.now());$('lgTable').innerHTML=lgTableHtml()}});
 $('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(sheetText());$('toast').textContent='Briefing copied.'}catch(err){$('toast').textContent='Copying was not allowed.'}setTimeout(()=>$('toast').textContent='',3000)});
 const twoStep=(btn,label,fn)=>{let armed=false;btn.addEventListener('click',()=>{if(!armed){armed=true;btn.textContent='Sure? Click again';setTimeout(()=>{armed=false;btn.textContent=label},4000);return}armed=false;btn.textContent=label;fn()})};
 twoStep($('reset'),'Clear flight data',()=>{try{localStorage.removeItem(KEY)}catch(e){}S=clean(DEF());['dep','dst'].forEach(k=>{if(apOf(k))newAirport(k)});sync();render()});
@@ -1144,7 +1266,7 @@ twoStep($('a_del'),'Delete account',accRun('pwMsg',async()=>{if(!$('a_pw0').valu
 /* Test hook for tests.html: read access to state and the calculation functions */
 window.__wnpfa={get S(){return S},set S(v){S=v},get PS(){return PS},set PS(v){PS=v},get AP(){return AP},
  DEF,SDEF,DELPA,CH,CR,chartFull,parseMetar,parseTaf,catOf,apCat,evalWx,minima,fuel,wb,inPoly,perf,sunEl,nightInfo,
- fplText,fplNeed,pilotCheck,acoaGen,splitN,catN,nGroups,firAuto,firList,qPos,nWhy,segNM,applyWx,applyNotams,loadNotams,loadWx,lvlFor,brg,aloftUrl,aloftParse,aloftWind,loadAloft,get CONN(){return CONN},set CONN(v){CONN=v},get ACCT(){return ACCT},set ACCT(v){ACCT=v;saveA()},get FLIGHTS(){return FLIGHTS},clearSync(){clearTimeout(SYNC.timer);SYNC.dirty={}},deriveKey,encConn,decConn,signIn,pull,flushSync,markLocal,signOut,saveFlightAs,openFlight,deleteFlight,changePw,deleteAccount,renderAcc,rwyEnds,autoRwy,clean,acFind,render,sheetText};
+ fplText,fplNeed,pilotCheck,acoaGen,splitN,catN,nGroups,firAuto,firList,qPos,nWhy,segNM,applyWx,applyNotams,loadNotams,loadWx,lvlFor,brg,aloftUrl,aloftParse,aloftWind,loadAloft,get CONN(){return CONN},set CONN(v){CONN=v},get ACCT(){return ACCT},set ACCT(v){ACCT=v;saveA()},get FLIGHTS(){return FLIGHTS},get LOG(){return LOG},set LOG(v){LOG=v},pMin,blockMin,utcAt,nightCalc,lgTotals,recency,reval,expState,lgCsv,lgPrintHtml,lgFromPlan,lgOpen,lgRead,lgSave,lgDelete,renderLog,pilotCheck,clearSync(){clearTimeout(SYNC.timer);SYNC.dirty={}},deriveKey,encConn,decConn,signIn,pull,flushSync,markLocal,signOut,saveFlightAs,openFlight,deleteFlight,changePw,deleteAccount,renderAcc,rwyEnds,autoRwy,clean,acFind,render,sheetText};
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
 }
 </script>

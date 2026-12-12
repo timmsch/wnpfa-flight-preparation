@@ -23,8 +23,12 @@ Everything lives in `index.html`: open it in a browser, no build step.
 - European aerodromes by ICAO code or name, with runways, true headings and lengths.
 - Automatic day/night from the sun position, light/dark theme, personal minima settings.
 - ICAO flight plan draft (Doc 4444), alternative course of action, share links.
-- Optional user accounts (invite-only) that sync settings, the current flight, saved flights
-  and the live-data connection across devices; see [worker/README.md](worker/README.md).
+- Pilot logbook in the EASA format (FCL.050, AMC1 FCL.050): flights and FSTD sessions, night
+  time and night landings computed from the sun position, brought-forward totals, passenger
+  recency (FCL.060), SEP revalidation by experience (FCL.740.A), rating/medical/LP expiry
+  dates with warnings in the pilot check, CSV export and printable logbook pages.
+- Optional user accounts (invite-only) that sync settings, the current flight, saved flights,
+  the logbook and the live-data connection across devices; see [worker/README.md](worker/README.md).
 
 ## Live data
 

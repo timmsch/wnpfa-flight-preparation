@@ -73,7 +73,7 @@ API access. Then enter your autorouter e-mail and password in Settings → Live 
 | `GET /wx?ids=EDDS,EDNY` | Latest METAR and TAF per station from aviationweather.gov |
 | `POST /notams` | Body `{locations:[...], autorouter?:{user,pass,token}}` → NOTAMs as ICAO text |
 | `POST /auth/register`, `/auth/login`, `/auth/logout`, `/auth/password`, `/auth/delete` | Accounts |
-| `GET`/`PUT /data`, `GET`/`PUT`/`DELETE /data/flights/<id>` | Synced data and saved flights (signed in) |
+| `GET`/`PUT /data`, `GET`/`PUT`/`DELETE /data/flights/<id>` | Synced data (settings, flight, logbook, connection) and saved flights (signed in) |
 
 ## Tests
 

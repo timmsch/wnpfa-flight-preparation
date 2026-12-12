@@ -17,7 +17,7 @@
  *   Accounts (Authorization: Bearer <session token> unless noted):
  *   POST /auth/register {email,password,invite} · POST /auth/login {email,password} → {token,email,expires}
  *   POST /auth/logout · POST /auth/password {password,newPassword,conn?} · POST /auth/delete {password}
- *   GET  /data → {settings,flight,conn,at,flights:[{id,name,route,at}]} · PUT /data {settings?,flight?,conn?}
+ *   GET  /data → {settings,flight,conn,logbook,at,flights:[{id,name,route,at}]} · PUT /data {settings?,flight?,conn?,logbook?}
  *   GET|PUT|DELETE /data/flights/<id>   one saved flight {name,flight}
  */
 const AWC = 'https://aviationweather.gov/api/data/';
@@ -228,10 +228,10 @@ export async function accounts(req, env, path) {
     await Promise.all([...list.map(f => K.delete(F(f.id))), ...ss.map(x => K.delete(x.key)), K.delete('sessions:' + s.uid), K.delete(FL), K.delete(D), K.delete('user:' + s.email), K.delete(s.key)]);
     return { ok: true };
   }
-  if (path == '/data' && m == 'GET') { const d = await K.get(D, 'json') || {}; return { settings: d.settings ?? null, flight: d.flight ?? null, conn: d.conn ?? null, at: d.at || {}, flights: await K.get(FL, 'json') || [] }; }
+  if (path == '/data' && m == 'GET') { const d = await K.get(D, 'json') || {}; return { settings: d.settings ?? null, flight: d.flight ?? null, conn: d.conn ?? null, logbook: d.logbook ?? null, at: d.at || {}, flights: await K.get(FL, 'json') || [] }; }
   if (path == '/data' && m == 'PUT') {
     const b = await body(req), d = await K.get(D, 'json') || {}, now = Date.now(); d.at = d.at || {};
-    ['settings', 'flight', 'conn'].forEach(k => { if (k in b) { d[k] = b[k]; d.at[k] = now; } });
+    ['settings', 'flight', 'conn', 'logbook'].forEach(k => { if (k in b) { d[k] = b[k]; d.at[k] = now; } });
     await K.put(D, JSON.stringify(d)); return { ok: true, at: d.at };
   }
   const fm = path.match(/^\/data\/flights\/([A-Za-z0-9_-]{6,40})$/);

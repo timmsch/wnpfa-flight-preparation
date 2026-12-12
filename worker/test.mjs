@@ -119,9 +119,9 @@ await T('Accounts: login, wrong password, lockout after 10 failures', async () =
 await T('Accounts: data needs a session; settings, flight and conn are stored per user', async () => {
   const env = AENV(), { token } = await reg(env), other = (await reg(env, 'two@example.com')).token;
   assert.equal((await A(env, '/data')).status, 401); assert.equal((await A(env, '/data', 'GET', undefined, 'bogus')).status, 401);
-  assert.equal((await A(env, '/data', 'PUT', { settings: { vfrCeil: 2000 }, conn: { iv: 'x', ct: 'y' } }, token)).status, 200);
+  assert.equal((await A(env, '/data', 'PUT', { settings: { vfrCeil: 2000 }, conn: { iv: 'x', ct: 'y' }, logbook: { v: 1, list: [{ id: 'a', date: '2026-12-12' }] } }, token)).status, 200);
   const d = await (await A(env, '/data', 'GET', undefined, token)).json();
-  assert.deepEqual([d.settings, d.conn, d.flight], [{ vfrCeil: 2000 }, { iv: 'x', ct: 'y' }, null]); assert.ok(d.at.settings > 0);
+  assert.deepEqual([d.settings, d.conn, d.flight, d.logbook.list[0].id], [{ vfrCeil: 2000 }, { iv: 'x', ct: 'y' }, null, 'a']); assert.ok(d.at.settings > 0);
   assert.equal((await (await A(env, '/data', 'GET', undefined, other)).json()).settings, null);
 });
 await T('Accounts: saved flights list, open, overwrite, delete', async () => {

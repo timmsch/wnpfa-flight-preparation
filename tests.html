@@ -38,7 +38,7 @@ const p2=n=>String(n).padStart(2,'0');
 /* datetime-local value for a UTC instant, so time-dependent tests work in any time zone */
 const localInput=ms=>{const d=new Date(ms);return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())+'T'+p2(d.getHours())+':'+p2(d.getMinutes())};
 let W,FD;
-function reset(){W.ACCT=null;W.CONN={proxy:'',arUser:'',arPass:'',arToken:'',arExp:0};W.S=W.clean(W.DEF());W.PS=Object.assign({},W.SDEF);W.S.light='day';W.S.etd=localInput(Date.UTC(2026,11,9,10,0))}
+function reset(){W.ACCT=null;W.LOG={v:1,list:[],meta:{self:'SELF',expSEP:'',expMED:'',expLPC:'',bf:{}}};W.CONN={proxy:'',arUser:'',arPass:'',arToken:'',arExp:0};W.S=W.clean(W.DEF());W.PS=Object.assign({},W.SDEF);W.S.light='day';W.S.etd=localInput(Date.UTC(2026,11,9,10,0))}
 
 /* ================= Tests ================= */
 describe('POH charts (D-ELPA)',()=>{
@@ -279,7 +279,7 @@ describe('Accounts',()=>{
   const m=server({'POST /auth/register':()=>({token:'T1',email:'a@b.de',expires:Date.now()+1e9}),'GET /data':()=>({settings:null,flight:null,conn:null,at:{},flights:[]}),'PUT /data':()=>({ok:true})});
   try{await W.signIn('A@b.de','correct horse','fly-safe');const reg=m.calls[0];eq([reg.k,reg.b.invite,reg.b.email],['POST /auth/register','fly-safe','a@b.de']);
    eq(W.ACCT.token,'T1');ok(!JSON.stringify(W.ACCT).includes('correct horse')&&!localStorage.getItem('wnpfa-acct').includes('correct horse'),'password stored');
-   const put=m.calls.find(c=>c.k=='PUT /data');ok(put,'no upload');eq(Object.keys(put.b).sort(),['conn','flight','settings']);ok(!JSON.stringify(put.b).includes('s3cr3t'),'autorouter password sent in clear');
+   const put=m.calls.find(c=>c.k=='PUT /data');ok(put,'no upload');eq(Object.keys(put.b).sort(),['conn','flight','logbook','settings']);ok(!JSON.stringify(put.b).includes('s3cr3t'),'autorouter password sent in clear');
    eq(put.i.headers.authorization,'Bearer T1');eq(FD.getElementById('navAcc').textContent,'Account')}finally{m.done()}});
  test('Sign in on another device: newer settings, flight and connection from the account win',async()=>{setup();localStorage.setItem('wnpfa-at',JSON.stringify({settings:1000,flight:1000}));
   const key=await W.deriveKey('correct horse','a@b.de'),conn=await W.encConn({proxy:'https://p.example',arUser:'cloud@ar.de',arPass:'pw2'},key);
@@ -310,6 +310,44 @@ describe('Accounts',()=>{
    const b=m.calls[0].b,nk=await W.deriveKey('new long password','a@b.de');eq([b.password,b.newPassword],['correct horse','new long password']);eq((await W.decConn(b.conn,nk)).arPass,'s3cr3t-autorouter');eq(W.ACCT.key,nk)}finally{m.done()}});
 });
 
+
+describe('Logbook (EASA FCL.050)',()=>{
+ const NOW=Date.UTC(2026,11,12,12,0),day=n=>new Date(NOW-n*864e5).toISOString().slice(0,10);
+ const F=(o)=>Object.assign({kind:'flight',date:day(1),off:'10:00',on:'11:00',cls:'SEP',mode:'SE',fn:'PIC',tot:60,ldgD:1,ldgN:0},o);
+ test('Times: h:mm, decimal hours, minutes',()=>eq(['1:35','1.5','2','95','',' 0:05'].map(W.pMin),[95,90,120,95,0,5]));
+ test('Block time, also across midnight',()=>eq([W.blockMin('2026-12-12','10:05','10:52'),W.blockMin('2026-12-12','23:40','00:20'),W.blockMin('2026-12-12','1005','1052')],[47,40,47]));
+ test('Night time and night landing from the sun (civil twilight) along EDDS → EDNY in December',()=>{
+  const t=(h,m)=>Date.UTC(2026,11,12,h,m);
+  eq(W.nightCalc('EDDS','EDNY',t(10,0),45),{night:0,ldgNight:false});eq(W.nightCalc('EDDS','EDNY',t(17,0),45),{night:45,ldgNight:true});
+  const x=W.nightCalc('EDDS','EDNY',t(15,40),50);ok(x.night>5&&x.night<45&&x.ldgNight,JSON.stringify(x));eq(W.nightCalc('ZZZZ','YYYY',t(10,0),45),null)});
+ test('FCL.060: 3 take-offs and landings in 90 days, same class; valid until the 3rd last + 90 days',()=>{
+  let L=[F({date:day(10)}),F({date:day(40)}),F({date:day(100)}),F({date:day(5),cls:'MEP'})];let r=W.recency(L,NOW);eq([r.n,r.ok],[2,false]);
+  L.push(F({date:day(80),off:'09:00',on:'10:00'}));r=W.recency(L,NOW);eq([r.n,r.ok,r.nightOk],[3,true,false]);eq(r.until,Date.UTC(2026,11,12,10,0)-80*864e5+90*864e5);
+  L.push(F({date:day(20),ldgD:0,ldgN:1,on:'18:00'}));r=W.recency(L,NOW);eq([r.n,r.nN,r.nightOk],[4,1,true])});
+ test('FCL.740.A SEP revalidation: 12 h, 6 h PIC, 12 take-offs and landings, 1 h training flight, in the 12 months before expiry',()=>{
+  const L=[...Array(6)].map((_,i)=>F({date:'2026-0'+(i+4)+'-10',ldgD:2})).concat([F({date:'2026-10-01',fn:'DUAL',tot:360,trn:true}),F({date:'2026-03-01',tot:600,ldgD:10})]);
+  let r=W.reval(L,'2027-03-31');eq([r.tot,r.pic,r.ldg,r.trn,r.ok],[720,360,13,true,true]);
+  r=W.reval(L.map(e=>Object.assign({},e,{trn:false,fn:e.fn=='DUAL'?'PIC':e.fn})),'2027-03-31');eq([r.trn,r.ok],[false,false]);eq(W.reval(L,''),null)});
+ test('Totals: brought forward included, instructor time also counts as PIC, FSTD separate',()=>{
+  const T=W.lgTotals([F({tot:90,fn:'INSTR',night:30}),F({tot:60,fn:'DUAL',mode:'ME',ldgN:1,ldgD:0}),{kind:'fstd',date:day(3),fstdMin:120}],{tot:'100:00',pic:'80:00',ldgD:'200'});
+  eq([T.tot,T.pic,T.instr,T.dual,T.se,T.me,T.night,T.ldgD,T.ldgN,T.fstd],[6000+150,4800+90,90,60,90,60,30,201,1,120])});
+ test('CSV export in the EASA column order with quoting',()=>{W.LOG.list=[F({dep:'EDDS',arr:'EDNY',type:'PA-28-181',reg:'D-ELPA',pic:'SELF',rmk:'Nice, smooth'})];
+  const c=W.lgCsv().split('\n');has(c[0],'Date,Departure,Off-block UTC,Arrival,On-block UTC,Aircraft type');has(c[1],',EDDS,10:00,EDNY,11:00,PA-28-181,D-ELPA,SEP,1:00,');has(c[1],'"Nice, smooth"')});
+ test('Print: pages with page total, total from previous pages (incl. brought forward) and total time',()=>{W.LOG.list=[F({date:day(3)}),F({date:day(2)}),F({date:day(1)})];W.LOG.meta.bf={tot:'10:00'};
+  const h=W.lgPrintHtml(2),d=document.createElement('div');d.innerHTML=h;eq(d.querySelectorAll('.pg').length,2);
+  const last=[...d.querySelectorAll('.pg')[1].querySelectorAll('tr.sum')].map(r=>r.children[4].textContent);eq(last,['1:00','12:00','13:00'])});
+ test('Log the planned flight: form prefilled from the flight preparation, saved into the table',()=>{
+  W.S.pic='M. Muster';W.lgOpen(W.lgFromPlan());const v=k=>FD.getElementById('lg_'+k).value;eq([v('dep'),v('arr'),v('reg'),v('type'),v('pic'),v('fn')],['EDDS','EDNY','D-ELPA','PA-28-181','M. Muster','PIC']);
+  ok(W.pMin(v('tot'))>20,'total '+v('tot'));FD.getElementById('lgSave').click();eq(W.LOG.list.length,1);ok(FD.getElementById('lgForm').hidden,'form still open');
+  has(FD.getElementById('lgTable').textContent,'D-ELPA');has(FD.getElementById('lgStat').textContent,'1 landings')});
+ test('Briefing: missing recency with passengers and expired medical are reported',()=>{W.LOG.list=[F({date:'2026-01-01'})];W.LOG.meta.expMED='2026-11-30';W.S.pob=2;
+  const P=W.pilotCheck(),m=P.ms.map(x=>x.join(' '));eq(P.lvl,2);ok(m.some(x=>/^1 FCL\.060: 0 take-offs/.test(x)),m.join(' | '));ok(m.some(x=>/^2 Medical expired on 2026-11-30/.test(x)),m.join(' | '))});
+ test('The logbook is synced with the account',async()=>{const fw=document.getElementById('app').contentWindow,o=fw.fetch;let body=null;
+  fw.fetch=(u,i)=>{body=JSON.parse(i.body);return Promise.resolve({ok:true,status:200,json:async()=>({ok:true})})};
+  try{W.CONN={proxy:'https://p.example',arUser:'',arPass:'',arToken:'',arExp:0};W.ACCT={email:'a@b.de',token:'T',key:await W.deriveKey('correct horse','a@b.de')};W.LOG.list=[F({})];W.markLocal('logbook');await W.flushSync();
+   eq(Object.keys(body),['logbook']);eq(body.logbook.list.length,1)}finally{fw.fetch=o}});
+});
+
 /* ================= Runner ================= */
 async function run(){
  const fr=document.getElementById('app');
@@ -317,7 +355,7 @@ async function run(){
  W=fr.contentWindow.__wnpfa;FD=fr.contentDocument;
  const out=document.getElementById('out');let pass=0,fail=0,rows='';
  /* tests change the app's saved data; keep the user's own and put it back afterwards */
- const KEEP=['wnpfa-v2','wnpfa-settings','wnpfa-conn','wnpfa-acct','wnpfa-at'],kept=KEEP.map(k=>localStorage.getItem(k));const CONN0=W.CONN,ACCT0=W.ACCT;
+ const KEEP=['wnpfa-v2','wnpfa-settings','wnpfa-conn','wnpfa-acct','wnpfa-at','wnpfa-log'],kept=KEEP.map(k=>localStorage.getItem(k));const CONN0=W.CONN,ACCT0=W.ACCT,LOG0=W.LOG;
  const e=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
  if(!W){document.getElementById('summary').textContent='App did not load: serve this folder over HTTP.';document.getElementById('summary').className='fail';return}
  for(const t of T){
@@ -326,7 +364,7 @@ async function run(){
   try{await t.fn();pass++;rows+='<tr class="pass"><td>pass</td><td>'+e(t.name)+'</td></tr>'}
   catch(err){fail++;rows+='<tr class="fail"><td>FAIL</td><td>'+e(t.name)+'<br><code>'+e(err instanceof Fail?err.message:(err.stack||err))+'</code></td></tr>'}
  }
- KEEP.forEach((k,i)=>{if(kept[i]==null)localStorage.removeItem(k);else localStorage.setItem(k,kept[i])});W.clearSync();W.CONN=CONN0;W.ACCT=ACCT0;W.renderAcc();
+ KEEP.forEach((k,i)=>{if(kept[i]==null)localStorage.removeItem(k);else localStorage.setItem(k,kept[i])});W.clearSync();W.CONN=CONN0;W.ACCT=ACCT0;W.LOG=LOG0;W.renderLog();W.renderAcc();
  out.innerHTML=rows;
  const s=document.getElementById('summary');s.textContent=pass+' passed, '+fail+' failed';s.className=fail?'fail':'pass';
  document.body.dataset.result=fail?'fail':'pass';document.title=(fail?'FAIL':'PASS')+' · WNPFA tests';
