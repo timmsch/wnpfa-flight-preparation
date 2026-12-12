@@ -311,6 +311,16 @@ describe('Accounts',()=>{
 });
 
 
+describe('Page navigation',()=>{
+ const FW=()=>FD.defaultView,tick=()=>new Promise(r=>setTimeout(r,40)),shown=sel=>FW().getComputedStyle(FD.querySelector(sel)).display!='none';
+ test('Logbook, account and settings hide the flight selection; the Briefing button brings it back',async()=>{
+  try{for(const h of ['#logbook','#account','#settings']){FW().location.hash=h;await tick();
+    eq([shown('header .flight'),shown('#main'),FD.getElementById('navBrf').classList.contains('on')],[false,false,false],h)}
+   FD.getElementById('navBrf').click();await tick();
+   eq([FW().location.hash,shown('header .flight'),shown('#main'),shown('.strip'),FD.getElementById('navBrf').classList.contains('on'),FD.getElementById('navSet').classList.contains('on')],['',true,true,true,true,false]);
+   ok(!/#$/.test(FW().location.href),'no bare # left in the address: '+FW().location.href)}
+  finally{if(FW().location.hash){FW().history.replaceState(null,'',FW().location.pathname+FW().location.search);FW().dispatchEvent(new FW().PopStateEvent('popstate'))}}});
+});
 describe('Logbook import and backup',()=>{
  test('CSV parser: quotes, BOM, CRLF and the delimiter (comma, semicolon, tab)',()=>{
   eq(W.csvRows('﻿a;b;c\r\n1;"x;y";"say ""hi"""\r\n').rows,[['a','b','c'],['1','x;y','say "hi"']]);eq(W.csvRows('a\tb\n1\t2').delim,'tab');eq(W.csvRows('a,b\n"1\n2",3').rows[1],['1\n2','3'])});
