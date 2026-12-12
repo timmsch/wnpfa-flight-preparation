@@ -141,7 +141,9 @@ body[data-ac=delpa] .own{display:none}
 body[data-ac=own] .poh{display:none}
 body.set #main,body.set .strip,body.acc #main,body.acc .strip{display:none}
 body:not(.acc) #account{display:none}
-body.lgb #main,body.lgb .strip{display:none}body:not(.lgb) #logbook{display:none}
+body.lgb #main,body.lgb .strip{display:none}
+/* logbook, account and settings are pages of their own: no flight selection in the header there */
+body.set header .wrap>:not(.top),body.acc header .wrap>:not(.top),body.lgb header .wrap>:not(.top){display:none}body.set .top,body.acc .top,body.lgb .top{margin-bottom:0}body:not(.lgb) #logbook{display:none}
 .lgt{border-collapse:collapse;font-size:13px;white-space:nowrap;min-width:100%}.lgt th,.lgt td{border:1px solid var(--line);padding:4px 6px;text-align:center;vertical-align:middle}.lgt td.l{text-align:left}.lgt thead th{font-weight:600;background:var(--bg)}.lgt tr.sum td{font-weight:700;background:var(--bg)}.lgt tbody tr[data-lg]{cursor:pointer}.lgt tbody tr[data-lg]:hover td{background:var(--bg)}
 .lgcard .big2{font-size:28px;font-weight:700;margin:2px 0}.pill.ok{background:#16a34a;color:#fff}.pill.warn{background:#eab308;color:#111}.pill.bad{background:#dc2626;color:#fff}
 #lgPrintArea{display:none}
@@ -197,7 +199,7 @@ header .acl li span{color:inherit;font-size:15px}
 <div class="banner" id="banner" hidden><span id="bannerTxt"></span><button id="ownBtn">Back to my own flight</button></div>
 <header class="band">
  <div class="wrap">
-  <div class="top"><h1>WNPFA Flight Preparation</h1><nav><a href="#logbook" id="navLog">Logbook</a><a href="#account" id="navAcc">Sign in</a><a href="#settings" id="navSet">Settings</a><button id="themeBtn" class="themeb" aria-label="Switch colour theme"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="5" fill="currentColor"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span id="themeTxt">Dark</span></button></nav></div>
+  <div class="top"><h1>WNPFA Flight Preparation</h1><nav><a href="#" id="navBrf">Briefing</a><a href="#logbook" id="navLog">Logbook</a><a href="#account" id="navAcc">Sign in</a><a href="#settings" id="navSet">Settings</a><button id="themeBtn" class="themeb" aria-label="Switch colour theme"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="5" fill="currentColor"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span id="themeTxt">Dark</span></button></nav></div>
   <div class="flight">
    <div class="f"><span>Flight rules</span><div class="seg"><label><input type="radio" name="rules" value="VFR" data-k="rules" id="r_vfr"><span>VFR</span></label><label><input type="radio" name="rules" value="IFR" data-k="rules" id="r_ifr"><span>IFR</span></label></div></div>
    <label class="f"><span>Aircraft</span><select id="ac" data-k="ac"><option value="delpa">D-ELPA · PA-28-181</option><option value="own">Other aircraft (manual data)</option></select></label>
@@ -1274,7 +1276,7 @@ function sheetText(){
 
 /* ---------- Views, events ---------- */
 const SHARE_RE=/^#b-([a-z0-9]{6,16})$/;
-function route(){const s=location.hash=='#settings',a=location.hash=='#account',g=location.hash=='#logbook';document.body.classList.toggle('set',s);document.body.classList.toggle('acc',a);document.body.classList.toggle('lgb',g);$('navSet').classList.toggle('on',s);$('navAcc').classList.toggle('on',a);$('navLog').classList.toggle('on',g);if(a||g)window.scrollTo(0,0);if(g)renderLog();if(s)window.scrollTo(0,0);const m=location.hash.match(SHARE_RE);if(m&&SHARED!==m[1])openShared(m[1])}
+function route(){const s=location.hash=='#settings',a=location.hash=='#account',g=location.hash=='#logbook';document.body.classList.toggle('set',s);document.body.classList.toggle('acc',a);document.body.classList.toggle('lgb',g);$('navSet').classList.toggle('on',s);$('navAcc').classList.toggle('on',a);$('navLog').classList.toggle('on',g);$('navBrf').classList.toggle('on',!s&&!a&&!g);$('navBrf').toggleAttribute('aria-current',!s&&!a&&!g);if(a||g)window.scrollTo(0,0);if(g)renderLog();if(s)window.scrollTo(0,0);const m=location.hash.match(SHARE_RE);if(m&&SHARED!==m[1])openShared(m[1])}
 function clean(s){
  if(!['VFR','IFR'].includes(s.rules))s.rules='VFR';if(!['delpa','own'].includes(s.ac))s.ac='delpa';if(!['55','65','75'].includes(String(s.f_pwr)))s.f_pwr='65';
  s.nhide=s.nhide&&typeof s.nhide=='object'?s.nhide:{};s.chk=s.chk&&typeof s.chk=='object'?s.chk:{};
@@ -1331,6 +1333,9 @@ function start(d){
  window.claude?.hot?.snapshot?.(()=>S);
 }
 window.addEventListener('hashchange',route);
+/* back to the briefing: drop the page hash without leaving a bare '#' in the address */
+$('navBrf').addEventListener('click',e=>{e.preventDefault();history.pushState(null,'',location.pathname+location.search);route();window.scrollTo(0,0)});
+window.addEventListener('popstate',route);
 document.addEventListener('input',e=>{
  const el=e.target;
  if(el.dataset.c){const c=el.dataset.c;CONN[c]=c=='arPass'?el.value:el.value.trim();if(c!='proxy'){CONN.arToken='';CONN.arExp=0}saveC();return}
