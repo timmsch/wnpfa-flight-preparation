@@ -311,6 +311,41 @@ describe('Accounts',()=>{
 });
 
 
+describe('Logbook import and backup',()=>{
+ test('CSV parser: quotes, BOM, CRLF and the delimiter (comma, semicolon, tab)',()=>{
+  eq(W.csvRows('﻿a;b;c\r\n1;"x;y";"say ""hi"""\r\n').rows,[['a','b','c'],['1','x;y','say "hi"']]);eq(W.csvRows('a\tb\n1\t2').delim,'tab');eq(W.csvRows('a,b\n"1\n2",3').rows[1],['1\n2','3'])});
+ test('Dates: ISO, day.month.year, month/day/year, month names, two-digit years',()=>eq([W.impDate('2026-10-03'),W.impDate('03.10.2026','dmy'),W.impDate('10/03/2026','mdy'),W.impDate('3-Oct-26'),W.impDate('2026/1/5 09:10'),W.impDate('31.02.x'),W.impDate('13.13.2026','dmy')],['2026-10-03','2026-10-03','2026-10-03','2026-10-03','2026-01-05','','']));
+ test('Clock times and durations in h:mm, decimal hours and minutes',()=>{eq(['9:10','0910','09:10:00','2026-10-03T15:45:00Z','25:00',''].map(W.impClock),['09:10','09:10','09:10','15:45','','']);
+  eq([W.impDur('1:35','dec'),W.impDur('1,5','dec'),W.impDur('95','min'),W.impDur('','dec'),W.impDur('0.8','dec')],[95,90,95,0,48])});
+ test('PILOTLOG-style CSV (semicolons, minutes): columns recognised, function and landings mapped',()=>{
+  const P=W.impParse('mcc_DATE;AF_DEP;TIME_DEP;AF_ARR;TIME_ARR;AC_MODEL;AC_REG;TIME_TOTAL;TIME_PIC;TIME_DUAL;TIME_NIGHT;TIME_IFR;PILOT1_NAME;LDG_DAY;LDG_NIGHT;REMARKS\n03.10.2026;EDDS;09:10;EDNY;09:58;PA-28-181;D-ELPA;48;48;0;0;0;SELF;1;0;Nice\n05.12.2026;EDDS;10:00;EDDS;11:05;PA-28-181;D-ELPA;65;0;65;0;0;Fluglehrer;2;1;');
+  eq(P.src,'mccPILOTLOG / PILOTLOG');eq([P.dfmt,P.tfmt,P.delim],['dmy','min',';']);
+  const R=W.impBuild(P);eq(R.ok.length,2);const [a,b]=R.ok;
+  eq([a.date,a.dep,a.off,a.arr,a.on,a.type,a.reg,a.tot,a.fn,a.pic,a.ldgD,a.cls,a.mode,a.rmk],['2026-10-03','EDDS','09:10','EDNY','09:58','PA-28-181','D-ELPA',48,'PIC','SELF',1,'SEP','SE','Nice']);
+  eq([b.fn,b.tot,b.pic,b.ldgD,b.ldgN],['DUAL',65,'Fluglehrer',2,1])});
+ test('ForeFlight-style CSV: aircraft table gives the type, decimal hours, all landings minus night',()=>{
+  const P=W.impParse('ForeFlight Logbook Import,,\nAircraft Table,,\nAircraftID,TypeCode,Year\nD-ELPA,P28A,1995\n,,\nFlights Table,,\nDate,AircraftID,From,To,TimeOut,TimeIn,TotalTime,PIC,DualReceived,Night,AllLandings,NightLandingsFullStop,PilotComments\n2026-11-20,D-ELPA,EDNY,EDDS,1545,1640,0.9,0.9,,0.4,2,1,"Night, calm"');
+  eq(P.src,'ForeFlight');const e=W.impBuild(P).ok[0];eq([e.type,e.off,e.on,e.tot,e.night,e.ldgD,e.ldgN,e.fn,e.rmk],['P28A','15:45','16:40',54,24,1,1,'PIC','Night, calm'])});
+ test('Own CSV export imports back unchanged (round trip), duplicates are skipped',()=>{
+  const F=o=>Object.assign({kind:'flight',date:'2026-10-03',dep:'EDDS',off:'09:10',arr:'EDNY',on:'09:58',type:'PA-28-181',reg:'D-ELPA',cls:'SEP',mode:'SE',tot:48,pic:'SELF',fn:'PIC',ldgD:1,ldgN:0,night:0,ifr:0,trn:false,rmk:'a, b'},o);
+  W.LOG.list=[F({id:'x1'}),F({id:'x2',date:'2026-12-05',fn:'DUAL',pic:'FI Meier',trn:true,rmk:'',tot:65,off:'10:00',on:'11:05',arr:'EDDS'}),{id:'x3',kind:'fstd',date:'2026-11-01',fstdType:'FNPT II',fstdMin:90,rmk:''}];
+  const csv=W.lgCsv(),orig=JSON.parse(JSON.stringify(W.LOG.list));let P=W.impParse(csv);eq(P.src,'WNPFA');
+  eq(W.impBuild(P).dup.length,3);W.LOG.list=[];const R=W.impBuild(P);eq([R.ok.length,R.bad.length],[3,0]);
+  const strip=l=>l.map(e=>{const c=Object.assign({},e);delete c.id;return c}).sort((a,b)=>a.date<b.date?-1:1);eq(strip(R.ok),strip(orig))});
+ test('Rows without date or time are reported, not imported; simulator rows become FSTD sessions',()=>{
+  const P=W.impParse('Date,From,To,Total Time,Simulator,Sim Type\n,EDDS,EDNY,1:00,,\n2026-10-03,EDDS,EDNY,,,\n2026-10-04,,,1:30,yes,ALX\n');
+  const R=W.impBuild(P);eq(R.bad.map(b=>[b.line,b.err]),[[2,'no valid date'],[3,'no flight time']]);eq([R.ok[0].kind,R.ok[0].fstdMin,R.ok[0].fstdType],['fstd',90,'ALX'])});
+ test('Import screen: column assignment can be changed, import adds the entries to the logbook',()=>{
+  W.impLoad('Datum;Start;Ziel;Flugzeit;Foo\n03.10.2026;EDDS;EDNY;0:48;x');const r=FD.getElementById('lgImpRes');has(r.textContent,'1 to import');
+  const sel=r.querySelector('select[data-imp="dep"]');eq(sel.value,'-1');sel.value='1';sel.dispatchEvent(new Event('change',{bubbles:true}));
+  const s2=FD.querySelector('select[data-imp="arr"]');s2.value='2';s2.dispatchEvent(new Event('change',{bubbles:true}));
+  has(FD.getElementById('lgImpRes').textContent,'EDNY');FD.getElementById('imp_go').click();eq(W.LOG.list.length,1);eq([W.LOG.list[0].dep,W.LOG.list[0].arr,W.LOG.list[0].tot],['EDDS','EDNY',48]);has(FD.getElementById('lgMsg').textContent,'1 entry imported')});
+ test('JSON backup restores entries and empty settings, keeps existing data',()=>{
+  W.LOG.list=[{id:'a',kind:'flight',date:'2026-10-03',dep:'EDDS',arr:'EDNY',off:'09:10',reg:'D-ELPA',tot:48}];W.LOG.meta.expSEP='2027-06-30';W.LOG.meta.bf={tot:'124:30'};
+  const b=W.lgBackup();W.LOG.list=[{id:'b',kind:'flight',date:'2026-12-01',dep:'EDDS',arr:'EDDS',off:'10:00',reg:'D-ELPA',tot:30}];W.LOG.meta.expSEP='';W.LOG.meta.bf={tot:'1:00'};
+  eq(W.lgRestore(b),1);eq(W.LOG.list.map(e=>e.id).sort(),['a','b']);eq([W.LOG.meta.expSEP,W.LOG.meta.bf.tot],['2027-06-30','1:00']);eq(W.lgRestore(b),0);
+  let err='';try{W.lgRestore('{"x":1}')}catch(e){err=e.message}has(err,'not a logbook backup')});
+});
 describe('Logbook (EASA FCL.050)',()=>{
  const NOW=Date.UTC(2026,11,12,12,0),day=n=>new Date(NOW-n*864e5).toISOString().slice(0,10);
  const F=(o)=>Object.assign({kind:'flight',date:day(1),off:'10:00',on:'11:00',cls:'SEP',mode:'SE',fn:'PIC',tot:60,ldgD:1,ldgN:0},o);

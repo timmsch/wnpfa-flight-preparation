@@ -27,6 +27,9 @@ Everything lives in `index.html`: open it in a browser, no build step.
   time and night landings computed from the sun position, brought-forward totals, passenger
   recency (FCL.060), SEP revalidation by experience (FCL.740.A), rating/medical/LP expiry
   dates with warnings in the pilot check, CSV export and printable logbook pages.
+- Logbook import from other apps' CSV exports (PILOTLOG/mccPILOTLOG, ForeFlight, LogTen,
+  myFlightbook, …): columns recognised by name and adjustable, date and time formats detected,
+  duplicates skipped. JSON backup and restore of the whole logbook.
 - Optional user accounts (invite-only) that sync settings, the current flight, saved flights,
   the logbook and the live-data connection across devices; see [worker/README.md](worker/README.md).
 
