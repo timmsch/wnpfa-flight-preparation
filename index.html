@@ -1544,7 +1544,7 @@ function impLoad(txt){const m=$('impMsg');IMP=null;$('lgImpRes').innerHTML='';
   const P=impParse(txt);if(!P.data.length)throw new Error('no rows found');if(P.map.date<0)P.open=true;IMP=P;m.textContent='';impRender()}
  catch(e){m.textContent=String(e.message).replace(/^./,c=>c.toUpperCase())+'.'}}
 /* UTF-8 first; files from Windows apps are often Windows-1252 */
-$('imp_file').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;const b=await f.arrayBuffer();let t=new TextDecoder('utf-8').decode(b);if(t.includes('�'))t=new TextDecoder('windows-1252').decode(b);impLoad(t);e.target.value=''});
+$('imp_file').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;const b=await f.arrayBuffer();let t=new TextDecoder('utf-8').decode(b);if(t.includes('\uFFFD'))t=new TextDecoder('windows-1252').decode(b);impLoad(t);e.target.value=''});
 $('imp_read').addEventListener('click',()=>impLoad($('imp_txt').value));
 $('lgImpRes').addEventListener('change',e=>{const t=e.target;if(!IMP)return;if(t.dataset.imp){IMP.map[t.dataset.imp]=+t.value;IMP.open=true}else if(t.id=='imp_df')IMP.dfmt=t.value;else if(t.id=='imp_tf')IMP.tfmt=t.value;else return;impRender()});
 $('lgImpRes').addEventListener('toggle',e=>{if(IMP&&e.target.id=='imp_det')IMP.open=e.target.open},true);
