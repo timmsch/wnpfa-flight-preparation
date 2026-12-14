@@ -636,6 +636,27 @@ describe('Flights list paging',()=>{
   const q=FD.getElementById('lgs_q');q.value='D-EFGH';q.dispatchEvent(new FD.defaultView.Event('input',{bubbles:true}));eq(FD.getElementById('lgTable').querySelectorAll('tbody tr').length,30);has(FD.getElementById('lgMore').textContent,'of 50 entries');
   W.LGS={q:'',reg:'',pilot:'',af:''};W.LOG.list=many(10);W.LGSHOW=30;W.renderLog();ok(FD.getElementById('lgMore').hidden,'button with 10 entries');FD.defaultView.location.hash=''});
 });
+describe('Total hours chart',()=>{
+ const F=(d,o)=>Object.assign({id:Math.random().toString(36).slice(2),kind:'flight',date:d,dep:'EDDS',arr:'EDNY',off:'09:00',reg:'D-ELPA',type:'P28A',cls:'SEP',mode:'SE',tot:60,fn:'PIC',pic:'SELF',ldgD:1},o);
+ const NOW=Date.UTC(2026,11,14,12);const f=o=>Object.assign({period:'all',from:'',to:'',type:'',reg:'',pilot:'',af:'',cls:'',fn:'',cond:'',by:'type',bf:true},o);
+ test('Monthly bins with empty months in between; sums and cumulative',()=>{const L=[F('2026-01-05'),F('2026-01-20',{tot:30}),F('2026-04-02',{tot:90})];const C=W.lgChartData(L,f({}),NOW,0);
+  eq(C.unit,'month');eq(C.bins.map(b=>b.k),['2026-01','2026-02','2026-03','2026-04']);eq(C.bins.map(b=>b.v),[90,0,0,90]);eq(C.bins.map(b=>b.n),[2,0,0,1]);eq(C.bins.map(b=>b.cum),[90,90,90,180])});
+ test('Category picks the measured time: night, IFR, VFR, FSTD',()=>{const L=[F('2026-01-05',{night:20,ifr:15}),{id:'s',kind:'fstd',date:'2026-01-07',fstdMin:120}];
+  eq(W.lgChartData(L,f({cond:'night'}),NOW,0).bins[0].v,20);eq(W.lgChartData(L,f({cond:'ifr'}),NOW,0).bins[0].v,15);eq(W.lgChartData(L,f({cond:'vfr'}),NOW,0).bins[0].v,45);eq(W.lgChartData(L,f({cond:'fstd'}),NOW,0).bins[0].v,120);eq(W.lgChartData(L,f({}),NOW,0).bins[0].v,60)});
+ test('Yearly bins for more than 36 months; a period covers its whole range; brought forward starts the cumulative line',()=>{
+  let C=W.lgChartData([F('2019-05-01'),F('2026-02-01')],f({}),NOW,0);eq(C.unit,'year');eq(C.bins.length,8);eq(C.bins[0].k,'2019');
+  C=W.lgChartData([F('2026-11-01')],f({period:'12m'}),NOW,0);eq(C.unit,'month');eq(C.bins[C.bins.length-1].k,'2026-12');ok(C.bins.length>=12,'period not covered: '+C.bins.length);
+  C=W.lgChartData([F('2026-11-01')],f({}),NOW,600);eq(C.bins[0].cum,660)});
+ test('niceStep gives 1-2-5 steps',()=>{eq([W.niceStep(10),W.niceStep(7),W.niceStep(180),W.niceStep(0.5)],[5,2,50,0.2])});
+ test('Chart follows the filter and switches to cumulative; tooltip and table view',()=>{W.LOG.list=[F('2026-01-05'),F('2026-02-10',{reg:'D-EFGH',tot:120}),F('2026-03-01')];W.LGF=Object.assign(W.LGF,f({}));W.LGCH='bars';
+  FD.defaultView.location.hash='#logbook/totals';W.route();W.renderLog();const card=()=>FD.getElementById('lgChartCard');
+  has(card().querySelector('h3').textContent,'Flight time per month');eq(card().querySelectorAll('.bar').length,3);eq(card().querySelectorAll('tbody tr').length,3);
+  const sel=FD.querySelector('#lgTotals [data-lf="reg"]');sel.value='D-EFGH';sel.dispatchEvent(new FD.defaultView.Event('change',{bubbles:true}));eq(card().querySelectorAll('.bar').length,1);
+  card().querySelector('.hit[data-i="0"]').dispatchEvent(new FD.defaultView.FocusEvent('focus'));const tip=FD.getElementById('lgTip');ok(!tip.hidden,'tooltip hidden');has(tip.textContent,'2:00 h');has(tip.textContent,'Feb 2026 · 1 entry');
+  card().querySelector('[data-lgch="cum"]').click();has(card().querySelector('h3').textContent,'cumulative');ok(card().querySelector('.ln'),'no line');
+  W.LGF.cond='night';W.renderLog();has(card().textContent,'No hours in the selected filter');
+  W.LGF=Object.assign(W.LGF,f({}));W.LGCH='bars';FD.defaultView.location.hash=''});
+});
 describe('Account gate',()=>{
  test('The sign-in is required only where the account server accepts the page',()=>{eq(['timmsch.github.io','localhost','127.0.0.1','abc.claudeusercontent.com','claude.ai',''].map(W.accHost),[true,true,true,false,false,false])});
  test('Without an account only the sign-in page is open; the navigation shows just the account icon',()=>{
