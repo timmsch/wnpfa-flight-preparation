@@ -26,7 +26,7 @@ Everything lives in `index.html`: open it in a browser, no build step.
 - Pilot logbook in the EASA format (FCL.050, AMC1 FCL.050): flights and FSTD sessions, night
   time and night landings computed from the sun position, brought-forward totals, passenger
   recency (FCL.060), SEP revalidation by experience (FCL.740.A), rating/medical/LP expiry
-  dates with warnings in the pilot check, CSV export and printable logbook pages.
+  dates with warnings in the pilot check, sections Import / Export (CSV import, CSV export, JSON backup) and Print (EASA logbook pages).
 - Logbook sections: total hours with filters (period, type, registration, class, pilot function,
   categories such as instruction, night, IFR, VFR, cross-country) and grouping; qualifications
   (licences, ratings, certificates with expiry); limits per Part-FCL/Part-MED (FCL.060,

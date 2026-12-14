@@ -524,7 +524,7 @@ describe('Logbook import and backup',()=>{
   W.impLoad('Datum;Start;Ziel;Flugzeit;Foo\n03.10.2026;EDDS;EDNY;0:48;x');const r=FD.getElementById('lgImpRes');has(r.textContent,'1 to import');
   const sel=r.querySelector('select[data-imp="dep"]');eq(sel.value,'-1');sel.value='1';sel.dispatchEvent(new Event('change',{bubbles:true}));
   const s2=FD.querySelector('select[data-imp="arr"]');s2.value='2';s2.dispatchEvent(new Event('change',{bubbles:true}));
-  has(FD.getElementById('lgImpRes').textContent,'EDNY');FD.getElementById('imp_go').click();eq(W.LOG.list.length,1);eq([W.LOG.list[0].dep,W.LOG.list[0].arr,W.LOG.list[0].tot],['EDDS','EDNY',48]);has(FD.getElementById('lgMsg').textContent,'1 entry imported')});
+  has(FD.getElementById('lgImpRes').textContent,'EDNY');FD.getElementById('imp_go').click();eq(W.LOG.list.length,1);eq([W.LOG.list[0].dep,W.LOG.list[0].arr,W.LOG.list[0].tot],['EDDS','EDNY',48]);has(FD.getElementById('impMsg').textContent,'1 entry imported')});
  test('JSON backup restores entries and empty settings, keeps existing data',()=>{
   W.LOG.list=[{id:'a',kind:'flight',date:'2026-10-03',dep:'EDDS',arr:'EDNY',off:'09:10',reg:'D-ELPA',tot:48}];W.LOG.meta.expSEP='2027-06-30';W.LOG.meta.bf={tot:'124:30'};
   const b=W.lgBackup();W.LOG.list=[{id:'b',kind:'flight',date:'2026-12-01',dep:'EDDS',arr:'EDDS',off:'10:00',reg:'D-ELPA',tot:30}];W.LOG.meta.expSEP='';W.LOG.meta.bf={tot:'1:00'};
@@ -556,10 +556,13 @@ describe('Logbook (EASA FCL.050)',()=>{
  test('Print: pages with page total, total from previous pages (incl. brought forward) and total time',()=>{W.LOG.list=[F({date:day(3)}),F({date:day(2)}),F({date:day(1)})];W.LOG.meta.bf={tot:'10:00'};
   const h=W.lgPrintHtml(2),d=document.createElement('div');d.innerHTML=h;eq(d.querySelectorAll('.pg').length,2);
   const last=[...d.querySelectorAll('.pg')[1].querySelectorAll('tr.sum')].map(r=>r.children[4].textContent);eq(last,['1:00','12:00','13:00'])});
- test('Log the planned flight: form prefilled from the flight preparation, saved into the table',()=>{
-  W.S.pic='M. Muster';W.lgOpen(W.lgFromPlan());const v=k=>FD.getElementById('lg_'+k).value;eq([v('dep'),v('arr'),v('reg'),v('type'),v('pic'),v('fn')],['EDDS','EDNY','D-ELPA','PA-28-181','M. Muster','PIC']);
-  ok(W.pMin(v('tot'))>20,'total '+v('tot'));FD.getElementById('lgSave').click();eq(W.LOG.list.length,1);ok(FD.getElementById('lgForm').hidden,'form still open');
-  has(FD.getElementById('lgTable').textContent,'D-ELPA');has(FD.getElementById('lgStat').textContent,'1 landings')});
+ test('Logbook menu: Import / Export and Print are own sections, the flights section has no import, export, print or planned-flight buttons',()=>{
+  const tabs=[...FD.querySelectorAll('#lgTabs a')].map(a=>a.textContent);eq(tabs.slice(-2),['Import / Export','Print']);
+  const pane=t=>FD.querySelector('.lgpane[data-tab="'+t+'"]');
+  ok(pane('io').contains(FD.getElementById('lgImpC'))&&pane('io').contains(FD.getElementById('lgCsv'))&&pane('io').contains(FD.getElementById('lgBak')),'import/export not in its section');
+  ok(!FD.getElementById('lgImpC').hidden,'import card hidden');ok(pane('print').contains(FD.getElementById('lgPrint')),'print not in its section');
+  ok(!FD.getElementById('lgPlan')&&!FD.getElementById('lgImp'),'old buttons still there');eq(W.lgFromPlan,undefined);
+  const f=pane('flights').textContent;ok(!/Export CSV|Print EASA|Log the planned/.test(f),'flights section still has the old buttons')});
  test('Briefing: missing recency with passengers and expired medical are reported',()=>{W.LOG.list=[F({date:'2026-01-01'})];W.LOG.meta.expMED='2026-11-30';W.S.pob=2;
   const P=W.pilotCheck(),m=P.ms.map(x=>x.join(' '));eq(P.lvl,2);ok(m.some(x=>/^1 FCL\.060: 0 take-offs/.test(x)),m.join(' | '));ok(m.some(x=>/^2 Medical expired on 2026-11-30/.test(x)),m.join(' | '))});
  test('The logbook is synced with the account',async()=>{const fw=document.getElementById('app').contentWindow,o=fw.fetch;let body=null;
