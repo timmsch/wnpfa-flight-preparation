@@ -982,7 +982,10 @@ const IMPF=[
  ['tmg','TMG flag',['actmg','tmg','istmg']],
  ['picus','PICUS time',['timepicus','picus','timepicundersupervision']],
  ['exam','Examiner time',['timeexaminer','examiner','examinertime']],
- ['relief','Relief time',['timerelief','relief','cruiserelief','timecruiserelief']]];
+ ['relief','Relief time',['timerelief','relief','cruiserelief','timecruiserelief']],
+ ['make','Manufacturer',['acmake','make','manufacturer','aircraftmake']],
+ ['p1mail','PIC e-mail',['pilot1email','picemail']],['p1tel','PIC phone',['pilot1phone','picphone']],
+ ['p2mail','Crew e-mail',['pilot2email','crewemail']],['p2tel','Crew phone',['pilot2phone','crewphone']]];
 const DURF=['tot','se','me','mp','picTime','cop','dual','instr','night','ifr','fstdTime','picus','exam','relief'];
 /* touring motor gliders by ICAO type designator, for files without a TMG flag */
 const TMGT=new Set(['DIMO','HK36','SF25','SF28','SF36','G109','S10','S6','KR03']);
@@ -1036,13 +1039,20 @@ function impRow(r,P){const g=k=>P.map[k]>=0?(r[P.map[k]]||'').trim():'',du=k=>im
  const multi=mp||cp||pu||rl?true:false,mode=multi?'MP':me?'ME':se?'SE':eng||'SE',cr=g('cls').toUpperCase();
  const cls=['SEP','MEP','TMG','TYPE'].includes(cr)?cr:impYes(g('tmg'))||TMGT.has(ty)?'TMG':turb||rt||mode=='MP'?'TYPE':mode=='ME'||eng=='ME'?'MEP':'SEP';
  let ldgN=n('ldgN'),ldgD=n('ldgD');if(P.map.ldgD<0&&P.map.ldgAll>=0)ldgD=Math.max(0,n('ldgAll')-ldgN);
- return{kind:'flight',date,dep:adIcao(g('dep')),off,arr:adIcao(g('arr')),on,type:g('type')||P.types[reg0]||'',reg,cls,mode,tot,pic:g('picName')||(fn=='PIC'||fn=='INSTR'?LOG.meta.self||'SELF':''),fn,crew:g('crew'),
+ const x={};if(g('make'))x.mfr=g('make')+(ty?' '+ty:'');[['p1',g('picName')],['p2',g('crew')]].forEach(([k,nm])=>{const m=g(k+'mail'),t=g(k+'tel');if(nm&&(m||t))(x.pil=x.pil||[]).push({name:nm,email:m,phone:t})});
+ return{...(Object.keys(x).length?{_x:x}:{}),kind:'flight',date,dep:adIcao(g('dep')),off,arr:adIcao(g('arr')),on,type:g('type')||P.types[reg0]||'',reg,cls,mode,tot,pic:g('picName')||(fn=='PIC'||fn=='INSTR'?LOG.meta.self||'SELF':''),fn,crew:g('crew'),
   ldgD,ldgN,night:Math.min(tot,du('night')),ifr:Math.min(tot,du('ifr')),trn,rmk}}
 /* duplicate check: same date, aerodromes, off-block, registration and time; FSTD sessions by date, device, time and start time if known */
 const lgKey=e=>e.kind=='fstd'?['F',e.date,e.fstdType,e.fstdMin].concat(e.off?[e.off]:[]).join('|'):[e.date,e.dep,e.arr,e.off,e.reg,e.tot].join('|').toUpperCase();
 function impBuild(P){const have=new Set(LOG.list.map(lgKey)),seen=new Set(),ok=[],bad=[],dup=[];
  P.data.forEach((r,i)=>{const e=impRow(r,P);if(e.err){bad.push({line:i+2,err:e.err});return}const k=lgKey(e);if(have.has(k)||seen.has(k)){dup.push(e);return}seen.add(k);ok.push(e)});return{ok,bad,dup}}
-function impApply(list){list.forEach((e,i)=>{e.id=Date.now().toString(36)+i.toString(36)+Math.random().toString(36).slice(2,5);LOG.list.push(e)});saveL();renderLog();return list.length}
+/* adds the entries; aircraft and pilots of the imported flights go into the lists (manufacturer, e-mail and phone from the file where given) */
+function impApply(list){const mf={},pc={};
+ list.forEach((e,i)=>{if(e._x){if(e._x.mfr&&e.reg)mf[e.reg]=e._x.mfr;(e._x.pil||[]).forEach(p=>{const k=fold(p.name),o=pc[k]=pc[k]||{};if(p.email)o.email=p.email;if(p.phone)o.phone=p.phone});delete e._x}
+  e.id=Date.now().toString(36)+i.toString(36)+Math.random().toString(36).slice(2,5);LOG.list.push(e)});
+ const ac=regFromLog('aircraft'),pi=regFromLog('pilots');
+ LOG.aircraft.forEach(a=>{if(!a.mfr&&mf[a.reg])a.mfr=mf[a.reg]});LOG.pilots.forEach(p=>{const o=pc[fold(p.name)];if(!o)return;if(!p.email&&o.email)p.email=o.email;if(!p.phone&&o.phone)p.phone=o.phone});
+ saveL();renderLog();return{n:list.length,ac,pi}}
 /* JSON backup of the whole logbook (entries, expiry dates, brought forward); restoring adds missing entries and fills empty settings */
 const lgBackup=()=>JSON.stringify({app:'wnpfa-logbook',v:1,exported:new Date().toISOString(),list:LOG.list,quals:LOG.quals,pilots:LOG.pilots,aircraft:LOG.aircraft,fields:LOG.fields,meta:LOG.meta},null,1);
 function lgRestore(txt){let d;try{d=JSON.parse(txt)}catch(e){throw new Error('not a valid backup file')}if(!d||d.app!='wnpfa-logbook'||!Array.isArray(d.list))throw new Error('not a logbook backup from this app');
@@ -1667,7 +1677,7 @@ $('imp_file').addEventListener('change',async e=>{const f=e.target.files[0];if(!
 $('imp_read').addEventListener('click',()=>impLoad($('imp_txt').value));
 $('lgImpRes').addEventListener('change',e=>{const t=e.target;if(!IMP)return;if(t.dataset.imp){IMP.map[t.dataset.imp]=+t.value;IMP.open=true}else if(t.id=='imp_df')IMP.dfmt=t.value;else if(t.id=='imp_tf')IMP.tfmt=t.value;else return;impRender()});
 $('lgImpRes').addEventListener('toggle',e=>{if(IMP&&e.target.id=='imp_det')IMP.open=e.target.open},true);
-$('lgImpRes').addEventListener('click',e=>{if(!IMP)return;if(e.target.id=='imp_go'){const n=impApply(impBuild(IMP).ok);IMP=null;$('lgImpRes').innerHTML='';$('imp_txt').value='';$('impMsg').textContent=n+(n==1?' entry':' entries')+' imported.';render()}else if(e.target.id=='imp_x'){IMP=null;$('lgImpRes').innerHTML='';$('impMsg').textContent=''}});
+$('lgImpRes').addEventListener('click',e=>{if(!IMP)return;if(e.target.id=='imp_go'){const r=impApply(impBuild(IMP).ok),n=r.n;IMP=null;$('lgImpRes').innerHTML='';$('imp_txt').value='';$('impMsg').textContent=n+(n==1?' entry':' entries')+' imported'+(r.ac||r.pi?'; added to the lists: '+r.ac+' aircraft, '+r.pi+' pilot'+(r.pi==1?'':'s'):'')+'.';render()}else if(e.target.id=='imp_x'){IMP=null;$('lgImpRes').innerHTML='';$('impMsg').textContent=''}});
 $('lgCsv').addEventListener('click',()=>dl('﻿'+lgCsv(),'logbook-'+new Date().toISOString().slice(0,10)+'.csv','text/csv'));
 $('lgPrint').addEventListener('click',()=>{$('lgPrintArea').innerHTML=lgPrintHtml();printAs('printlog','@page{size:A4 landscape;margin:8mm}')});
 /* briefing as PDF: the sheet alone, A4 portrait, light colours; the file name comes from the page title */
