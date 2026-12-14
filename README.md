@@ -27,6 +27,11 @@ Everything lives in `index.html`: open it in a browser, no build step.
   time and night landings computed from the sun position, brought-forward totals, passenger
   recency (FCL.060), SEP revalidation by experience (FCL.740.A), rating/medical/LP expiry
   dates with warnings in the pilot check, CSV export and printable logbook pages.
+- Logbook sections: total hours with filters (period, type, registration, class, pilot function,
+  categories such as instruction, night, IFR, VFR, cross-country) and grouping; qualifications
+  (licences, ratings, certificates with expiry); limits per Part-FCL/Part-MED (FCL.060,
+  FCL.740.A, FCL.140.A, MED.A.045, FCL.055) with your summed times; pilots, aircraft (a known
+  registration fills in the flight form) and airfields (search, visited airfields, own airfields).
 - Logbook import from other apps' CSV exports (PILOTLOG/mccPILOTLOG, ForeFlight, LogTen,
   myFlightbook, …): columns recognised by name and adjustable, date and time formats detected,
   duplicates skipped. JSON backup and restore of the whole logbook.
@@ -62,6 +67,11 @@ tests: `node worker/test.mjs`.
 [OurAirports](https://ourairports.com/data/) (public domain): European aerodromes with
 an ICAO code, one record per line:
 `[icao, name, lat, lon, elevFt, country, [[le, he, lengthM, leHdgTrue, heHdgTrue, surface, leDisplacedM, heDisplacedM], ...]]`.
+
+`airfields.json` is the airfield database of the logbook (about 49,000 active aerodromes
+worldwide, OurAirports, public domain), loaded when the logbook is opened. Rebuild it with
+`python3 tools/build-airfields.py airports.csv > airfields.json` from the current
+[airports.csv](https://raw.githubusercontent.com/davidmegginson/ourairports-data/main/airports.csv).
 
 ## Disclaimer
 
