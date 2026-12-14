@@ -13,6 +13,8 @@ type = l(arge), m(edium), s(mall) or w(ater).
 """
 import csv, datetime, json, sys
 
+# IATA codes that OurAirports does not list for these aerodromes (checked against a real PILOTLOG export)
+IATA_EXTRA = {'QEF': 'EDFE', 'ZNV': 'EDRK', 'ZQC': 'EDRY', 'QMZ': 'EDFZ', 'QXH': 'EDAZ', 'SAY': 'LIQS', 'QPA': 'LIPU'}
 TYPES = {'large_airport': 'l', 'medium_airport': 'm', 'small_airport': 's', 'seaplane_base': 'w'}
 rows = []
 iata = {}
@@ -32,6 +34,10 @@ with open(sys.argv[1], encoding='utf-8') as f:
             iata[ia] = ic
         rows.append([code, a['name'].strip(), lat, lon, elev, a['iso_country'], t, a['municipality'].strip()])
 rows.sort(key=lambda r: r[0])
+codes = {r[0] for r in rows}
+for ia, ic in IATA_EXTRA.items():
+    if ic in codes:
+        iata.setdefault(ia, ic)
 out = {'source': 'OurAirports (public domain), https://ourairports.com/data/',
        'built': datetime.date.today().isoformat(),
        'cols': ['code', 'name', 'lat', 'lon', 'elevFt', 'country', 'type', 'municipality'],
