@@ -121,9 +121,9 @@ mark.x{background:color-mix(in srgb,var(--bad) 28%,transparent)}
 .rwy{position:relative;height:46px;background:#3a3f46;border-radius:4px;margin:12px 0 6px;overflow:hidden}
 .rwy .fill{position:absolute;left:0;top:0;bottom:0;background:color-mix(in srgb,var(--ok) 70%,transparent)}
 .rwy.over .fill{background:color-mix(in srgb,var(--bad) 80%,transparent)}
-.rwy .keys{position:absolute;left:6px;top:8px;bottom:8px;width:26px;background:repeating-linear-gradient(#fff 0 3px,transparent 3px 6px)}
-.rwy .cl{position:absolute;left:40px;right:8px;top:22px;height:2px;background:repeating-linear-gradient(90deg,#fff 0 18px,transparent 18px 32px)}
-.rwy .lab{position:absolute;right:10px;top:12px;color:#fff;font:600 15px Barlow,sans-serif}
+.rwy .keys{position:absolute;left:6px;top:8px;bottom:8px;width:26px;background:repeating-linear-gradient(#fff 0 3px,transparent 3px 6px)}.rwy .keys.end{left:auto;right:6px}
+.rwy .rl{position:absolute;left:40px;right:44px;top:0;bottom:0;display:flex;align-items:center;gap:12px}.rwy .cl{flex:1;height:2px;background:repeating-linear-gradient(90deg,#fff 0 18px,transparent 18px 32px)}
+.rwy .lab{position:relative;color:#fff;font:600 15px Barlow,sans-serif;white-space:nowrap}
 .sum{font-size:14px;color:var(--mut)}.sum.warn{color:var(--ink);border-left:4px solid var(--warn);padding-left:8px}
 .tank{display:flex;height:54px;border-radius:8px;overflow:hidden;background:var(--bg);border:1px solid var(--line);position:relative;margin:14px 0 30px}
 .tank div{height:100%}
@@ -1362,7 +1362,7 @@ function render(){
  // Performance
  const pd=perf('dep',wx.dep,B.T.m),pa=perf('dst',wx.dst,B.L.m);
  [pd,pa].forEach(p=>{const pct=Math.min(100,p.req/Math.max(1,p.av)*100);
-  $('pr_'+p.k).innerHTML='<div class="rwy'+(p.req>p.av?' over':'')+'"><div class="fill" style="width:'+pct+'%"></div><div class="keys"></div><div class="cl"></div><div class="lab nu">'+fm(p.req)+' / '+fm(p.av)+' m</div></div>'+
+  $('pr_'+p.k).innerHTML='<div class="rwy'+(p.req>p.av?' over':'')+'"><div class="fill" style="width:'+pct+'%"></div><div class="keys"></div><div class="rl"><div class="cl"></div><div class="lab nu">'+fm(p.req)+' / '+fm(p.av)+' m</div></div><div class="keys end"></div></div>'+
   '<dl class="dl"><dt>Pressure alt.</dt><dd class="nu">'+fm(p.pa)+' ft (QNH '+Math.round(p.qnh)+')</dd><dt>Density alt.</dt><dd class="nu">'+fm(p.da)+' ft (OAT '+fm(p.oat)+' °C, ISA'+(p.oat-p.isa>=0?'+':'')+fm(p.oat-p.isa)+')</dd><dt>Wind rwy '+String(Math.round(p.hdg)).padStart(3,'0')+'°</dt><dd class="nu">'+(p.hw>=0?'head ':'tail ')+fm(Math.abs(p.hw))+' kt · cross '+fm(p.xw)+(p.xwg>p.xw+.5?' (gust '+fm(p.xwg)+')':'')+' kt</dd>'+(S.ac=='delpa'?'<dt>Mass</dt><dd class="nu">'+fm(p.mass)+' kg'+(p.to?' · flaps '+p.flaps+'°':' · flaps 40°, 66 KIAS')+'</dd>':'')+'</dl>'+
   '<p class="sum">'+p.steps.map(s=>esc(s[0])+': '+fm(s[1])+' m').join(' → ')+(p.hw>0&&S.ac=='delpa'?' (50 % of headwind credited)':'')+'<br>× '+p.f.map(x=>fm(x[1],2)+' '+x[0]).join(' × ')+' = <b>'+fm(p.req)+' m</b></p><ul class="msgs">'+p.ms.map(([l,t])=>'<li class="m'+l+'">'+esc(t)+'</li>').join('')+'</ul>'});
  const lP=Math.max(pd.lvl,pa.lvl);
