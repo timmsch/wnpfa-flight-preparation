@@ -400,6 +400,20 @@ describe('Pilot profile and sign-off',()=>{
   n.value='Tim Pilot';n.dispatchEvent(new FD.defaultView.Event('input',{bubbles:true}));eq(W.LOG.meta.self,'Tim Pilot');
   W.ACCT=null;W.renderAcc();ok(FD.getElementById('accProf').hidden,'hidden when signed out on the web version')});
 });
+describe('Briefing open items',()=>{
+ test('Open items list every section: unchecked checklists of weather, NOTAMs, aircraft and pilot, plus cautions and warnings',()=>{
+  W.S.chk={};W.render();const O=W.openItems(W.LAST),k=O.map(g=>g.k);
+  ['W','N','A','1'].forEach(x=>ok(k.includes(x),'section '+x+' missing: '+k.join()));
+  const all=O.flatMap(g=>g.ms.map(m=>m[1])).join('\n');
+  ['W','N','A'].forEach(g=>W.ckOpen(g).forEach(x=>has(all,'Open: '+x)));
+  eq(W.openCount(O),O.reduce((n,g)=>n+g.ms.length,0));ok(O.every(g=>g.ms.every(m=>m[0]>=1)),'only open items');
+  const sh=FD.getElementById('sheet').textContent;has(sh,'Open items ('+W.openCount(O)+')');has(sh,W.ckOpen('A')[0]);has(sh,W.ckOpen('N')[0]);
+  has(W.sheetText(),'OPEN ITEMS ('+W.openCount(O)+')')});
+ test('Ticked checklist items leave the open items; warnings of a section stay',()=>{
+  W.S.chk={};['W','N','A','B'].forEach(g=>W.ckList(g).forEach(x=>W.S.chk[x[0]]=true));W.render();
+  const all=W.openItems(W.LAST).flatMap(g=>g.ms.map(m=>m[1])).join('\n');ok(!/Open: /.test(all),all);
+  W.S.f_fob='20';W.render();const F=W.openItems(W.LAST).find(g=>g.k=='F');ok(F&&F.ms.some(m=>m[0]==2),'fuel warning missing');W.S.chk={};W.S.f_fob='150';W.render()});
+});
 describe('Account gate',()=>{
  test('The sign-in is required only where the account server accepts the page',()=>{eq(['timmsch.github.io','localhost','127.0.0.1','abc.claudeusercontent.com','claude.ai',''].map(W.accHost),[true,true,true,false,false,false])});
  test('Without an account only the sign-in page is open; the navigation shows just the account icon',()=>{

@@ -1460,6 +1460,16 @@ const li=a=>'<ul class="msgs">'+a.map(([l,t])=>'<li class="m'+l+'">'+esc(t)+'</l
 const ckRec=g=>ckList(g).map(x=>[S.chk[x[0]]?0:1,(S.chk[x[0]]?'Done: ':'Open: ')+x[1]]);
 const apName=k=>{const a=apOf(k);return esc((S[k]||'–').toUpperCase())+(a?' <span class="sum">'+esc(a[1])+'</span>':'')};
 const FPLST={none:'No flight plan',todo:'To be filed',filed:'Filed and acknowledged'};
+/* every item still open (caution or warning, unchecked checklist entries), by section, as [level, text] */
+function openItems(L){const {wx,pd,pa,F,B,PC}=L,AD={dep:'Departure',dst:'Destination',alt:'Alternate'},up=a=>a.filter(m=>m[0]>=1);
+ const g=[['1','Pilot, flight plan, plan B',up(PC.ms)],
+  ['W','Weather',[].concat(...['dep','dst','alt'].map(k=>{const R=wx[k];return R.skip?[]:up(R.msgs||[]).map(m=>[m[0],AD[k]+(R.ic?' '+R.ic:'')+': '+m[1]])}),ckOpen('W').map(x=>[1,'Open: '+x]))],
+  ['N','NOTAMs',ckOpen('N').map(x=>[1,'Open: '+x])],
+  ['P','Performance',[].concat(...[pd,pa].map(p=>up(p.ms||[]).map(m=>[m[0],(p.to?'Takeoff ':'Landing ')+(p.to?S.dep:S.dst).toUpperCase()+': '+m[1]])))],
+  ['F','Fuel',up(F.ms||[])],
+  ['A','Mass and balance, airworthiness',(B.ms||[]).map(t=>[Math.max(1,B.lvl||1),t]).concat(ckOpen('A').map(x=>[1,'Open: '+x]))]];
+ return g.filter(x=>x[2].length).map(([k,l,ms])=>({k,l,ms:ms.slice().sort((a,b)=>b[0]-a[0])}))}
+const openCount=O=>O.reduce((n,g)=>n+g.ms.length,0);
 function sheet(L){
  const {wx,pd,pa,F,B,T,all,PC}=L,A=B.A,d=etdD(),e=etaD(F),lt=i=>'<span class="lt l'+T[i][3]+'">'+T[i][0]+'</span>';
  const ref=t=>'<p class="ref">Ref.: '+t+'</p>';
@@ -1496,7 +1506,7 @@ function sheet(L){
  h+='<h3><span class="lt l'+(PC.need.length&&S.fpl_st!='filed'?1:0)+'">2</span>ATS flight plan</h3>'+ref('SERA.4001, SERA.4005, ICAO Doc 4444 Appendix 2')+'<p>'+esc(FPLST[S.fpl_st]||'–')+'. '+esc(PC.need.length?'Required: '+PC.need.join('; ')+'.':'Not required by SERA.4001(b); check national rules and controlled airspace.')+'</p><pre>'+esc(fplText(F))+'</pre><p class="sum">Draft for checking only. File through the official flight plan service.</p>';
  // Plan B
  h+='<h3><span class="lt l'+((S.acoa||'').trim()?0:1)+'">3</span>Alternative course of action</h3>'+ref('SERA.2010(b), ICAO Annex 2 2.3.2')+((S.acoa||'').trim()?'<pre>'+esc(S.acoa.trim())+'</pre>':'<p>None planned.</p>')+'<p>Alternate: '+apName('alt')+(F.altMin?' · '+hm(F.altMin)+' h, '+fm(F.alt,1)+' L from destination':'')+'</p>';
- if(PC.ms.length)h+='<h3>Open items</h3>'+li(PC.ms);
+ {const O=openItems(L),n=openCount(O);h+='<h3>Open items'+(n?' ('+n+')':'')+'</h3>'+(n?O.map(g=>'<p style="margin:10px 0 2px"><b>'+g.k+'</b> '+esc(g.l)+'</p>'+li(g.ms)).join(''):'<p>None. All checklist items are done and no section has a caution or warning.</p>')}
  h+='<p class="decl">The pilot in command has become familiar with all available information appropriate to the intended flight, including current weather reports and forecasts, fuel requirements and an alternative course of action (SERA.2010(b), NCO.OP.135). Aircraft, mass and balance and performance have been checked against the flight manual.</p>';
  const pn=picName(),sg=sigFor(pn);h+='<div class="sign"><div><span class="v">'+esc(pn)+'</span><span class="l">Pilot in command</span></div><div><span class="v">'+(sg?'<img src="'+sg+'" alt="Signature of '+esc(pn)+'">':'')+'</span><span class="l">Signature</span></div><div><span class="v">'+genTime(new Date())+'</span><span class="l">Date, time (UTC) of this briefing</span></div></div>';
  return h;
@@ -1517,7 +1527,7 @@ function sheetText(){
  out.push('','MASS & BALANCE, AIRWORTHINESS','Takeoff '+fm(B.T.m)+' kg / CG '+fm(B.T.cg,3)+' m · Landing '+fm(B.L.m)+' kg / CG '+fm(B.L.cg,3)+' m'+(B.ms.length?' · '+B.ms.join(', '):''));ckRec('A').forEach(x=>out.push('  '+x[1]));
  out.push('','2 ATS FLIGHT PLAN: '+(FPLST[S.fpl_st]||'–')+(PC.need.length?' (required: '+PC.need.join('; ')+')':''),fplText(F));
  out.push('','3 ALTERNATIVE COURSE OF ACTION',(S.acoa||'none planned').trim());
- if(PC.ms.length){out.push('','OPEN ITEMS');PC.ms.forEach(m=>out.push('  '+m[1]))}
+ {const O=openItems(LAST);out.push('','OPEN ITEMS ('+openCount(O)+')');if(!O.length)out.push('  none');O.forEach(g=>{out.push(g.k+' '+g.l);g.ms.forEach(m=>out.push('  ['+LV[m[0]]+'] '+m[1]))})}
  const pn=picName();out.push('','PIC: '+pn+'   Signature: '+(sigFor(pn)?'signed (image in the briefing)':'____________')+'   Date/time UTC: '+genTime(new Date()));
  return out.join('\n');
 }
@@ -1661,7 +1671,7 @@ twoStep($('a_del'),'Delete account',accRun('pwMsg',async()=>{if(!$('a_pw0').valu
 /* Test hook for tests.html: read access to state and the calculation functions */
 window.__wnpfa={get S(){return S},set S(v){S=v},get PS(){return PS},set PS(v){PS=v},get AP(){return AP},
  DEF,SDEF,DELPA,CH,CR,chartFull,parseMetar,parseTaf,catOf,apCat,evalWx,minima,fuel,wb,inPoly,perf,sunEl,nightInfo,
- fplText,fplNeed,pilotCheck,acoaGen,splitN,catN,nGroups,firAuto,firList,qPos,nWhy,segNM,applyWx,applyNotams,loadNotams,loadWx,lvlFor,brg,aloftUrl,aloftParse,aloftWind,loadAloft,get CONN(){return CONN},set CONN(v){CONN=v},get ACCT(){return ACCT},set ACCT(v){ACCT=v;saveA()},get GATEOFF(){return GATEOFF},set GATEOFF(v){GATEOFF=v},route,locked,accHost,picName,profName,sigFor,genTime,sheetText,renderProf,get FLIGHTS(){return FLIGHTS},get LOG(){return LOG},set LOG(v){LOG=normLog(v)},pMin,blockMin,utcAt,nightCalc,lgTotals,recency,reval,expState,lgCsv,normLog,ftl,fiReval,typeReval,recMatch,afIndex,afGet,afSearch,afVisits,lgPeriod,lgFilter,lgAgg,lgGroup,lgTotalsData,lapl,limitsData,regRead,regSave,regDelete,regFill,regFromLog,lgRegFill,get LGF(){return LGF},set LGF(v){LGF=v},get LGTAB(){return LGTAB},csvRows,impParse,impReg,impSim,adIcao,lgIcaoFix,afSearch,impDate,impClock,impDur,impRow,impBuild,impApply,lgKey,lgBackup,lgRestore,impLoad,get IMP(){return IMP},lgPrintHtml,lgOpen,lgRead,lgSave,lgDelete,renderLog,pilotCheck,clearSync(){clearTimeout(SYNC.timer);SYNC.dirty={}},deriveKey,encConn,decConn,signIn,pull,flushSync,markLocal,signOut,saveFlightAs,openFlight,deleteFlight,changePw,deleteAccount,renderAcc,rwyEnds,autoRwy,clean,acFind,render,sheetText};
+ fplText,fplNeed,pilotCheck,acoaGen,splitN,catN,nGroups,firAuto,firList,qPos,nWhy,segNM,applyWx,applyNotams,loadNotams,loadWx,lvlFor,brg,aloftUrl,aloftParse,aloftWind,loadAloft,get CONN(){return CONN},set CONN(v){CONN=v},get ACCT(){return ACCT},set ACCT(v){ACCT=v;saveA()},get GATEOFF(){return GATEOFF},set GATEOFF(v){GATEOFF=v},route,locked,accHost,picName,profName,sigFor,genTime,sheetText,renderProf,get FLIGHTS(){return FLIGHTS},get LOG(){return LOG},set LOG(v){LOG=normLog(v)},pMin,blockMin,utcAt,nightCalc,lgTotals,recency,reval,expState,lgCsv,normLog,ftl,fiReval,typeReval,recMatch,afIndex,afGet,afSearch,afVisits,lgPeriod,lgFilter,lgAgg,lgGroup,lgTotalsData,lapl,limitsData,regRead,regSave,regDelete,regFill,regFromLog,lgRegFill,get LGF(){return LGF},set LGF(v){LGF=v},get LGTAB(){return LGTAB},csvRows,impParse,impReg,impSim,adIcao,openItems,openCount,ckList,ckOpen,get LAST(){return LAST},lgIcaoFix,afSearch,impDate,impClock,impDur,impRow,impBuild,impApply,lgKey,lgBackup,lgRestore,impLoad,get IMP(){return IMP},lgPrintHtml,lgOpen,lgRead,lgSave,lgDelete,renderLog,pilotCheck,clearSync(){clearTimeout(SYNC.timer);SYNC.dirty={}},deriveKey,encConn,decConn,signIn,pull,flushSync,markLocal,signOut,saveFlightAs,openFlight,deleteFlight,changePw,deleteAccount,renderAcc,rwyEnds,autoRwy,clean,acFind,render,sheetText};
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
 }
 </script>
