@@ -7,6 +7,7 @@ airports.csv: https://raw.githubusercontent.com/davidmegginson/ourairports-data/
 Keeps every active aerodrome (small, medium and large airports, seaplane bases),
 worldwide; heliports, balloon ports and closed aerodromes are left out.
 Row: [code, name, lat, lon, elevFt, country, type, municipality]
+iata: IATA code → ICAO code, for aerodromes that have both (the logbook import turns "ZRH" into "LSZH").
 code = ICAO code, else GPS code, else the OurAirports ident (e.g. DE-0005);
 type = l(arge), m(edium), s(mall) or w(ater).
 """
@@ -14,6 +15,7 @@ import csv, datetime, json, sys
 
 TYPES = {'large_airport': 'l', 'medium_airport': 'm', 'small_airport': 's', 'seaplane_base': 'w'}
 rows = []
+iata = {}
 with open(sys.argv[1], encoding='utf-8') as f:
     for a in csv.DictReader(f):
         t = TYPES.get(a['type'])
@@ -25,11 +27,15 @@ with open(sys.argv[1], encoding='utf-8') as f:
         except ValueError:
             continue
         elev = int(float(a['elevation_ft'])) if a['elevation_ft'] else None
+        ia, ic = a['iata_code'].strip().upper(), a['icao_code'].strip().upper()
+        if len(ia) == 3 and len(ic) == 4 and code == ic and ia not in iata:
+            iata[ia] = ic
         rows.append([code, a['name'].strip(), lat, lon, elev, a['iso_country'], t, a['municipality'].strip()])
 rows.sort(key=lambda r: r[0])
 out = {'source': 'OurAirports (public domain), https://ourairports.com/data/',
        'built': datetime.date.today().isoformat(),
        'cols': ['code', 'name', 'lat', 'lon', 'elevFt', 'country', 'type', 'municipality'],
+       'iata': dict(sorted(iata.items())),
        'rows': rows}
 sys.stdout.write('{' + ',\n'.join(json.dumps(k) + ':' + (
     '[\n' + ',\n'.join(json.dumps(r, ensure_ascii=False, separators=(',', ':')) for r in v) + '\n]'

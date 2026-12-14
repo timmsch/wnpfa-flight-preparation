@@ -479,6 +479,27 @@ describe('Logbook import and backup',()=>{
   const R=W.impBuild(P);eq(R.ok.length,2);const [a,b]=R.ok;
   eq([a.date,a.dep,a.off,a.arr,a.on,a.type,a.reg,a.tot,a.fn,a.pic,a.ldgD,a.cls,a.mode,a.rmk],['2026-10-03','EDDS','09:10','EDNY','09:58','PA-28-181','D-ELPA',48,'PIC','SELF',1,'SEP','SE','Nice']);
   eq([b.fn,b.tot,b.pic,b.ldgD,b.ldgN],['DUAL',65,'Fluglehrer',2,1])});
+ test('PILOTLOG export (lowercase columns): class from engine/power, multi-pilot from co-pilot time, TMG, simulator, IATA codes, registration hyphen',()=>{
+  W.afIndex([],'',{ZRH:'LSZH',STR:'EDDS'});
+  const H='pilotlog_date,af_dep,af_arr,time_dep,time_arr,time_total,time_pic,time_sic,time_dual,time_picus,time_instructor,time_examiner,time_night,time_ifr,time_relief,pilot1_name,pilot2_name,ldg_day,ldg_night,remarks,ac_issim,ac_model,ac_reg,ac_rating,ac_power,ac_tmg\n';
+  const rows=['2026-11-27,ZRH,STR,06:55,07:45,00:50,00:00,00:50,00:00,00:00,00:00,00:00,00:00,00:50,00:00,Captain A,SELF,1,0,,,CL35,CSABC,CL30,me - jet/fan,false',
+   '2026-11-20,EDDS,EDNY,09:10,09:58,00:48,00:48,00:00,00:00,00:00,00:48,00:00,00:00,00:00,00:00,SELF,Student B,1,0,,,P28A,DELPA,,se - piston,false',
+   '2026-11-18,EDNY,EDNY,10:00,11:00,01:00,01:00,00:00,00:00,00:00,00:00,00:00,00:00,00:00,00:00,SELF,,3,0,,,DIMO,DKABC,,se - piston,false',
+   '2026-11-15,EDNY,EDDS,12:00,13:00,01:00,01:00,00:00,00:00,00:00,00:00,00:00,00:00,01:00,00:00,SELF,,1,0,,,PRM1,DIABC,RA390,me - jet/fan,false',
+   '2026-11-12,EDDS,EDDS,14:00,15:00,01:00,01:00,00:00,00:00,00:00,00:00,00:00,00:00,00:00,00:00,SELF,,1,0,,,PA34,DGABC,,me - piston,false',
+   '2026-11-10,LSZH,LSZH,10:00,12:00,02:00,00:00,00:00,00:00,02:00,00:00,00:00,00:00,02:00,00:00,Captain A,SELF,1,0,,,E550,DBABC,EMB550,me - jet/fan,false',
+   '2026-10-03,LGW,LGW,10:00,14:00,04:00,00:00,04:00,00:00,00:00,00:00,00:00,00:00,04:00,00:00,Captain A,SELF,0,0,,sim,CL30,EU-DK1175B,CL30,me - jet/fan,true',
+   '2026-10-03,LGW,LGW,15:00,19:00,04:00,00:00,04:00,00:00,00:00,00:00,00:00,00:00,04:00,00:00,Captain A,SELF,0,0,,sim,CL30,EU-DK1175B,CL30,me - jet/fan,true'];
+  W.LOG.list=[];const P=W.impParse(H+rows.join('\n'));eq([P.src,P.dfmt,P.tfmt],['mccPILOTLOG / PILOTLOG','ymd','hm']);
+  const R=W.impBuild(P);eq([R.ok.length,R.bad.length,R.dup.length],[8,0,0]);const [jet,sep,tmg,spj,mep,picus,s1,s2]=R.ok;
+  eq([jet.dep,jet.arr,jet.reg,jet.cls,jet.mode,jet.fn,jet.pic,jet.crew],['LSZH','EDDS','CS-ABC','TYPE','MP','COP','Captain A','SELF']);
+  eq([sep.reg,sep.cls,sep.mode,sep.fn,sep.crew],['D-ELPA','SEP','SE','INSTR','Student B']);
+  eq([tmg.cls,tmg.mode],['TMG','SE']);eq([spj.cls,spj.mode,spj.fn],['TYPE','ME','PIC']);eq([mep.cls,mep.mode],['MEP','ME']);
+  eq([picus.fn,picus.cls,picus.mode],['PICUS','TYPE','MP']);
+  eq([s1.kind,s1.fstdType,s1.fstdAc,s1.fstdMin,s1.off,s2.off],['fstd','EU-DK1175B','CL30',240,'10:00','15:00']);
+  W.afIndex([],'')});
+ test('Registrations get their hyphen back; codes with a hyphen, US and unknown marks stay',()=>eq(['DELPA','dkebh','CSCHP','OEABC','HBXYZ','GOABC','3AMCO','D-ELPA','N123AB','EU-DK1175B','XYZ'].map(W.impReg),['D-ELPA','D-KEBH','CS-CHP','OE-ABC','HB-XYZ','G-OABC','3A-MCO','D-ELPA','N123AB','EU-DK1175B','XYZ']));
+ test('Simulator flag accepts "sim", "FFS" and yes/no values',()=>eq(['sim','FFS','yes','true','','no','false'].map(W.impSim),[true,true,true,true,false,false,false]));
  test('ForeFlight-style CSV: aircraft table gives the type, decimal hours, all landings minus night',()=>{
   const P=W.impParse('ForeFlight Logbook Import,,\nAircraft Table,,\nAircraftID,TypeCode,Year\nD-ELPA,P28A,1995\n,,\nFlights Table,,\nDate,AircraftID,From,To,TimeOut,TimeIn,TotalTime,PIC,DualReceived,Night,AllLandings,NightLandingsFullStop,PilotComments\n2026-11-20,D-ELPA,EDNY,EDDS,1545,1640,0.9,0.9,,0.4,2,1,"Night, calm"');
   eq(P.src,'ForeFlight');const e=W.impBuild(P).ok[0];eq([e.type,e.off,e.on,e.tot,e.night,e.ldgD,e.ldgN,e.fn,e.rmk],['P28A','15:45','16:40',54,24,1,1,'PIC','Night, calm'])});

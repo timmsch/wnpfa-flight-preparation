@@ -46,7 +46,11 @@ Everything lives in `index.html`: open it in a browser, no build step.
   captain, first officer) and the time flown together or instructed.
 - Logbook import from other apps' CSV exports (PILOTLOG/mccPILOTLOG, ForeFlight, LogTen,
   myFlightbook, …): columns recognised by name and adjustable, date and time formats detected,
-  duplicates skipped. JSON backup and restore of the whole logbook.
+  duplicates skipped. From a PILOTLOG export the class follows the engine and power column
+  (single/multi piston, turbine → type rating), co-pilot, PICUS and relief time make it multi-pilot,
+  motor gliders become TMG, simulator rows become FSTD sessions, IATA aerodrome codes become ICAO
+  codes (from the airfield database) and registrations get their hyphen back (DELPA → D-ELPA).
+  JSON backup and restore of the whole logbook.
 - Sign-in required on the web version (GitHub Pages): without an account only the sign-in page
   is open; the briefing, logbook and
   settings appear once signed in. The account sits behind the account icon in the header.
