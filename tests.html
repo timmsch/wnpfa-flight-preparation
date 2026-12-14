@@ -120,6 +120,10 @@ describe('Fuel (Part-NCO and personal reserve)',()=>{
   eq([F.fob,F.taxi],[70,4]);eq(F.req,F.rows.reduce((a,r)=>a+r[2],0));eq(F.land,70-4-F.trip);near(F.raw.fob,70.9,1e-9);near(F.raw.taxi,3.2,1e-9);
   const t=W.sheetText?W.sheetText():'';if(t){ok(!/\d\.\d L\b/.test(t.slice(t.indexOf('FUEL'))),'decimal litres in the text export')}
   W.render();const tab=FD.getElementById('fTab').textContent;ok(!/\d\.\d/.test(tab.replace(/\d+:\d+/g,'').replace(/Contingency [\d.]+ %/,'')),'decimal litres in the fuel table: '+tab)});
+ test('US gallons: needs rounded up, on board and at destination down, from the exact litres; shown in the fuel table',()=>{W.S.f_fob='120';W.S.f_taxi='4';const F=W.fuel(),G=3.785411784;
+  ok(F.rows.every(r=>Number.isInteger(r[4])),'row gallons');eq(F.rows[0][4],2);eq(F.gal.req,F.rows.reduce((a,r)=>a+r[4],0));eq(F.gal.fob,Math.floor(120/G));eq(F.gal.fob,31);
+  ok(F.rows.every((r,i)=>r[4]*G>=[F.raw.taxi,0,0,0,0,0][i]),'gallons below litres');W.render();const T=FD.getElementById('fTab');eq(T.querySelectorAll('thead th').length,4);has(T.querySelector('thead').textContent,'US gal');
+  has(W.sheetText(),'Minimum '+F.req+' L / '+F.gal.req+' US gal')});
  test('Mass and balance keeps the exact fuel on board',()=>{W.S.f_fob='70.9';W.S.f_taxi='3.2';const F=W.fuel(),B=W.wb(F);near(B.rows.find(r=>/Fuel at takeoff/.test(r[0]))[1],(70.9-3.2)*0.72,1e-6);has(B.rows.find(r=>/Fuel at takeoff/.test(r[0]))[0],"(67 L)")});
  test('Final reserve: legal 30 min VFR day, personal 45 min wins',()=>{const F=W.fuel();eq([F.legal,F.resM],[30,45])});
  test('Night and IFR: legal reserve 45 min',()=>{W.S.light='night';eq(W.fuel().legal,45);W.S.light='day';W.S.rules='IFR';eq(W.fuel().legal,45)});
