@@ -191,7 +191,8 @@ header .acl li span{color:inherit;font-size:15px}
 .sheet .decl{margin-top:26px;font-size:14px}
 .sheet ol.toc{margin:6px 0 0;padding-left:1.4em;font-size:14px;color:var(--mut)}
 .sheet .sign{display:grid;grid-template-columns:repeat(auto-fit,minmax(14em,1fr));gap:24px;margin-top:30px}
-.sheet .sign div{border-top:1px solid var(--ink);padding-top:4px;font-size:13px;color:var(--mut)}
+.sheet .sign>div{display:flex;flex-direction:column;justify-content:flex-end}.sheet .sign .v{min-height:28px;display:flex;align-items:flex-end;padding-bottom:4px;color:var(--ink);font-size:15px}.sheet .sign .v img{max-height:64px;max-width:100%;background:#fff;border-radius:4px}.sheet .sign .l{border-top:1px solid var(--ink);padding-top:4px;font-size:13px;color:var(--mut)}
+.sigpad{max-width:600px;border:1px dashed var(--line);border-radius:8px;background:#fff;margin:6px 0}.sigpad canvas{display:block;width:100%;height:auto;touch-action:none;cursor:crosshair}.btnf{display:inline-flex;align-items:center;cursor:pointer;font:600 15px Barlow,sans-serif;min-height:44px;padding:8px 14px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
 .stamp{display:inline-block;font:700 28px "Barlow Condensed",sans-serif;padding:2px 14px;border:3px solid currentColor;border-radius:6px}
 .stamp.l0{color:var(--ok);background:none}.stamp.l1{color:#a87a00;background:none}.stamp.l2{color:var(--bad);background:none}
 @media(max-width:900px){.g2{grid-template-columns:minmax(0,1fr)}}
@@ -371,6 +372,14 @@ header .acl li span{color:inherit;font-size:15px}
    <label class="f"><span>New password</span><input id="a_pw1" type="password" autocomplete="new-password"></label>
    <p><button id="a_chpw">Change password</button> <button id="a_del">Delete account</button></p><p class="sum" id="pwMsg"></p>
    <p class="sum">Changing the password signs out your other devices. Deleting the account removes all its data from the server; this device keeps its copy.</p></div>
+ </div>
+
+ <div class="grid" id="accProf" hidden style="margin-top:16px">
+  <div class="card"><h3>Pilot profile</h3><p class="sum" style="margin-top:0">Name and signature are put at the end of the briefing, with the date and time it is generated. The name is also your name in the PIC column of the logbook. Kept in your account.</p>
+   <label class="f"><span>Name</span><input id="pf_name" autocomplete="name"></label>
+   <span class="sum">Signature: draw with a finger or pen, or upload an image</span>
+   <div class="sigpad"><canvas id="pf_sig" width="600" height="180" aria-label="Signature pad"></canvas></div>
+   <p><button id="pf_clear">Clear signature</button> <label class="btnf">Upload image<input type="file" id="pf_up" accept="image/*" hidden></label></p><p class="sum" id="pf_msg"></p></div>
  </div>
 </div></section>
 
@@ -805,12 +814,20 @@ async function deleteAccount(pw){await api('/auth/delete','POST',{password:pw});
 const accHost=h=>/(^|\.)github\.io$|^localhost$|^127\.0\.0\.1$/.test(h||'');const ACCHOST=accHost(location.hostname);
 let GATEOFF=TESTMODE||!ACCHOST;const locked=()=>!ACCT&&!GATEOFF;
 function gate(){const was=document.body.classList.contains('locked'),l=locked();document.body.classList.toggle('locked',l);if(was==l)return;if(!l&&location.hash=='#account')location.hash='';else route()}
-function renderAcc(){$('accNA').hidden=ACCHOST;const on=!!ACCT,na=$('navAcc'),t=on?'Account · '+ACCT.email:'Sign in';na.setAttribute('aria-label',t);na.title=t;na.classList.toggle('in',on);gate();$('accOut').hidden=on;$('accIn').hidden=!on;
+/* pilot profile: name (= logbook 'self') and signature image, both in the logbook part of the account */
+const profName=()=>{const n=String(LOG.meta.self||'').trim();return n&&n.toUpperCase()!='SELF'?n:''};
+const picName=()=>String(S.pic||'').trim()||profName();
+const sigFor=n=>LOG.meta.sig&&profName()&&fold(n)==fold(profName())?LOG.meta.sig:'';
+const genTime=d=>d.toISOString().slice(0,16).replace('T',' ')+'Z';
+function drawSig(){const c=$('pf_sig');if(!c)return;const x=c.getContext('2d');x.clearRect(0,0,c.width,c.height);if(!LOG.meta.sig)return;const im=new Image();im.onload=()=>{x.clearRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height)};im.src=LOG.meta.sig}
+function setSig(u){LOG.meta.sig=u;saveL();render();$('pf_msg').textContent=u?'Signature saved.':'Signature removed.'}
+function renderProf(){$('accProf').hidden=!(ACCT||!ACCHOST);const n=$('pf_name');if(document.activeElement!==n)n.value=profName();drawSig()}
+function renderAcc(){$('accNA').hidden=ACCHOST;renderProf();const on=!!ACCT,na=$('navAcc'),t=on?'Account · '+ACCT.email:'Sign in';na.setAttribute('aria-label',t);na.title=t;na.classList.toggle('in',on);gate();$('accOut').hidden=on;$('accIn').hidden=!on;
  if(!on){if(SYNC.txt&&/^Signed out/.test(SYNC.txt))$('accMsg').textContent=SYNC.txt;return}
  $('accWho').innerHTML='<b>'+esc(ACCT.email)+'</b>';$('syncTxt').textContent=SYNC.txt||'Not synced yet.';if(!$('fl_name').value)$('fl_name').placeholder=flName();
  $('flList').innerHTML=FLIGHTS.length?FLIGHTS.map(f=>'<li><span><b>'+esc(f.name)+'</b><br><span class="sum">'+esc([f.route,f.etd?f.etd.replace('T',' '):'','saved '+new Date(f.at).toISOString().slice(0,16).replace('T',' ')+'Z'].filter(Boolean).join(' · '))+'</span></span><button data-fo="'+esc(f.id)+'">Open</button><button data-fd="'+esc(f.id)+'">Delete</button></li>').join(''):'<li class="sum">No saved flights yet.</li>'}
 /* ---------- Logbook (EASA FCL.050 / AMC1 FCL.050), recency FCL.060, SEP revalidation FCL.740.A ---------- */
-const LKEY='wnpfa-log';const LDEF=()=>({v:1,list:[],quals:[],pilots:[],aircraft:[{id:'ac-delpa',reg:'D-ELPA',type:'PA-28-181',mfr:'Piper PA-28-181 Archer',cls:'SEP',mode:'SE',rmk:''}],fields:[],meta:{self:'SELF',expSEP:'',expMED:'',expMED1:'',expLPC:'',expIR:'',expFI:'',fiSem:'',fiAoc:'',lastPC:'',bf:{}}});
+const LKEY='wnpfa-log';const LDEF=()=>({v:1,list:[],quals:[],pilots:[],aircraft:[{id:'ac-delpa',reg:'D-ELPA',type:'PA-28-181',mfr:'Piper PA-28-181 Archer',cls:'SEP',mode:'SE',rmk:''}],fields:[],meta:{self:'SELF',expSEP:'',expMED:'',expMED1:'',expLPC:'',expIR:'',expFI:'',fiSem:'',fiAoc:'',lastPC:'',sig:'',bf:{}}});
 /* fill in what older logbooks (or the test suite) do not have yet */
 function normLog(l){const d=LDEF();l=Object.assign(d,l||{});l.meta=Object.assign(LDEF().meta,l.meta||{});['list','quals','pilots','fields'].forEach(k=>{if(!Array.isArray(l[k]))l[k]=[]});if(!Array.isArray(l.aircraft))l.aircraft=LDEF().aircraft;return l}
 let LOG=LDEF(),LGEDIT=null;
@@ -1391,7 +1408,7 @@ function pilotCheck(){
   /* the medical with the later expiry counts (class 1 includes class 2) */
   const med=[M.expMED1,M.expMED].sort().pop();
   [['SEP class rating',M.expSEP],['Medical',med],['Language proficiency',M.expLPC]].concat(S.rules=='IFR'?[['Instrument rating',M.expIR]]:[]).forEach(([n,x])=>{const e=expState(x,now);if(e&&e.left<0)ms.push([2,n+' expired on '+ymd(e.t)]);else if(e&&e.left<=30)ms.push([1,n+' expires on '+ymd(e.t)])})}
- if(!(S.pic||'').trim())ms.push([1,'Name of the pilot in command missing']);
+ if(!picName())ms.push([1,'Name of the pilot in command missing']);
  const pob=num(S.pob);if(!(pob>=1))ms.push([1,'Persons on board missing']);
  ckOpen('B').forEach(x=>ms.push([1,'Open: '+x]));
  if(need.length&&S.fpl_st!='filed')ms.push([1,'Flight plan required: '+need.join('; ')]);
@@ -1414,7 +1431,7 @@ function sheet(L){
  let h='<div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center"><div><span class="sum">Pre-flight briefing · flight preparation record</span><h2 style="font-size:30px">'+esc((S.dep||'').toUpperCase())+' – '+esc((S.dst||'').toUpperCase())+'</h2><span class="sum">EASA Part-NCO (Reg. (EU) 965/2012 Annex VII) · SERA (Reg. (EU) 923/2012) · ICAO Annex 2 and Annex 6 Part II</span></div><span class="stamp l'+all+'">'+VD[all]+'</span></div>';
  h+='<div class="hdr">'+[
   ['Aircraft',esc(acReg()||A.name)+' · '+esc(fplType())+' · '+esc(A.type)],
-  ['Pilot in command',esc(S.pic||'–')],['Persons on board',fm(num(S.pob)||0)],
+  ['Pilot in command',esc(picName()||'–')],['Persons on board',fm(num(S.pob)||0)],
   ['Flight rules',S.rules+' · '+(S.light=='night'?'night':'day')],
   ['Departure',apName('dep')],['Destination',apName('dst')],['Alternate',apName('alt')],
   ['ETD',utz(d)+' ('+lcl(d)+')'],['ETA',utz(e)+' ('+lcl(e)+')'],['EET',hm(F.tripMin)+' h · '+fm(num(S.f_dist))+' NM'],
@@ -1446,14 +1463,14 @@ function sheet(L){
  h+='<h3><span class="lt l'+((S.acoa||'').trim()?0:1)+'">3</span>Alternative course of action</h3>'+ref('SERA.2010(b), ICAO Annex 2 2.3.2')+((S.acoa||'').trim()?'<pre>'+esc(S.acoa.trim())+'</pre>':'<p>None planned.</p>')+'<p>Alternate: '+apName('alt')+(F.altMin?' · '+hm(F.altMin)+' h, '+fm(F.alt,1)+' L from destination':'')+'</p>';
  if(PC.ms.length)h+='<h3>Open items</h3>'+li(PC.ms);
  h+='<p class="decl">The pilot in command has become familiar with all available information appropriate to the intended flight, including current weather reports and forecasts, fuel requirements and an alternative course of action (SERA.2010(b), NCO.OP.135). Aircraft, mass and balance and performance have been checked against the flight manual.</p>';
- h+='<div class="sign"><div>Pilot in command: '+esc(S.pic||'')+'</div><div>Signature</div><div>Date, time (UTC)</div></div>';
+ const pn=picName(),sg=sigFor(pn);h+='<div class="sign"><div><span class="v">'+esc(pn)+'</span><span class="l">Pilot in command</span></div><div><span class="v">'+(sg?'<img src="'+sg+'" alt="Signature of '+esc(pn)+'">':'')+'</span><span class="l">Signature</span></div><div><span class="v">'+genTime(new Date())+'</span><span class="l">Date, time (UTC) of this briefing</span></div></div>';
  return h;
 }
 function sheetText(){
  const {wx,pd,pa,F,B,T,all,PC}=LAST,out=[],d=etdD(),e=etaD(F);
  out.push('PRE-FLIGHT BRIEFING '+(S.dep||'').toUpperCase()+' – '+(S.dst||'').toUpperCase()+' · VERDICT: '+VD[all]);
  out.push('EASA Part-NCO · SERA · ICAO Annex 2 / Annex 6 Part II · all times UTC');
- out.push('Aircraft '+acReg()+' ('+fplType()+') · PIC '+(S.pic||'–')+' · POB '+(num(S.pob)||0)+' · '+S.rules+' '+(S.light=='night'?'night':'day'));
+ out.push('Aircraft '+acReg()+' ('+fplType()+') · PIC '+(picName()||'–')+' · POB '+(num(S.pob)||0)+' · '+S.rules+' '+(S.light=='night'?'night':'day'));
  out.push('ETD '+utz(d)+' · ETA '+utz(e)+' · EET '+hm(F.tripMin)+' · ALTN '+(S.alt||'–')+' · Level '+(S.fpl_lvl||'–')+' · TAS '+fm(F.tas)+' kt · Endurance '+hm(F.end));
  out.push('','1 PILOT IN COMMAND');ckRec('B').forEach(x=>out.push('  '+x[1]));
  T.forEach(t=>out.push(t[0]+' '+t[1]+': '+LV[t[3]]+' – '+t[4]));
@@ -1466,7 +1483,7 @@ function sheetText(){
  out.push('','2 ATS FLIGHT PLAN: '+(FPLST[S.fpl_st]||'–')+(PC.need.length?' (required: '+PC.need.join('; ')+')':''),fplText(F));
  out.push('','3 ALTERNATIVE COURSE OF ACTION',(S.acoa||'none planned').trim());
  if(PC.ms.length){out.push('','OPEN ITEMS');PC.ms.forEach(m=>out.push('  '+m[1]))}
- out.push('','PIC: '+(S.pic||'')+'   Signature: ____________   Date/time UTC: ____________');
+ const pn=picName();out.push('','PIC: '+pn+'   Signature: '+(sigFor(pn)?'signed (image in the briefing)':'____________')+'   Date/time UTC: '+genTime(new Date()));
  return out.join('\n');
 }
 
@@ -1522,6 +1539,13 @@ $('shareCopy').addEventListener('click',async()=>{try{await navigator.clipboard.
 $('acoaAuto').addEventListener('click',()=>{S.acoa_auto=true;save();render()});
 $('themeBtn').addEventListener('click',()=>{const n=effTheme()=='dark'?'light':'dark';root.dataset.ui=n;try{localStorage.setItem(TKEY,n)}catch(e){}themeLabel();render()});
 matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change',themeLabel);
+$('pf_name').addEventListener('input',e=>{LOG.meta.self=e.target.value;saveL();render()});
+(()=>{const c=$('pf_sig'),x=c.getContext('2d');let on=false,moved=false;const pt=e=>{const r=c.getBoundingClientRect();return[(e.clientX-r.left)*c.width/r.width,(e.clientY-r.top)*c.height/r.height]};
+ c.addEventListener('pointerdown',e=>{on=true;moved=false;try{c.setPointerCapture(e.pointerId)}catch(_){}x.lineWidth=2.6;x.lineCap='round';x.lineJoin='round';x.strokeStyle='#111';x.beginPath();x.moveTo(...pt(e))});
+ c.addEventListener('pointermove',e=>{if(!on)return;moved=true;x.lineTo(...pt(e));x.stroke()});
+ const end=()=>{if(!on)return;on=false;if(moved)setSig(c.toDataURL('image/png'))};c.addEventListener('pointerup',end);c.addEventListener('pointercancel',end)})();
+$('pf_clear').addEventListener('click',()=>{const c=$('pf_sig');c.getContext('2d').clearRect(0,0,c.width,c.height);setSig('')});
+$('pf_up').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const c=$('pf_sig'),x=c.getContext('2d'),k=Math.min(c.width/im.width,c.height/im.height);x.clearRect(0,0,c.width,c.height);x.drawImage(im,(c.width-im.width*k)/2,(c.height-im.height*k)/2,im.width*k,im.height*k);setSig(c.toDataURL('image/png'))};im.onerror=()=>{$('pf_msg').textContent='This image could not be read.'};im.src=r.result};r.readAsDataURL(f)});
 function start(d){
  loadLocal(d);
  build();sync();render();route();envRO.observe($('env'));themeLabel();loadAirports();
@@ -1603,7 +1627,7 @@ twoStep($('a_del'),'Delete account',accRun('pwMsg',async()=>{if(!$('a_pw0').valu
 /* Test hook for tests.html: read access to state and the calculation functions */
 window.__wnpfa={get S(){return S},set S(v){S=v},get PS(){return PS},set PS(v){PS=v},get AP(){return AP},
  DEF,SDEF,DELPA,CH,CR,chartFull,parseMetar,parseTaf,catOf,apCat,evalWx,minima,fuel,wb,inPoly,perf,sunEl,nightInfo,
- fplText,fplNeed,pilotCheck,acoaGen,splitN,catN,nGroups,firAuto,firList,qPos,nWhy,segNM,applyWx,applyNotams,loadNotams,loadWx,lvlFor,brg,aloftUrl,aloftParse,aloftWind,loadAloft,get CONN(){return CONN},set CONN(v){CONN=v},get ACCT(){return ACCT},set ACCT(v){ACCT=v;saveA()},get GATEOFF(){return GATEOFF},set GATEOFF(v){GATEOFF=v},route,locked,accHost,get FLIGHTS(){return FLIGHTS},get LOG(){return LOG},set LOG(v){LOG=normLog(v)},pMin,blockMin,utcAt,nightCalc,lgTotals,recency,reval,expState,lgCsv,normLog,ftl,fiReval,typeReval,recMatch,afIndex,afGet,afSearch,afVisits,lgPeriod,lgFilter,lgAgg,lgGroup,lgTotalsData,lapl,limitsData,regRead,regSave,regDelete,regFill,regFromLog,lgRegFill,get LGF(){return LGF},set LGF(v){LGF=v},get LGTAB(){return LGTAB},csvRows,impParse,impDate,impClock,impDur,impRow,impBuild,impApply,lgKey,lgBackup,lgRestore,impLoad,get IMP(){return IMP},lgPrintHtml,lgFromPlan,lgOpen,lgRead,lgSave,lgDelete,renderLog,pilotCheck,clearSync(){clearTimeout(SYNC.timer);SYNC.dirty={}},deriveKey,encConn,decConn,signIn,pull,flushSync,markLocal,signOut,saveFlightAs,openFlight,deleteFlight,changePw,deleteAccount,renderAcc,rwyEnds,autoRwy,clean,acFind,render,sheetText};
+ fplText,fplNeed,pilotCheck,acoaGen,splitN,catN,nGroups,firAuto,firList,qPos,nWhy,segNM,applyWx,applyNotams,loadNotams,loadWx,lvlFor,brg,aloftUrl,aloftParse,aloftWind,loadAloft,get CONN(){return CONN},set CONN(v){CONN=v},get ACCT(){return ACCT},set ACCT(v){ACCT=v;saveA()},get GATEOFF(){return GATEOFF},set GATEOFF(v){GATEOFF=v},route,locked,accHost,picName,profName,sigFor,genTime,sheetText,renderProf,get FLIGHTS(){return FLIGHTS},get LOG(){return LOG},set LOG(v){LOG=normLog(v)},pMin,blockMin,utcAt,nightCalc,lgTotals,recency,reval,expState,lgCsv,normLog,ftl,fiReval,typeReval,recMatch,afIndex,afGet,afSearch,afVisits,lgPeriod,lgFilter,lgAgg,lgGroup,lgTotalsData,lapl,limitsData,regRead,regSave,regDelete,regFill,regFromLog,lgRegFill,get LGF(){return LGF},set LGF(v){LGF=v},get LGTAB(){return LGTAB},csvRows,impParse,impDate,impClock,impDur,impRow,impBuild,impApply,lgKey,lgBackup,lgRestore,impLoad,get IMP(){return IMP},lgPrintHtml,lgFromPlan,lgOpen,lgRead,lgSave,lgDelete,renderLog,pilotCheck,clearSync(){clearTimeout(SYNC.timer);SYNC.dirty={}},deriveKey,encConn,decConn,signIn,pull,flushSync,markLocal,signOut,saveFlightAs,openFlight,deleteFlight,changePw,deleteAccount,renderAcc,rwyEnds,autoRwy,clean,acFind,render,sheetText};
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
 }
 </script>
