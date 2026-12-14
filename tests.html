@@ -114,7 +114,13 @@ describe('Performance',()=>{
 
 describe('Fuel (Part-NCO and personal reserve)',()=>{
  test('POH cruise 65 % at 4500 ft: 116.4 KTAS, 9.5 gal/h',()=>{const F=W.fuel();near(F.tas,116.445,0.01);near(F.burn,9.5*3.785,0.001)});
- test('Trip time and minimum fuel for the sample flight',()=>{const F=W.fuel();near(F.tripMin,62/106.445*60,0.01);near(F.req,4+28.944+1.447+26.968,0.05)});
+ test('Trip time and minimum fuel for the sample flight (each item rounded up to whole litres: 28.9 → 29, 1.4 → 2, 27.0 → 27)',()=>{const F=W.fuel();near(F.tripMin,62/106.445*60,0.01);eq(F.rows.map(r=>r[2]),[4,29,2,0,27,0]);eq(F.req,4+29+2+27)});
+ test('Fuel is rounded conservatively to whole litres: needs up, on board and at destination down',()=>{W.S.f_fob='70.9';W.S.f_taxi='3.2';const F=W.fuel();
+  ok(F.rows.every(r=>Number.isInteger(r[2])),'decimal row '+F.rows.map(r=>r[2]));ok([F.req,F.fob,F.land,F.taxi,F.trip,F.alt,F.res,F.cont,F.ex].every(Number.isInteger),'decimal value');
+  eq([F.fob,F.taxi],[70,4]);eq(F.req,F.rows.reduce((a,r)=>a+r[2],0));eq(F.land,70-4-F.trip);near(F.raw.fob,70.9,1e-9);near(F.raw.taxi,3.2,1e-9);
+  const t=W.sheetText?W.sheetText():'';if(t){ok(!/\d\.\d L\b/.test(t.slice(t.indexOf('FUEL'))),'decimal litres in the text export')}
+  W.render();const tab=FD.getElementById('fTab').textContent;ok(!/\d\.\d/.test(tab.replace(/\d+:\d+/g,'').replace(/Contingency [\d.]+ %/,'')),'decimal litres in the fuel table: '+tab)});
+ test('Mass and balance keeps the exact fuel on board',()=>{W.S.f_fob='70.9';W.S.f_taxi='3.2';const F=W.fuel(),B=W.wb(F);near(B.rows.find(r=>/Fuel at takeoff/.test(r[0]))[1],(70.9-3.2)*0.72,1e-6);has(B.rows.find(r=>/Fuel at takeoff/.test(r[0]))[0],"(67 L)")});
  test('Final reserve: legal 30 min VFR day, personal 45 min wins',()=>{const F=W.fuel();eq([F.legal,F.resM],[30,45])});
  test('Night and IFR: legal reserve 45 min',()=>{W.S.light='night';eq(W.fuel().legal,45);W.S.light='day';W.S.rules='IFR';eq(W.fuel().legal,45)});
  test('Not enough fuel is no-go',()=>{W.S.f_fob=40;eq(W.fuel().lvl,2)});
