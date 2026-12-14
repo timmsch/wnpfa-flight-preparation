@@ -410,6 +410,24 @@ describe('Instructor and professional pilot',()=>{
   const P=W.impParse('Date,From,To,Type,Registration,Total time,PIC name,Function,Crew / student\n2026-12-01,EDDS,EDDS,PA-28-181,D-ELPA,1:00,SELF,INSTR,Anna Schüler\n2026-12-02,EDDF,EDDM,A320,D-AIZZ,0:55,Capt. Weber,PICUS,\n');
   const R=W.impBuild(P);eq(R.ok.map(e=>[e.fn,e.crew,e.pic]),[['INSTR','Anna Schüler','SELF'],['PICUS','','Capt. Weber']]);
   W.LOG.list=R.ok;W.LOG.pilots=[];eq(W.regFromLog('pilots'),2);eq(W.LOG.pilots.map(p=>p.name+':'+p.role).sort(),['Anna Schüler:Student','Capt. Weber:Captain'])});
+ test('FCL.740.A(b)(1): no refresher training needed after a proficiency check or assessment of competence in the same 12 months',()=>{
+  const L=[...Array(12)].map((_,i)=>F({date:day(20+i*10),cls:'SEP',type:'PA-28-181',mode:'SE',fn:'PIC',tot:60,ldgD:1}));
+  let r=W.reval(L,'2027-06-30','SEP',{});eq([r.tot,r.pic,r.ldg,r.trn,r.exempt,r.ok],[720,720,12,false,false,false]);
+  r=W.reval(L,'2027-06-30','SEP',{lastPC:'2026-09-01'});eq([r.exempt,r.ok],[true,true]);
+  eq(W.reval(L,'2027-06-30','SEP',{fiAoc:'2026-08-15'}).ok,true);eq(W.reval(L,'2027-06-30','SEP',{lastPC:'2026-05-01'}).exempt,false);
+  W.LOG.list=L;Object.assign(W.LOG.meta,{expSEP:'2027-06-30',lastPC:'2026-09-01',fiAoc:''});const x=W.limitsData(NOW).find(x=>x.ref=='FCL.740.A(b)(1)');eq([x.rows[3][3](x.rows[3][1]),x.pill],['exempt','Requirements met'])});
+ test('FCL.060(b)(2): a valid IR replaces night recency, also per type and in the briefing check',()=>{
+  W.LOG.list=[F({date:day(5)}),F({date:day(6)}),F({date:day(7)}),F({date:day(8),cls:'SEP',type:'PA-28-181',mode:'SE',fn:'PIC',ldgD:3})];W.LOG.quals=[];
+  Object.assign(W.LOG.meta,{expIR:'',expSEP:'2027-06-30',expMED:'2030-01-01',expLPC:'2030-01-01'});
+  let N=W.limitsData(NOW).filter(x=>x.ref.startsWith('FCL.060(b)(2)'));eq(N.map(x=>x.title).sort(),['Carrying passengers at night · A320','Carrying passengers at night · SEP']);ok(N.every(x=>x.l==2),'not current without IR');
+  W.S.pob=2;W.S.light='night';has(W.pilotCheck().ms.map(m=>m[1]).join(),'no night take-off');
+  W.LOG.meta.expIR='2027-09-30';N=W.limitsData(NOW).filter(x=>x.ref.startsWith('FCL.060(b)(2)'));ok(N.every(x=>x.l==0&&x.pill=='Not required · valid IR'),'IR held');
+  ok(!/night take-off/.test(W.pilotCheck().ms.map(m=>m[1]).join()),'no night warning with IR');W.S.light='day';W.S.pob=1});
+ test('AMC1 FCL.050: examiner time in the PIC column and towards the FI hours, cruise relief co-pilot in the co-pilot column',()=>{
+  const L=[F({fn:'EXAM',cls:'SEP',mode:'SE',tot:90,date:'2026-10-01'}),F({fn:'CRCP',tot:300}),F({fn:'INSTR',cls:'SEP',mode:'SE',tot:120,ifr:60,date:'2026-11-01'})];
+  const T=W.lgTotals(L);eq([T.pic,T.cop],[210,300]);eq(W.lgAgg(L).instr,120);
+  const r=W.fiReval(L,{expFI:'2027-06-30'},NOW);eq([r.instr,r.ir],[210,60]);
+  W.LOG.list=L;W.renderLog();const t=FD.getElementById('lgTable').textContent;has(t,'Examiner');has(t,'Cruise relief co-pilot')});
  test('FSTD session form stores the type represented and its landings',()=>{W.lgOpen({kind:'fstd'});const v=(k,x)=>FD.getElementById('lg_'+k).value=x;v('date','2026-12-10');v('fstdType','A320 FFS DE-123');v('fstdTime','4:00');v('fstdAc','A320');v('fstdLdg','3');
   const e=W.lgRead();eq([e.fstdAc,e.fstdLdg,e.fstdMin],['A320',3,240]);FD.getElementById('lgCancel').click()});
 });

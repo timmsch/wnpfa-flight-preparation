@@ -38,7 +38,11 @@ Everything lives in `index.html`: open it in a browser, no build step.
   route sectors and proficiency-check window), FI certificate revalidation (FCL.940.FI, 2 of 3),
   medical class 1 and 2 (MED.A.045), IR expiry (FCL.625.A) and flight time limits
   (ORO.FTL.210(b): 100 h / 28 days, 1000 h / 12 calendar months, 900 h / calendar year),
-  shown once a CPL, ATPL or MPL is entered. Pilots with roles (student, instructor, examiner,
+  shown once a CPL, ATPL or MPL is entered. Rule texts checked against the EASA Easy Access Rules
+  for Aircrew (Nov 2025, incl. Reg. (EU) 2024/2076 and 2025/134) and Reg. (EU) No 83/2014.
+  Examiner and cruise relief co-pilot functions (AMC1 FCL.050); a valid IR replaces night
+  recency (FCL.060(b)(2)); no SEP refresher training after a proficiency check, skill test, EBT
+  assessment or assessment of competence (FCL.740.A(b)(1)). Pilots with roles (student, instructor, examiner,
   captain, first officer) and the time flown together or instructed.
 - Logbook import from other apps' CSV exports (PILOTLOG/mccPILOTLOG, ForeFlight, LogTen,
   myFlightbook, …): columns recognised by name and adjustable, date and time formats detected,
