@@ -47,7 +47,9 @@ Everything lives in `index.html`: open it in a browser, no build step.
 - Logbook import from other apps' CSV exports (PILOTLOG/mccPILOTLOG, ForeFlight, LogTen,
   myFlightbook, …): columns recognised by name and adjustable, date and time formats detected,
   duplicates skipped. JSON backup and restore of the whole logbook.
-- Optional user accounts (invite-only) that sync settings, the current flight, saved flights,
+- Sign-in required: without an account only the sign-in page is open; the briefing, logbook and
+  settings appear once signed in. The account sits behind the account icon in the header.
+- User accounts (invite-only) that sync settings, the current flight, saved flights,
   the logbook and the live-data connection across devices; see [worker/README.md](worker/README.md).
 
 ## Live data

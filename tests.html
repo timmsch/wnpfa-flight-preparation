@@ -280,7 +280,7 @@ describe('Accounts',()=>{
   try{await W.signIn('A@b.de','correct horse','fly-safe');const reg=m.calls[0];eq([reg.k,reg.b.invite,reg.b.email],['POST /auth/register','fly-safe','a@b.de']);
    eq(W.ACCT.token,'T1');ok(!JSON.stringify(W.ACCT).includes('correct horse')&&!localStorage.getItem('wnpfa-acct').includes('correct horse'),'password stored');
    const put=m.calls.find(c=>c.k=='PUT /data');ok(put,'no upload');eq(Object.keys(put.b).sort(),['conn','flight','logbook','settings']);ok(!JSON.stringify(put.b).includes('s3cr3t'),'autorouter password sent in clear');
-   eq(put.i.headers.authorization,'Bearer T1');eq(FD.getElementById('navAcc').textContent,'Account')}finally{m.done()}});
+   eq(put.i.headers.authorization,'Bearer T1');const na=FD.getElementById('navAcc');ok(/^Account · /.test(na.getAttribute('aria-label')),na.getAttribute('aria-label'));ok(na.classList.contains('in'),'signed-in mark')}finally{m.done()}});
  test('Sign in on another device: newer settings, flight and connection from the account win',async()=>{setup();localStorage.setItem('wnpfa-at',JSON.stringify({settings:1000,flight:1000}));
   const key=await W.deriveKey('correct horse','a@b.de'),conn=await W.encConn({proxy:'https://p.example',arUser:'cloud@ar.de',arPass:'pw2'},key);
   const m=server({'POST /auth/login':()=>({token:'T2',email:'a@b.de',expires:Date.now()+1e9}),'GET /data':()=>({settings:Object.assign({},W.SDEF,{vfrCeil:'2200'}),flight:Object.assign(W.DEF(),{dep:'EDTY',dst:'EDDS'}),conn,at:{settings:2000,flight:2000,conn:2000},flights:[{id:'abc123',name:'Bodensee',route:'EDDS–EDNY',at:2000}]}),'PUT /data':()=>({ok:true})});
@@ -302,7 +302,7 @@ describe('Accounts',()=>{
  test('An ended session signs out with a message; sign out removes the session from this device',async()=>{setup();
   const m=server({'GET /data':()=>[{error:'Session expired. Sign in again.'},false,401],'POST /auth/logout':()=>({ok:true})});
   try{W.ACCT={email:'a@b.de',token:'T',key:'k'};let err='';try{await W.pull()}catch(e){err=e.message}has(err,'Session expired');eq(W.ACCT,null);has(FD.getElementById('accMsg').textContent,'Signed out');
-   W.ACCT={email:'a@b.de',token:'T',key:'k'};await W.signOut();eq([W.ACCT,localStorage.getItem('wnpfa-acct')],[null,null]);eq(FD.getElementById('navAcc').textContent,'Sign in')}finally{m.done()}});
+   W.ACCT={email:'a@b.de',token:'T',key:'k'};await W.signOut();eq([W.ACCT,localStorage.getItem('wnpfa-acct')],[null,null]);eq(FD.getElementById('navAcc').getAttribute('aria-label'),'Sign in')}finally{m.done()}});
  test('Changes made while signed out do not override the account (e.g. typing the server URL on a new device)',async()=>{setup();localStorage.removeItem('wnpfa-at');W.ACCT=null;W.markLocal('conn');W.markLocal('settings');
   eq(localStorage.getItem('wnpfa-at'),null)});
  test('Changing the password re-encrypts the connection with the new key',async()=>{setup();const m=server({'POST /auth/password':()=>({ok:true})});
@@ -376,6 +376,18 @@ describe('Logbook sections',()=>{
   try{FW.location.hash='#logbook/limits';await tick();eq([W.LGTAB,FD.querySelector('.lgpane[data-tab="limits"]').hidden,FD.querySelector('.lgpane[data-tab="flights"]').hidden],['limits',false,true]);
    ok(FD.querySelector('#lgTabs a[data-tab="limits"]').classList.contains('on'),'tab marked');FW.location.hash='#logbook/nonsense';await tick();eq(W.LGTAB,'flights')}
   finally{FW.history.replaceState(null,'',FW.location.pathname+FW.location.search);FW.dispatchEvent(new FW.PopStateEvent('popstate'))}});
+});
+describe('Account gate',()=>{
+ test('Without an account only the sign-in page is open; the navigation shows just the account icon',()=>{
+  const B=FD.body,vis=id=>FD.defaultView.getComputedStyle(FD.getElementById(id)).display!='none',h0=FD.defaultView.location.hash;
+  try{W.GATEOFF=false;W.ACCT=null;W.renderAcc();
+   ['#logbook','#settings','#weather',''].forEach(h=>{FD.defaultView.history.replaceState(null,'',h||'#');W.route();ok(B.classList.contains('locked')&&B.classList.contains('acc'),'locked at '+h);ok(!B.classList.contains('lgb')&&!B.classList.contains('set'),'no logbook/settings at '+h)});
+   eq([vis('navBrf'),vis('navLog'),vis('navSet'),vis('navAcc'),vis('account'),vis('main')],[false,false,false,true,true,false]);
+   const na=FD.getElementById('navAcc');eq([na.getAttribute('aria-label'),!!na.querySelector('svg'),na.textContent.trim()],['Sign in',true,'']);
+   W.ACCT={email:'pilot@example.org',token:'T',key:'k'};W.renderAcc();FD.defaultView.history.replaceState(null,'','#logbook');W.route();
+   ok(!B.classList.contains('locked')&&B.classList.contains('lgb'),'logbook open when signed in');eq([vis('navBrf'),vis('navLog'),vis('navSet')],[true,true,true]);
+   eq(na.getAttribute('aria-label'),'Account · pilot@example.org')}
+  finally{W.GATEOFF=true;W.ACCT=null;W.renderAcc();FD.defaultView.history.replaceState(null,'',h0||'#');W.route()}});
 });
 describe('Instructor and professional pilot',()=>{
  const NOW=Date.UTC(2026,11,14,12,0),day=n=>new Date(NOW-n*864e5).toISOString().slice(0,10);
