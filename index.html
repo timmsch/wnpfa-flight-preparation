@@ -38,14 +38,15 @@ header{background:var(--hd);color:#fff;padding-bottom:22px}
 body.locked #navBrf,body.locked #navLog,body.locked #navSet{display:none}
 header .f span{color:#b8c2cc}
 header .f label span{display:block;font-size:13px}
-header input,header select{background:#272d35;border-color:#3b444f;color:#fff}
+header input,header select{background-color:#272d35;border-color:#3b444f;color:#fff}
 .flight{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;align-items:start}
 .flight>*{grid-column:span 2}.flight .ap{grid-column:span 3}
 @media(max-width:640px){.flight>*,.flight .ap{grid-column:1/-1}}
 .seg{display:flex;width:100%;border:1px solid #3b444f;border-radius:8px;overflow:hidden}
 .seg label{position:relative;flex:1 1 0}
 .seg input{position:absolute;opacity:0}
-.seg span{display:block;text-align:center;padding:10px 14px;min-height:44px;cursor:pointer;font-weight:600;color:#cfd6dd}
+.seg span{display:flex;align-items:center;justify-content:center;text-align:center;padding:0 14px;min-height:42px;font-size:16px;cursor:pointer;font-weight:600;color:#cfd6dd}
+header .f .seg label span{display:flex;font-size:16px}
 .seg input:checked+span{background:#fff;color:#111}
 .seg input:focus-visible+span{outline:2px solid var(--acc)}
 .strip{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding:10px max(5vw,16px)}
@@ -76,6 +77,12 @@ header input,header select{background:#272d35;border-color:#3b444f;color:#fff}
 .f{display:grid;gap:3px;align-content:start}
 .f span{font-size:13px;color:var(--mut)}
 input,select,textarea{font:16px/1.35 Barlow,system-ui,sans-serif;color:var(--ink);background:var(--in);border:1px solid var(--line);border-radius:6px;padding:9px 10px;width:100%;min-height:44px}
+/* same height and look for every single-line field on iPhone/iPad too: Safari draws selects and date/time fields in its own size otherwise */
+input:where(:not([type=checkbox],[type=radio],[type=file])),select{height:44px;box-sizing:border-box;-webkit-appearance:none;appearance:none;margin:0}
+select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%239aa5b1' stroke-width='2'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;padding-right:34px}
+input[type=datetime-local],input[type=date],input[type=time]{display:block;min-width:0;text-align:left;line-height:24px}
+input::-webkit-date-and-time-value{text-align:left;margin:0;min-height:24px}
+input::-webkit-datetime-edit{padding:0}
 input[readonly]{background:transparent;border-style:dashed}
 textarea{font-family:ui-monospace,Consolas,monospace;font-size:14px;resize:vertical}
 input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
@@ -128,7 +135,7 @@ table.t{width:100%;border-collapse:collapse}
 .t th{font-size:13px;color:var(--mut);font-weight:500}
 .t td.n,.t th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .t tr.tot td{font-weight:600;border-top:2px solid var(--ink)}
-.t input{min-height:38px;padding:6px 8px;text-align:right;max-width:7em;margin-left:auto;display:block}
+.t input{min-height:38px;height:38px;padding:6px 8px;text-align:right;max-width:7em;margin-left:auto;display:block}
 .fig{position:relative;min-height:340px}
 .fig>svg{position:absolute;inset:0;width:100%;height:100%}
 svg text{font:13px Barlow,sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--panel);stroke-width:4px}
