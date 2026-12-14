@@ -144,6 +144,9 @@ body:not(.acc) #account{display:none}
 body.lgb #main,body.lgb .strip{display:none}
 /* logbook, account and settings are pages of their own: no flight selection in the header there */
 body.set header .wrap>:not(.top),body.acc header .wrap>:not(.top),body.lgb header .wrap>:not(.top){display:none}body.set .top,body.acc .top,body.lgb .top{margin-bottom:0}body:not(.lgb) #logbook{display:none}
+.lgtabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 18px;border-bottom:1px solid var(--line);padding-bottom:10px}.lgtabs a{color:var(--ink);text-decoration:none;border:1px solid var(--line);border-radius:8px;padding:8px 12px;font-weight:600;min-height:44px;display:inline-flex;align-items:center}.lgtabs a.on,.lgtabs a:hover{background:var(--ink);color:var(--bg)}
+.lgh{margin:22px 0 10px}.lgbf label{display:inline-flex;gap:8px;align-items:center}.lgbf input{width:20px;height:20px;min-height:0;accent-color:var(--ok)}#afRes,[id^=rgL_]{margin-top:12px}.lgtiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:16px 0 8px}.lgtile{border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:var(--panel)}.lgtile span{display:block;font-size:13px;color:var(--mut)}.lgtile b{font-size:22px}.lgtile.hi{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+.lgbar{display:grid;grid-template-columns:1fr auto;gap:2px 10px;margin:8px 0}.lgbar span{font-size:14px}.lgbar i{grid-column:1/3;display:block;height:8px;border-radius:4px;background:var(--line);overflow:hidden}.lgbar em{display:block;height:100%;background:#eab308}.lgbar em.ok{background:#16a34a}
 .lgt{border-collapse:collapse;font-size:13px;white-space:nowrap;min-width:100%}.lgt th,.lgt td{border:1px solid var(--line);padding:4px 6px;text-align:center;vertical-align:middle}.lgt td.l{text-align:left}.lgt thead th{font-weight:600;background:var(--bg)}.lgt tr.sum td{font-weight:700;background:var(--bg)}.lgt tbody tr[data-lg]{cursor:pointer}.lgt tbody tr[data-lg]:hover td{background:var(--bg)}
 .lgcard .big2{font-size:28px;font-weight:700;margin:2px 0}.pill.ok{background:#16a34a;color:#fff}.pill.warn{background:#eab308;color:#111}.pill.bad{background:#dc2626;color:#fff}
 #lgPrintArea{display:none}
@@ -306,6 +309,8 @@ header .acl li span{color:inherit;font-size:15px}
 
 <section id="logbook" class="band"><div class="wrap">
  <div class="sh"><span class="big" style="font-size:40px">L</span><div><h2>Logbook</h2><p>Pilot logbook in the EASA format (FCL.050, AMC1 FCL.050) with recent experience (FCL.060), SEP class rating revalidation by experience (FCL.740.A) and expiry dates. Times are UTC block times (off-block to on-block). Kept in this browser and, when signed in, in your account.</p></div></div>
+ <nav class="lgtabs" id="lgTabs" aria-label="Logbook sections"><a href="#logbook" data-tab="flights">Flights</a><a href="#logbook/totals" data-tab="totals">Total hours</a><a href="#logbook/quals" data-tab="quals">Qualifications</a><a href="#logbook/limits" data-tab="limits">Limits</a><a href="#logbook/pilots" data-tab="pilots">Pilots</a><a href="#logbook/aircraft" data-tab="aircraft">Aircraft</a><a href="#logbook/fields" data-tab="fields">Airfields</a></nav>
+ <div class="lgpane" data-tab="flights">
  <div class="grid" id="lgStat"></div>
  <div class="lbar" style="margin-top:16px"><button class="pri" id="lgNew">New flight</button><button id="lgPlan">Log the planned flight</button><button id="lgFstdNew">New FSTD session</button><button id="lgImp">Import</button><button id="lgCsv">Export CSV</button><button id="lgBak">Backup (JSON)</button><button id="lgPrint">Print EASA logbook</button><span class="sum" id="lgMsg"></span></div>
  <div class="card" id="lgImpC" hidden><h3>Import flights</h3>
@@ -315,9 +320,9 @@ header .acl li span{color:inherit;font-size:15px}
   <p><button id="imp_read">Read pasted text</button> <span class="sum" id="impMsg"></span></p>
   <div id="lgImpRes"></div></div>
  <div class="card" id="lgForm" hidden><h3 id="lgFormT">New flight</h3>
-  <div class="fr"><label class="f"><span>Date (UTC)</span><input id="lg_date" type="date"></label><label class="f lgfl"><span>Departure</span><input id="lg_dep" spellcheck="false" autocomplete="off" maxlength="4"></label><label class="f lgfl"><span>Off-block UTC</span><input id="lg_off" placeholder="hh:mm" inputmode="numeric" autocomplete="off"></label><label class="f lgfl"><span>Arrival</span><input id="lg_arr" spellcheck="false" autocomplete="off" maxlength="4"></label><label class="f lgfl"><span>On-block UTC</span><input id="lg_on" placeholder="hh:mm" inputmode="numeric" autocomplete="off"></label></div>
-  <div class="fr lgfl"><label class="f"><span>Aircraft type</span><input id="lg_type" autocomplete="off"></label><label class="f"><span>Registration</span><input id="lg_reg" spellcheck="false" autocomplete="off"></label><label class="f"><span>Class / type</span><select id="lg_cls"><option value="SEP">SEP (land)</option><option value="MEP">MEP (land)</option><option value="TMG">TMG</option><option value="TYPE">Type rating</option></select></label><label class="f"><span>Operation</span><select id="lg_mode"><option value="SE">Single-pilot SE</option><option value="ME">Single-pilot ME</option><option value="MP">Multi-pilot</option></select></label></div>
-  <div class="fr lgfl"><label class="f"><span>Total time h:mm</span><input id="lg_tot" inputmode="decimal" autocomplete="off"></label><label class="f"><span>Name of PIC</span><input id="lg_pic" autocomplete="off"></label><label class="f"><span>Pilot function</span><select id="lg_fn"><option value="PIC">PIC</option><option value="COP">Co-pilot</option><option value="DUAL">Dual</option><option value="INSTR">Instructor</option></select></label><label class="f"><span>Landings day</span><input id="lg_ldgD" inputmode="numeric" autocomplete="off"></label><label class="f"><span>Landings night</span><input id="lg_ldgN" inputmode="numeric" autocomplete="off"></label></div>
+  <div class="fr"><label class="f"><span>Date (UTC)</span><input id="lg_date" type="date"></label><label class="f lgfl"><span>Departure</span><input id="lg_dep" spellcheck="false" autocomplete="off" maxlength="8" list="dlAf"></label><label class="f lgfl"><span>Off-block UTC</span><input id="lg_off" placeholder="hh:mm" inputmode="numeric" autocomplete="off"></label><label class="f lgfl"><span>Arrival</span><input id="lg_arr" spellcheck="false" autocomplete="off" maxlength="8" list="dlAf"></label><label class="f lgfl"><span>On-block UTC</span><input id="lg_on" placeholder="hh:mm" inputmode="numeric" autocomplete="off"></label></div>
+  <div class="fr lgfl"><label class="f"><span>Aircraft type</span><input id="lg_type" autocomplete="off"></label><label class="f"><span>Registration</span><input id="lg_reg" spellcheck="false" autocomplete="off" list="dlReg"></label><label class="f"><span>Class / type</span><select id="lg_cls"><option value="SEP">SEP (land)</option><option value="MEP">MEP (land)</option><option value="TMG">TMG</option><option value="TYPE">Type rating</option></select></label><label class="f"><span>Operation</span><select id="lg_mode"><option value="SE">Single-pilot SE</option><option value="ME">Single-pilot ME</option><option value="MP">Multi-pilot</option></select></label></div>
+  <div class="fr lgfl"><label class="f"><span>Total time h:mm</span><input id="lg_tot" inputmode="decimal" autocomplete="off"></label><label class="f"><span>Name of PIC</span><input id="lg_pic" autocomplete="off" list="dlPilot"></label><label class="f"><span>Pilot function</span><select id="lg_fn"><option value="PIC">PIC</option><option value="COP">Co-pilot</option><option value="DUAL">Dual</option><option value="INSTR">Instructor</option></select></label><label class="f"><span>Landings day</span><input id="lg_ldgD" inputmode="numeric" autocomplete="off"></label><label class="f"><span>Landings night</span><input id="lg_ldgN" inputmode="numeric" autocomplete="off"></label></div>
   <div class="fr lgfl"><label class="f"><span>Night h:mm</span><input id="lg_night" inputmode="decimal" autocomplete="off"></label><label class="f"><span>IFR h:mm</span><input id="lg_ifr" inputmode="decimal" autocomplete="off"></label><label class="f" style="align-self:end"><span><input type="checkbox" id="lg_auto" checked> Night time and landings from the sun (civil twilight)</span></label><label class="f" style="align-self:end"><span><input type="checkbox" id="lg_trn"> Training flight with an instructor (FCL.740.A)</span></label></div>
   <div class="fr lgfs" hidden><label class="f"><span>FSTD type and qualification no.</span><input id="lg_fstdType" autocomplete="off"></label><label class="f"><span>Session time h:mm</span><input id="lg_fstdTime" inputmode="decimal" autocomplete="off"></label></div>
   <label class="f"><span>Remarks and endorsements</span><input id="lg_rmk" autocomplete="off"></label>
@@ -325,11 +330,25 @@ header .acl li span{color:inherit;font-size:15px}
   <p><button class="pri" id="lgSave">Save</button> <button id="lgCancel">Cancel</button> <button id="lgDel" hidden>Delete</button></p></div>
  <div style="overflow-x:auto;margin-top:16px"><table class="lgt" id="lgTable"></table></div>
  <div class="grid" style="margin-top:16px">
-  <div class="card"><h3>Expiry dates</h3><div class="fr"><label class="f"><span>SEP class rating valid until</span><input type="date" data-lm="expSEP" id="lm_expSEP"></label><label class="f"><span>Medical valid until</span><input type="date" data-lm="expMED" id="lm_expMED"></label><label class="f"><span>Language proficiency valid until</span><input type="date" data-lm="expLPC" id="lm_expLPC"></label></div>
-   <div class="fr"><label class="f"><span>Your name in the PIC column</span><input data-lm="self" id="lm_self" autocomplete="off"></label></div></div>
   <div class="card"><h3>Brought forward</h3><p class="sum" style="margin-top:0">Totals from earlier logbooks (h:mm), counted in all totals.</p>
    <div class="fr"><label class="f"><span>Total time</span><input data-lb="tot" id="lb_tot" inputmode="decimal" autocomplete="off"></label><label class="f"><span>PIC</span><input data-lb="pic" id="lb_pic" inputmode="decimal" autocomplete="off"></label><label class="f"><span>Dual</span><input data-lb="dual" id="lb_dual" inputmode="decimal" autocomplete="off"></label><label class="f"><span>Co-pilot</span><input data-lb="cop" id="lb_cop" inputmode="decimal" autocomplete="off"></label><label class="f"><span>Instructor</span><input data-lb="instr" id="lb_instr" inputmode="decimal" autocomplete="off"></label><label class="f"><span>Night</span><input data-lb="night" id="lb_night" inputmode="decimal" autocomplete="off"></label><label class="f"><span>IFR</span><input data-lb="ifr" id="lb_ifr" inputmode="decimal" autocomplete="off"></label><label class="f"><span>Single-pilot SE</span><input data-lb="se" id="lb_se" inputmode="decimal" autocomplete="off"></label><label class="f"><span>Single-pilot ME</span><input data-lb="me" id="lb_me" inputmode="decimal" autocomplete="off"></label><label class="f"><span>Multi-pilot</span><input data-lb="mp" id="lb_mp" inputmode="decimal" autocomplete="off"></label><label class="f"><span>Landings day</span><input data-lb="ldgD" id="lb_ldgD" inputmode="decimal" autocomplete="off"></label><label class="f"><span>Landings night</span><input data-lb="ldgN" id="lb_ldgN" inputmode="decimal" autocomplete="off"></label><label class="f"><span>FSTD</span><input data-lb="fstd" id="lb_fstd" inputmode="decimal" autocomplete="off"></label></div></div>
  </div>
+ </div>
+ <div class="lgpane" data-tab="totals" hidden><div id="lgTotals"></div></div>
+ <div class="lgpane" data-tab="quals" hidden>
+  <div class="card"><h3>Licence validity</h3><p class="sum" style="margin-top:0">Used for the limits and for the pilot check in the briefing.</p><div class="fr"><label class="f"><span>SEP class rating valid until</span><input type="date" data-lm="expSEP" id="lm_expSEP"></label><label class="f"><span>Medical valid until</span><input type="date" data-lm="expMED" id="lm_expMED"></label><label class="f"><span>Language proficiency valid until</span><input type="date" data-lm="expLPC" id="lm_expLPC"></label></div></div>
+  <h3 class="lgh">Licences, ratings and certificates</h3><div data-rgform="quals"></div><div id="rgL_quals"></div></div>
+ <div class="lgpane" data-tab="limits" hidden><div id="lgLimits"></div></div>
+ <div class="lgpane" data-tab="pilots" hidden>
+  <div class="card"><h3>You</h3><div class="fr"><label class="f"><span>Your name in the PIC column</span><input data-lm="self" id="lm_self" autocomplete="off"></label></div></div>
+  <h3 class="lgh">Pilots, instructors and passengers</h3><p class="lbar"><button data-rgfromlog="pilots">Add pilots from the flights</button><span class="sum" id="rgF_pilots"></span></p><div data-rgform="pilots"></div><div id="rgL_pilots"></div></div>
+ <div class="lgpane" data-tab="aircraft" hidden>
+  <p class="lbar"><button data-rgfromlog="aircraft">Add aircraft from the flights</button><span class="sum" id="rgF_aircraft">Choosing a registration in a new flight fills in type, class and operation.</span></p><div data-rgform="aircraft"></div><div id="rgL_aircraft"></div></div>
+ <div class="lgpane" data-tab="fields" hidden>
+  <div class="card"><h3>Search airfields</h3><p class="sum" id="afStat" style="margin-top:0"></p><label class="f"><span>ICAO code, name or town</span><input id="af_q" autocomplete="off" spellcheck="false"></label><div id="afRes"></div></div>
+  <h3 class="lgh">Visited airfields</h3><div id="afVisited"></div>
+  <h3 class="lgh">Your own airfields</h3><p class="sum">For airfields missing from the database, or to correct one: your entry is used first, also for night time in the logbook.</p><div data-rgform="fields"></div><div id="rgL_fields"></div></div>
+ <datalist id="dlReg"></datalist><datalist id="dlPilot"></datalist><datalist id="dlAf"></datalist><datalist id="dlQual"></datalist>
 </div></section>
 <div id="lgPrintArea"></div>
 
@@ -765,7 +784,7 @@ async function signIn(email,pw,invite){email=(email||'').trim().toLowerCase();
 async function pull(){if(!ACCT)return;const d=await api('/data'),L=lat(),at=d.at||{};FLIGHTS=d.flights||[];let ch=false;
  if(d.settings&&(at.settings||0)>(L.settings||0)){PS=Object.assign({},SDEF,d.settings);try{localStorage.setItem(SKEY,JSON.stringify(PS))}catch(e){}setLat('settings',at.settings);ch=true}else if(L.settings)SYNC.dirty.settings=true;
  if(d.flight&&(at.flight||0)>(L.flight||0)&&!SHARED){S=clean(Object.assign(DEF(),d.flight));try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}setLat('flight',at.flight);ch=true}else if(L.flight)SYNC.dirty.flight=true;
- if(d.logbook&&(at.logbook||0)>(L.logbook||0)){LOG=Object.assign(LDEF(),d.logbook,{meta:Object.assign(LDEF().meta,d.logbook.meta||{})});try{localStorage.setItem(LKEY,JSON.stringify(LOG))}catch(e){}setLat('logbook',at.logbook);ch=true}else if(L.logbook)SYNC.dirty.logbook=true;
+ if(d.logbook&&(at.logbook||0)>(L.logbook||0)){LOG=normLog(d.logbook);try{localStorage.setItem(LKEY,JSON.stringify(LOG))}catch(e){}setLat('logbook',at.logbook);ch=true}else if(L.logbook)SYNC.dirty.logbook=true;
  if(d.conn&&(at.conn||0)>(L.conn||0)){try{const c=await decConn(d.conn,ACCT.key);Object.assign(CONN,c);CONN.arToken='';CONN.arExp=0;saveC(false);setLat('conn',at.conn);ch=true}catch(e){SYNC.txt='The saved connection could not be decrypted.'}}else if(L.conn)SYNC.dirty.conn=true;
  if(ch){sync();render();renderLog()}await flushSync();if(!SYNC.txt||/^Synced|^Up to date/.test(SYNC.txt))SYNC.txt='Up to date · '+utz(new Date());renderAcc()}
 async function flushSync(){clearTimeout(SYNC.timer);if(!ACCT||SHARED)return;const ks=Object.keys(SYNC.dirty);if(!ks.length)return;SYNC.dirty={};const b={};
@@ -785,8 +804,11 @@ function renderAcc(){const on=!!ACCT;$('accOut').hidden=on;$('accIn').hidden=!on
  $('accWho').innerHTML='<b>'+esc(ACCT.email)+'</b>';$('syncTxt').textContent=SYNC.txt||'Not synced yet.';if(!$('fl_name').value)$('fl_name').placeholder=flName();
  $('flList').innerHTML=FLIGHTS.length?FLIGHTS.map(f=>'<li><span><b>'+esc(f.name)+'</b><br><span class="sum">'+esc([f.route,f.etd?f.etd.replace('T',' '):'','saved '+new Date(f.at).toISOString().slice(0,16).replace('T',' ')+'Z'].filter(Boolean).join(' · '))+'</span></span><button data-fo="'+esc(f.id)+'">Open</button><button data-fd="'+esc(f.id)+'">Delete</button></li>').join(''):'<li class="sum">No saved flights yet.</li>'}
 /* ---------- Logbook (EASA FCL.050 / AMC1 FCL.050), recency FCL.060, SEP revalidation FCL.740.A ---------- */
-const LKEY='wnpfa-log';const LDEF=()=>({v:1,list:[],meta:{self:'SELF',expSEP:'',expMED:'',expLPC:'',bf:{}}});let LOG=LDEF(),LGEDIT=null;
-try{const l=JSON.parse(localStorage.getItem(LKEY)||'null');if(l&&Array.isArray(l.list))LOG=Object.assign(LDEF(),l,{meta:Object.assign(LDEF().meta,l.meta||{})})}catch(e){}
+const LKEY='wnpfa-log';const LDEF=()=>({v:1,list:[],quals:[],pilots:[],aircraft:[{id:'ac-delpa',reg:'D-ELPA',type:'PA-28-181',mfr:'Piper PA-28-181 Archer',cls:'SEP',mode:'SE',rmk:''}],fields:[],meta:{self:'SELF',expSEP:'',expMED:'',expLPC:'',bf:{}}});
+/* fill in what older logbooks (or the test suite) do not have yet */
+function normLog(l){const d=LDEF();l=Object.assign(d,l||{});l.meta=Object.assign(LDEF().meta,l.meta||{});['list','quals','pilots','fields'].forEach(k=>{if(!Array.isArray(l[k]))l[k]=[]});if(!Array.isArray(l.aircraft))l.aircraft=LDEF().aircraft;return l}
+let LOG=LDEF(),LGEDIT=null;
+try{const l=JSON.parse(localStorage.getItem(LKEY)||'null');if(l&&Array.isArray(l.list))LOG=normLog(l)}catch(e){}
 const saveL=()=>{try{localStorage.setItem(LKEY,JSON.stringify(LOG))}catch(e){}markLocal('logbook')};
 /* "1:35", "1.5" (hours) or "95" (minutes, no separator and > 9) → minutes */
 function pMin(v){v=String(v??'').trim().replace(',','.');if(!v)return 0;let m=v.match(/^(\d+):(\d{1,2})$/);if(m)return +m[1]*60+ +m[2];if(/^\d+\.\d+$/.test(v))return Math.round(parseFloat(v)*60);if(/^\d+$/.test(v))return +v>9?+v:+v*60;return 0}
@@ -796,9 +818,9 @@ function utcAt(date,t){const m=String(t||'').trim().match(/^(\d{1,2}):?(\d{2})$/
 /* block time; on-block before off-block means after midnight */
 function blockMin(date,off,on){const a=utcAt(date,off),b=utcAt(date,on);if(a==null||b==null)return 0;return Math.round(((b-a)/6e4+1440)%1440)}
 /* night = sun more than 6° below the horizon (end of evening to start of morning civil twilight), along the straight line between the aerodromes */
-function nightCalc(dep,arr,t0,mins){const A=AP[(dep||'').toUpperCase()],B=AP[(arr||'').toUpperCase()]||A,P=A||B;if(!P||t0==null||!(mins>0))return null;const a=A||B;let n=0;
- for(let i=0;i<mins;i++){const f=(i+.5)/mins,lat=a[2]+(B[2]-a[2])*f,lon=a[3]+(B[3]-a[3])*f;if(sunEl(t0+(i+.5)*6e4,lat,lon)<-6)n++}
- return{night:n,ldgNight:sunEl(t0+mins*6e4,B[2],B[3])<-6}}
+function nightCalc(dep,arr,t0,mins){const A=afGet(dep),B=afGet(arr)||A,a=A||B;if(!a||t0==null||!(mins>0))return null;let n=0;
+ for(let i=0;i<mins;i++){const f=(i+.5)/mins,lat=a.lat+(B.lat-a.lat)*f,lon=a.lon+(B.lon-a.lon)*f;if(sunEl(t0+(i+.5)*6e4,lat,lon)<-6)n++}
+ return{night:n,ldgNight:sunEl(t0+mins*6e4,B.lat,B.lon)<-6}}
 function lgTotals(list,bf){const k=['se','me','mp','tot','ldgD','ldgN','night','ifr','pic','cop','dual','instr','fstd'],t={};k.forEach(x=>t[x]=0);
  if(bf)k.forEach(x=>t[x]+=x=='ldgD'||x=='ldgN'?num(bf[x]):pMin(bf[x]));
  list.forEach(e=>{if(e.kind=='fstd'){t.fstd+=e.fstdMin||0;return}const m=e.tot||0;t.tot+=m;t[e.mode=='ME'?'me':e.mode=='MP'?'mp':'se']+=m;t.ldgD+=e.ldgD||0;t.ldgN+=e.ldgN||0;t.night+=e.night||0;t.ifr+=e.ifr||0;
@@ -947,12 +969,13 @@ function impBuild(P){const have=new Set(LOG.list.map(lgKey)),seen=new Set(),ok=[
  P.data.forEach((r,i)=>{const e=impRow(r,P);if(e.err){bad.push({line:i+2,err:e.err});return}const k=lgKey(e);if(have.has(k)||seen.has(k)){dup.push(e);return}seen.add(k);ok.push(e)});return{ok,bad,dup}}
 function impApply(list){list.forEach((e,i)=>{e.id=Date.now().toString(36)+i.toString(36)+Math.random().toString(36).slice(2,5);LOG.list.push(e)});saveL();renderLog();return list.length}
 /* JSON backup of the whole logbook (entries, expiry dates, brought forward); restoring adds missing entries and fills empty settings */
-const lgBackup=()=>JSON.stringify({app:'wnpfa-logbook',v:1,exported:new Date().toISOString(),list:LOG.list,meta:LOG.meta},null,1);
+const lgBackup=()=>JSON.stringify({app:'wnpfa-logbook',v:1,exported:new Date().toISOString(),list:LOG.list,quals:LOG.quals,pilots:LOG.pilots,aircraft:LOG.aircraft,fields:LOG.fields,meta:LOG.meta},null,1);
 function lgRestore(txt){let d;try{d=JSON.parse(txt)}catch(e){throw new Error('not a valid backup file')}if(!d||d.app!='wnpfa-logbook'||!Array.isArray(d.list))throw new Error('not a logbook backup from this app');
  const have=new Set(LOG.list.map(lgKey)),ids=new Set(LOG.list.map(e=>e.id));let n=0;
  d.list.forEach(e=>{if(!e||!e.date||have.has(lgKey(e))||ids.has(e.id))return;LOG.list.push(e);have.add(lgKey(e));n++});
  const m=d.meta||{};['self','expSEP','expMED','expLPC'].forEach(k=>{if(m[k]&&(!LOG.meta[k]||(k=='self'&&LOG.meta[k]=='SELF')))LOG.meta[k]=m[k]});
  const bf=m.bf||{};LOG.meta.bf=LOG.meta.bf||{};Object.keys(bf).forEach(k=>{if(bf[k]&&!LOG.meta.bf[k])LOG.meta.bf[k]=bf[k]});
+ ['quals','pilots','aircraft','fields'].forEach(k=>{const key=REG[k].need;(Array.isArray(d[k])?d[k]:[]).forEach(x=>{if(!x||LOG[k].some(y=>y.id==x.id||(k!='quals'&&String(y[key]).toUpperCase()==String(x[key]).toUpperCase())))return;LOG[k].push(x)})});
  saveL();renderLog();return n}
 let IMP=null;
 function impRender(){const el=$('lgImpRes');if(!IMP){el.innerHTML='';return}const P=IMP,R=impBuild(P),opt=i=>'<option value="-1">(not used)</option>'+P.head.map((h,j)=>'<option value="'+j+'"'+(i==j?' selected':'')+'>'+esc(h||'column '+(j+1))+'</option>').join('');
@@ -965,8 +988,139 @@ function impRender(){const el=$('lgImpRes');if(!IMP){el.innerHTML='';return}cons
  h+='<p class="sum">'+R.ok.length+' to import'+(R.dup.length?' · '+R.dup.length+' already in the logbook (skipped)':'')+(R.bad.length?' · '+R.bad.length+(R.bad.length>1?' rows':' row')+' not readable (line '+R.bad.slice(0,5).map(b=>b.line+': '+b.err).join(', ')+(R.bad.length>5?', …':'')+')':'')+'</p>';
  h+='<p><button class="pri" id="imp_go"'+(R.ok.length?'':' disabled')+'>Import '+R.ok.length+(R.ok.length==1?' entry':' entries')+'</button> <button id="imp_x">Cancel</button></p>';
  el.innerHTML=h}
+/* ---------- Logbook sections: total hours, qualifications, limits, pilots, aircraft, airfields ---------- */
+const LTABS=[['flights','Flights'],['totals','Total hours'],['quals','Qualifications'],['limits','Limits'],['pilots','Pilots'],['aircraft','Aircraft'],['fields','Airfields']];
+let LGTAB='flights';
+/* airfield database (OurAirports, airfields.json), loaded when the logbook is opened */
+let AFDB=null,AFIDX=null,AFST='',AFBUILT='';
+function afIndex(rows,built){AFDB=rows||[];AFIDX=new Map();AFDB.forEach(r=>{if(!AFIDX.has(r[0]))AFIDX.set(r[0],r)});AFST='ok';AFBUILT=built||''}
+async function afLoad(){if(AFDB||AFST=='loading'||TESTMODE)return;AFST='loading';try{const r=await fetch('airfields.json');if(!r.ok)throw new Error('HTTP '+r.status);const d=await r.json();afIndex(d.rows,d.built)}catch(e){AFST='failed'}if(document.body.classList.contains('lgb'))renderLog()}
+/* aerodrome by code: own airfields first, then the aerodromes built into the app, then the database */
+function afGet(code){code=String(code||'').trim().toUpperCase();if(!code)return null;
+ const o=(LOG.fields||[]).find(f=>String(f.code||'').toUpperCase()==code&&isFinite(parseFloat(f.lat))&&isFinite(parseFloat(f.lon)));
+ if(o)return{code,name:o.name||'',lat:+o.lat,lon:+o.lon,elev:o.elev,country:o.country||'',city:'',src:'own'};
+ const a=AP[code];if(a)return{code,name:a[1],lat:a[2],lon:a[3],elev:a[4],country:a[5],city:'',src:'app'};
+ const r=AFIDX&&AFIDX.get(code);return r?{code,name:r[1],lat:r[2],lon:r[3],elev:r[4],country:r[5],city:r[7]||'',src:'db'}:null}
+const fold=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
+/* search: own airfields and the database; exact code, then code prefix, then name or town */
+function afSearch(q,max=50){q=String(q||'').trim();if(q.length<2)return[];const Q=q.toUpperCase(),f=fold(q),out=[],seen=new Set(),add=(x,r)=>{if(!seen.has(x.code)&&out.length<max){seen.add(x.code);out.push(Object.assign(x,{rank:r}))}};
+ const own=(LOG.fields||[]).map(o=>({code:String(o.code||'').toUpperCase(),name:o.name||'',lat:o.lat,lon:o.lon,elev:o.elev,country:o.country||'',city:'',src:'own'}));
+ const db=AFDB?AFDB.map(r=>({code:r[0],name:r[1],lat:r[2],lon:r[3],elev:r[4],country:r[5],type:r[6],city:r[7]||'',src:'db'})):Object.values(AP).map(a=>({code:a[0],name:a[1],lat:a[2],lon:a[3],elev:a[4],country:a[5],city:'',src:'app'}));
+ const all=own.concat(db);all.forEach(x=>{if(x.code==Q)add(x,0)});all.forEach(x=>{if(x.code.startsWith(Q))add(x,1)});if(out.length<max)all.forEach(x=>{if(fold(x.name).includes(f)||fold(x.city).includes(f))add(x,2)});return out}
+/* visited aerodromes from the logbook */
+function afVisits(list){const m=new Map(),hit=(c,k,d)=>{c=String(c||'').trim().toUpperCase();if(!c)return;const v=m.get(c)||{code:c,dep:0,arr:0,first:d,last:d};v[k]++;if(d<v.first)v.first=d;if(d>v.last)v.last=d;m.set(c,v)};
+ list.forEach(e=>{if(e.kind=='fstd')return;hit(e.dep,'dep',e.date);hit(e.arr,'arr',e.date)});return[...m.values()].sort((a,b)=>b.dep+b.arr-a.dep-a.arr||a.code.localeCompare(b.code))}
+
+/* ----- total hours with filters ----- */
+const XC=e=>!!(e.dep&&e.arr&&String(e.dep).toUpperCase()!=String(e.arr).toUpperCase());
+function lgPeriod(p,now,from,to){const y=new Date(now).getUTCFullYear();switch(p){case'90d':return[now-90*864e5,now];case'12m':return[now-365*864e5,now];case'24m':return[now-730*864e5,now];case'ytd':return[Date.UTC(y,0,1),now];case'ly':return[Date.UTC(y-1,0,1),Date.UTC(y,0,1)-1];
+ case'custom':{const a=utcAt(from,'00:00'),b=utcAt(to,'23:59');return[a??-Infinity,b!=null?b+59999:Infinity]}default:return[-Infinity,Infinity]}}
+const LGCOND={'':'All flights',instr:'Instruction (dual received or given)',dual:'Dual received',given:'Instruction given',night:'Night',ifr:'IFR',vfr:'VFR',xc:'Cross-country (dep ≠ arr)',local:'Local (dep = arr)',pic:'PIC',fstd:'FSTD sessions'};
+function lgFilter(list,f,now){const [a,b]=lgPeriod(f.period,now,f.from,f.to);return list.filter(e=>{const t=lgTime(e);if(t<a||t>b)return false;
+ if(e.kind=='fstd')return(!f.cond||f.cond=='fstd')&&!f.reg&&!f.cls&&!f.fn&&(!f.type||fold(e.fstdType)==fold(f.type));if(f.cond=='fstd')return false;
+ if(f.type&&fold(e.type)!=fold(f.type))return false;if(f.reg&&String(e.reg||'').toUpperCase()!=f.reg.toUpperCase())return false;if(f.cls&&(e.cls||'SEP')!=f.cls)return false;if(f.fn&&e.fn!=f.fn)return false;
+ switch(f.cond){case'instr':return e.fn=='DUAL'||e.fn=='INSTR'||!!e.trn;case'dual':return e.fn=='DUAL';case'given':return e.fn=='INSTR';case'night':return(e.night||0)>0;case'ifr':return(e.ifr||0)>0;case'vfr':return(e.ifr||0)<(e.tot||0);case'xc':return XC(e);case'local':return!XC(e);case'pic':return e.fn=='PIC'||e.fn=='INSTR'}return true})}
+function lgAgg(list){const t={n:0,tot:0,pic:0,dual:0,instr:0,cop:0,night:0,ifr:0,vfr:0,xc:0,se:0,me:0,mp:0,ldgD:0,ldgN:0,fstd:0,fstdN:0};
+ list.forEach(e=>{if(e.kind=='fstd'){t.fstd+=e.fstdMin||0;t.fstdN++;return}const m=e.tot||0,ifr=Math.min(m,e.ifr||0);t.n++;t.tot+=m;t[e.mode=='ME'?'me':e.mode=='MP'?'mp':'se']+=m;
+  if(e.fn=='PIC'||e.fn=='INSTR')t.pic+=m;if(e.fn=='DUAL')t.dual+=m;if(e.fn=='INSTR')t.instr+=m;if(e.fn=='COP')t.cop+=m;t.night+=Math.min(m,e.night||0);t.ifr+=ifr;t.vfr+=m-ifr;if(XC(e))t.xc+=m;t.ldgD+=e.ldgD||0;t.ldgN+=e.ldgN||0});return t}
+const FNL={PIC:'PIC',DUAL:'Dual',COP:'Co-pilot',INSTR:'Instructor'};
+const LGGROUP={type:['Aircraft type',e=>e.kind=='fstd'?'FSTD '+(e.fstdType||''):e.type||'—'],reg:['Registration',e=>e.kind=='fstd'?'FSTD':e.reg||'—'],cls:['Class',e=>e.kind=='fstd'?'FSTD':e.cls||'SEP'],fn:['Pilot function',e=>e.kind=='fstd'?'FSTD':FNL[e.fn]||e.fn||'—'],year:['Year',e=>(e.date||'').slice(0,4)],month:['Month',e=>(e.date||'').slice(0,7)]};
+function lgGroup(list,by){const g=LGGROUP[by]||LGGROUP.type,m=new Map();list.forEach(e=>{const k=g[1](e);if(!m.has(k))m.set(k,[]);m.get(k).push(e)});
+ return[...m].map(([k,l])=>({k,t:lgAgg(l)})).sort((a,b)=>by=='year'||by=='month'?b.k.localeCompare(a.k):(b.t.tot+b.t.fstd)-(a.t.tot+a.t.fstd)||a.k.localeCompare(b.k))}
+let LGF={period:'all',from:'',to:'',type:'',reg:'',cls:'',fn:'',cond:'',by:'type',bf:true};
+const lgUnfiltered=f=>f.period=='all'&&!f.type&&!f.reg&&!f.cls&&!f.fn&&!f.cond;
+function lgTotalsData(now){const L=lgFilter(LOG.list,LGF,now),t=lgAgg(L),bfOn=LGF.bf&&lgUnfiltered(LGF);let bf=null;
+ if(bfOn){const B=lgTotals([],LOG.meta.bf);if(B.tot||B.ldgD||B.ldgN||B.fstd){bf=B;['tot','pic','dual','instr','cop','night','ifr','se','me','mp','ldgD','ldgN','fstd'].forEach(k=>t[k]+=B[k]);t.vfr+=Math.max(0,B.tot-B.ifr)}}
+ return{L,t,bf,groups:lgGroup(L,LGF.by)}}
+function totalsHtml(now){const D=lgTotalsData(now),t=D.t,o=(v,l,cur)=>'<option value="'+esc(v)+'"'+(v==cur?' selected':'')+'>'+esc(l)+'</option>',uniq=a=>[...new Set(a.filter(Boolean))].sort();
+ const fl=LOG.list.filter(e=>e.kind!='fstd'),types=uniq(fl.map(e=>e.type)),regs=uniq(fl.map(e=>String(e.reg||'').toUpperCase()));
+ const sel=(k,label,opts)=>'<label class="f"><span>'+label+'</span><select data-lf="'+k+'">'+opts+'</select></label>';
+ let h='<div class="card"><h3>Filter</h3><div class="fr">'+sel('period','Period',[['all','All time'],['90d','Last 90 days'],['12m','Last 12 months'],['24m','Last 24 months'],['ytd','This year'],['ly','Last year'],['custom','From – to']].map(x=>o(x[0],x[1],LGF.period)).join(''))
+  +(LGF.period=='custom'?'<label class="f"><span>From</span><input type="date" data-lf="from" value="'+esc(LGF.from)+'"></label><label class="f"><span>To</span><input type="date" data-lf="to" value="'+esc(LGF.to)+'"></label>':'')
+  +sel('type','Aircraft type',o('','All types',LGF.type)+types.map(x=>o(x,x,LGF.type)).join(''))+sel('reg','Registration',o('','All aircraft',LGF.reg)+regs.map(x=>o(x,x,LGF.reg)).join(''))
+  +sel('cls','Class',o('','All classes',LGF.cls)+['SEP','MEP','TMG','TYPE'].map(x=>o(x,x,LGF.cls)).join(''))+sel('fn','Pilot function',o('','All functions',LGF.fn)+Object.keys(FNL).map(x=>o(x,FNL[x],LGF.fn)).join(''))
+  +sel('cond','Category',Object.keys(LGCOND).map(x=>o(x,LGCOND[x],LGF.cond)).join(''))+sel('by','Group by',Object.keys(LGGROUP).map(x=>o(x,LGGROUP[x][0],LGF.by)).join(''))+'</div>'
+  +'<p class="sum lgbf" style="margin:6px 0 0"><label><input type="checkbox" data-lf="bf"'+(LGF.bf?' checked':'')+(lgUnfiltered(LGF)?'':' disabled')+'> Include brought forward totals</label>'+(lgUnfiltered(LGF)?'':' (only without filters)')+' · <button id="lfReset">Reset filters</button></p></div>';
+ const hi={instr:['dual','instr'],dual:['dual'],given:['instr'],night:['night'],ifr:['ifr'],vfr:['vfr'],xc:['xc'],pic:['pic'],fstd:['fstd']}[LGF.cond]||['tot'];
+ const tiles=[['tot','Total time',hm(t.tot)],['pic','PIC',hm(t.pic)],['dual','Dual received',hm(t.dual)],['instr','Instruction given',hm(t.instr)],['cop','Co-pilot',hm(t.cop)],['night','Night',hm(t.night)],['ifr','IFR',hm(t.ifr)],['vfr','VFR',hm(t.vfr)],['xc','Cross-country',hm(t.xc)],['se','Single-pilot SE',hm(t.se)],['me','Single-pilot ME',hm(t.me)],['mp','Multi-pilot',hm(t.mp)],['ldg','Landings day / night',t.ldgD+' / '+t.ldgN],['n','Flights',String(t.n)],['fstd','FSTD',hm(t.fstd)+(t.fstdN?' ('+t.fstdN+')':'')]];
+ h+='<div class="lgtiles">'+tiles.map(([k,l,v])=>'<div class="lgtile'+(hi.includes(k)?' hi':'')+'"><span>'+esc(l)+'</span><b>'+esc(v)+'</b></div>').join('')+'</div>';
+ h+='<p class="sum">'+D.L.length+' of '+LOG.list.length+' entries'+(D.bf?' · brought forward included: '+hm(D.bf.tot)+' total, '+(D.bf.ldgD+D.bf.ldgN)+' landings':'')+'.</p>';
+ if(D.groups.length){const c=v=>'<td>'+v+'</td>';h+='<div style="overflow-x:auto"><table class="lgt"><thead><tr><th>'+esc(LGGROUP[LGF.by][0])+'</th><th>Flights</th><th>Total</th><th>PIC</th><th>Dual</th><th>Instr.</th><th>Night</th><th>IFR</th><th>VFR</th><th>XC</th><th>Ldg day</th><th>Ldg night</th><th>FSTD</th></tr></thead><tbody>'
+  +D.groups.map(g=>{const x=g.t;return'<tr><td class="l">'+esc(g.k)+'</td>'+c(x.n+x.fstdN)+c(hmz(x.tot))+c(hmz(x.pic))+c(hmz(x.dual))+c(hmz(x.instr))+c(hmz(x.night))+c(hmz(x.ifr))+c(hmz(x.vfr))+c(hmz(x.xc))+c(x.ldgD||'')+c(x.ldgN||'')+c(hmz(x.fstd))+'</tr>'}).join('')+'</tbody></table></div>'}
+ else h+='<p class="sum">No entries match the filter.</p>';return h}
+
+/* ----- limits (EASA Part-FCL / Part-MED) ----- */
+const hasQ=re=>(LOG.quals||[]).some(q=>re.test(q.name||''));
+/* FCL.140.A: LAPL(A) only when in the last 24 months 12 h as PIC incl. 12 take-offs and landings, and refresher training of at least 1 h with an instructor */
+function lapl(list,now){const from=now-730*864e5;let pic=0,ldg=0,trn=0;list.forEach(e=>{if(e.kind=='fstd'||!['SEP','TMG'].includes(e.cls||'SEP'))return;const t=lgTime(e);if(t<from||t>now)return;
+ if(e.fn=='PIC'||e.fn=='INSTR'){pic+=e.tot||0;ldg+=(e.ldgD||0)+(e.ldgN||0)}if(e.fn=='DUAL'||e.trn)trn+=e.tot||0});return{from,pic,ldg,trn,ok:pic>=720&&ldg>=12&&trn>=60}}
+function limitsData(now){const M=LOG.meta,out=[],bar=(v,n,u,l)=>[l,v,n,u];
+ const cls=[...new Set(['SEP'].concat(LOG.list.filter(e=>e.kind!='fstd'&&lgTime(e)>now-90*864e5).map(e=>e.cls||'SEP')))];
+ cls.forEach(c=>{const r=recency(LOG.list,now,c);out.push({ref:'FCL.060(b)(1)',title:'Carrying passengers · '+c,text:'3 take-offs, approaches and landings in the preceding 90 days as sole manipulator of the controls in an aircraft of the same class or type.',
+  rows:[bar(r.n,3,String,'Take-offs and landings, last 90 days')],l:r.ok?0:2,pill:r.ok?'Current until '+ymd(r.until):'Not current'});
+  const nr=hasQ(/night/i);out.push({ref:'FCL.060(b)(2), FCL.810',title:'Carrying passengers at night · '+c,text:'As above, with at least 1 take-off, approach and landing at night in the preceding 90 days, unless you hold an instrument rating. Night flying needs a night rating (FCL.810) or an IR.',
+  rows:[bar(r.nN,1,String,'Night take-offs and landings, last 90 days')],l:r.nightOk&&(nr||hasQ(/\b(IR|BIR|EIR)\b/))?0:r.nightOk?1:2,pill:r.nightOk?'Current until '+ymd(r.nightUntil):'Not current',note:nr||hasQ(/\b(IR|BIR)\b/)?'':'No night rating or IR entered under Qualifications.'})});
+ const rv=reval(LOG.list,M.expSEP);out.push(rv?{ref:'FCL.740.A(b)(1)',title:'SEP class rating revalidation by experience',text:'Within the 12 months before expiry: 12 h in the class, incl. 6 h PIC, 12 take-offs and 12 landings, and a training flight of at least 1 h with an instructor; then sign-off by an instructor or examiner.',
+  rows:[bar(rv.tot,720,hm,'Flight time'),bar(rv.pic,360,hm,'PIC'),bar(rv.ldg,12,String,'Take-offs and landings'),[...bar(rv.trn?1:0,1,v=>v?'done':'open','Training flight ≥ 1 h with FI'),1]],l:rv.ok?0:expState(M.expSEP,now).l==2?2:1,pill:rv.ok?'Requirements met':expState(M.expSEP,now).l==2?'Rating expired':'In progress',note:'Window '+ymd(rv.start+60000)+' to '+ymd(rv.end)+'.'}
+  :{ref:'FCL.740.A(b)(1)',title:'SEP class rating revalidation by experience',text:'Enter the expiry date of your SEP class rating under Qualifications.',rows:[],l:null,pill:''});
+ if(hasQ(/LAPL/i)){const L=lapl(LOG.list,now);out.push({ref:'FCL.140.A',title:'LAPL(A) recency',text:'In the last 24 months as pilot of aeroplanes or TMG: 12 h as PIC including 12 take-offs and landings, and refresher training of at least 1 h with an instructor.',
+  rows:[bar(L.pic,720,hm,'PIC time, last 24 months'),bar(L.ldg,12,String,'Take-offs and landings as PIC'),bar(L.trn,60,hm,'Refresher training with instructor')],l:L.ok?0:2,pill:L.ok?'Privileges valid':'Not met'})}
+ [['MED.A.045','Medical certificate',M.expMED,'Class 2: 60 months until age 40, 24 months until 50, then 12 months. LAPL medical: 60 months until 40, then 24 months.'],['FCL.055','Language proficiency',M.expLPC,'Level 4: 4 years, level 5: 6 years, level 6: no expiry.']].forEach(([ref,t,d,x])=>{const e=expState(d,now);out.push({ref,title:t,text:x,rows:[],l:e?e.l:null,pill:expTxt(e),note:e?'':'Enter the expiry date under Qualifications.'})});
+ (LOG.quals||[]).filter(q=>q.exp).forEach(q=>{const e=expState(q.exp,now);if(e)out.push({ref:q.cat||'Qualification',title:q.name||'Qualification',text:q.num?'No. / issued by: '+q.num:'',rows:[],l:e.l,pill:expTxt(e)})});
+ return out}
+const expTxt=e=>e?(e.left<0?'Expired '+ymd(e.t):(e.l?'Expires ':'Valid until ')+ymd(e.t)+' · '+e.left+' days'):'';
+function limitsHtml(now){return'<div class="grid">'+limitsData(now).map(x=>'<div class="card lgcard"><p class="sum" style="margin:0">'+esc(x.ref)+'</p><h3>'+esc(x.title)+'</h3>'
+ +(x.l!=null?'<p style="margin:0 0 6px">'+pillL(x.l,x.pill)+'</p>':'')
+ +x.rows.map(([l,v,n,u,one])=>'<div class="lgbar"><span>'+esc(l)+'</span><b>'+esc(u(v))+(one?'':' / '+esc(u(n)))+'</b><i><em style="width:'+Math.min(100,Math.round(100*v/n))+'%" class="'+(v>=n?'ok':'')+'"></em></i></div>').join('')
+ +(x.text?'<p class="sum">'+esc(x.text)+'</p>':'')+(x.note?'<p class="sum"><b>'+esc(x.note)+'</b></p>':'')+'</div>').join('')+'</div><p class="sum">Part-FCL has no flight and duty time limits for private flights; those apply to commercial operators (ORO.FTL). Check your licence and the current regulation for the binding requirements.</p>'}
+
+/* ----- registers: qualifications, pilots, aircraft, own airfields ----- */
+const QUALN=['PPL(A)','LAPL(A)','CPL(A)','ATPL(A)','SEP (land)','MEP (land)','TMG','Night rating','IR(A)','BIR','EIR','Aerobatic rating','Banner towing','Sailplane towing','Mountain rating','FI(A)','CRI','IRI','FE(A)','Medical class 1','Medical class 2','LAPL medical','English language proficiency','BZF I','BZF II','AZF'];
+const REG={
+ quals:{one:'qualification',need:'name',fields:[['cat','Category','select',['Licence','Class or type rating','Additional rating','Instructor or examiner certificate','Medical','Language proficiency','Radio licence','Other']],['name','Name','text','dlQual'],['num','Number / issued by','text'],['issued','Issued','date'],['exp','Valid until','date'],['rmk','Remarks','text']]},
+ pilots:{one:'pilot',need:'name',fields:[['name','Name','text'],['role','Role','select',['Pilot','Instructor','Examiner','Passenger','Other']],['lic','Licence number','text'],['email','E-mail','email'],['phone','Phone','tel'],['rmk','Remarks','text']]},
+ aircraft:{one:'aircraft',need:'reg',fields:[['reg','Registration','text'],['type','Type (ICAO code or name)','text'],['mfr','Manufacturer and model','text'],['cls','Class / type','select',['SEP','MEP','TMG','TYPE']],['mode','Operation','select',['SE','ME','MP']],['rmk','Remarks','text']]},
+ fields:{one:'airfield',need:'code',fields:[['code','Code (ICAO or own)','text'],['name','Name','text'],['lat','Latitude (decimal °)','text'],['lon','Longitude (decimal °)','text'],['elev','Elevation ft','text'],['country','Country (ISO)','text'],['rmk','Remarks','text']]}};
+const REGEDIT={};
+const regId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+function regFormHtml(k){const R=REG[k];return'<div class="card" id="rg_'+k+'"><h3 id="rgT_'+k+'">Add '+R.one+'</h3><div class="fr">'+R.fields.map(([f,l,t,x])=>'<label class="f"><span>'+esc(l)+'</span>'+(t=='select'?'<select id="rg_'+k+'_'+f+'">'+x.map(v=>'<option>'+esc(v)+'</option>').join('')+'</select>':'<input id="rg_'+k+'_'+f+'" type="'+(t=='date'||t=='email'||t=='tel'?t:'text')+'" autocomplete="off"'+(x?' list="'+x+'"':'')+'>')+'</label>').join('')+'</div>'
+ +'<p><button class="pri" data-rgsave="'+k+'">Save</button> <button data-rgnew="'+k+'">Clear</button> <span class="sum" id="rgM_'+k+'"></span></p></div>'}
+function regRead(k){const R=REG[k],o={id:REGEDIT[k]||''};R.fields.forEach(([f])=>o[f]=$('rg_'+k+'_'+f).value.trim());if(!o[R.need])throw new Error('enter the '+R.fields.find(x=>x[0]==R.need)[1].toLowerCase());
+ if(k=='aircraft')o.reg=o.reg.toUpperCase();if(k=='fields'){o.code=o.code.toUpperCase();['lat','lon'].forEach(c=>{if(o[c]&&!isFinite(parseFloat(o[c].replace(',','.'))))throw new Error(c=='lat'?'latitude must be a number':'longitude must be a number');o[c]=o[c]?String(parseFloat(o[c].replace(',','.'))):''})}
+ const dup=LOG[k].find(x=>x.id!=o.id&&String(x[R.need]).toUpperCase()==String(o[R.need]).toUpperCase()&&k!='quals');if(dup)throw new Error(o[R.need]+' is already in the list');return o}
+function regSave(k,o){if(!o.id)o.id=regId();const L=LOG[k],i=L.findIndex(x=>x.id==o.id);if(i<0)L.push(o);else L[i]=o;saveL();renderLog();return o}
+function regDelete(k,id){LOG[k]=LOG[k].filter(x=>x.id!=id);saveL();renderLog()}
+function regFill(k,o){REGEDIT[k]=o&&o.id||null;REG[k].fields.forEach(([f,,t,x])=>{$('rg_'+k+'_'+f).value=o?o[f]??'':t=='select'?x[0]:''});$('rgT_'+k).textContent=(o&&o.id?'Edit ':'Add ')+REG[k].one;$('rgM_'+k).textContent=''}
+/* pilots and aircraft found in the flights but not in the lists */
+function regFromLog(k){const n0=LOG[k].length;if(k=='aircraft'){lgSorted().reverse().forEach(e=>{const r=String(e.reg||'').toUpperCase();if(e.kind=='fstd'||!r||LOG.aircraft.some(a=>a.reg==r))return;LOG.aircraft.push({id:regId(),reg:r,type:e.type||'',mfr:'',cls:e.cls||'SEP',mode:e.mode||'SE',rmk:''})})}
+ else{const self=fold(LOG.meta.self||'SELF');LOG.list.forEach(e=>{const p=String(e.pic||'').trim();if(e.kind=='fstd'||!p||fold(p)==self||fold(p)=='self'||LOG.pilots.some(x=>fold(x.name)==fold(p)))return;LOG.pilots.push({id:regId(),name:p,role:e.fn=='DUAL'?'Instructor':'Pilot',lic:'',email:'',phone:'',rmk:''})})}
+ const n=LOG[k].length-n0;if(n){saveL();renderLog()}return n}
+function regStats(match){let n=0,tot=0,ldg=0,last='';LOG.list.forEach(e=>{if(e.kind=='fstd'||!match(e))return;n++;tot+=e.tot||0;ldg+=(e.ldgD||0)+(e.ldgN||0);if(e.date>last)last=e.date});return{n,tot,ldg,last}}
+function regTableHtml(k,now){const L=LOG[k],ed=x=>'<td><button data-rged="'+k+'|'+esc(x.id)+'">Edit</button> <button data-rgdel="'+k+'|'+esc(x.id)+'">Delete</button></td>',c=v=>'<td>'+esc(v??'')+'</td>',cl=v=>'<td class="l">'+esc(v??'')+'</td>';
+ if(!L.length)return'<p class="sum">None yet.</p>';let h,rows;
+ if(k=='quals'){h=['Category','Name','Number / issued by','Issued','Valid until','Remarks',''];rows=L.slice().sort((a,b)=>(a.cat||'').localeCompare(b.cat||'')||(a.name||'').localeCompare(b.name||'')).map(q=>{const e=expState(q.exp,now);return'<tr>'+cl(q.cat)+cl(q.name)+cl(q.num)+c(q.issued)+'<td>'+(e?pillL(e.l,q.exp+(e.left<0?' expired':' · '+e.left+' d')):'<span class="sum">no expiry</span>')+'</td>'+cl(q.rmk)+ed(q)+'</tr>'})}
+ else if(k=='pilots'){h=['Name','Role','Licence','E-mail','Phone','Flights (as PIC name)','Time','Last flight',''];rows=L.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(p=>{const s=regStats(e=>fold(e.pic)==fold(p.name));return'<tr>'+cl(p.name)+c(p.role)+c(p.lic)+cl(p.email)+c(p.phone)+c(s.n||'')+c(hmz(s.tot))+c(s.last)+ed(p)+'</tr>'})}
+ else if(k=='aircraft'){h=['Registration','Type','Manufacturer and model','Class','Operation','Flights','Time','Landings','Last flight',''];rows=L.slice().sort((a,b)=>a.reg.localeCompare(b.reg)).map(a=>{const s=regStats(e=>String(e.reg||'').toUpperCase()==a.reg);return'<tr>'+c(a.reg)+c(a.type)+cl(a.mfr)+c(a.cls)+c(a.mode)+c(s.n||'')+c(hmz(s.tot))+c(s.ldg||'')+c(s.last)+ed(a)+'</tr>'})}
+ else{h=['Code','Name','Lat','Lon','Elevation ft','Country','Remarks',''];rows=L.slice().sort((a,b)=>a.code.localeCompare(b.code)).map(f=>'<tr>'+c(f.code)+cl(f.name)+c(f.lat)+c(f.lon)+c(f.elev)+c(f.country)+cl(f.rmk)+ed(f)+'</tr>')}
+ return'<div style="overflow-x:auto"><table class="lgt"><thead><tr>'+h.map(x=>'<th>'+esc(x)+'</th>').join('')+'</tr></thead><tbody>'+rows.join('')+'</tbody></table></div>'}
+const AFT={l:'large',m:'medium',s:'small',w:'seaplane'};
+function afStatus(){return AFST=='ok'?'Database: '+(AFDB.length).toLocaleString('en')+' aerodromes from OurAirports'+(AFBUILT?' ('+AFBUILT+')':'')+', plus your own airfields.':AFST=='loading'?'Loading the airfield database …':AFST=='failed'?'The airfield database could not be loaded (it needs the app served from a web address, not opened as a file). Search uses the aerodromes built into the app.':'Search uses the aerodromes built into the app.'}
+function afResHtml(q){const R=afSearch(q),V=new Map(afVisits(LOG.list).map(v=>[v.code,v]));if(String(q||'').trim().length<2)return'<p class="sum">Type at least 2 characters: ICAO code, name or town.</p>';if(!R.length)return'<p class="sum">Nothing found. Add the airfield below as your own.</p>';
+ const c=v=>'<td>'+esc(v??'')+'</td>';return'<div style="overflow-x:auto"><table class="lgt"><thead><tr><th>Code</th><th>Name</th><th>Town</th><th>Country</th><th>Elevation ft</th><th>Type</th><th>Lat / lon</th><th>Visits</th></tr></thead><tbody>'
+ +R.map(x=>{const v=V.get(x.code);return'<tr>'+c(x.code)+'<td class="l">'+esc(x.name)+'</td><td class="l">'+esc(x.city)+'</td>'+c(x.country)+c(x.elev)+c(x.src=='own'?'own':AFT[x.type]||'')+c((+x.lat).toFixed(4)+' / '+(+x.lon).toFixed(4))+c(v?v.dep+v.arr:'')+'</tr>'}).join('')+'</tbody></table></div>'}
+function afVisitedHtml(){const V=afVisits(LOG.list);if(!V.length)return'<p class="sum">No flights yet.</p>';const c=v=>'<td>'+esc(v??'')+'</td>';
+ return'<div style="overflow-x:auto"><table class="lgt"><thead><tr><th>Code</th><th>Name</th><th>Country</th><th>Departures</th><th>Arrivals</th><th>First visit</th><th>Last visit</th></tr></thead><tbody>'+V.map(v=>{const a=afGet(v.code);return'<tr>'+c(v.code)+'<td class="l">'+esc(a?a.name:'not in the database')+'</td>'+c(a?a.country:'')+c(v.dep)+c(v.arr)+c(v.first)+c(v.last)+'</tr>'}).join('')+'</tbody></table></div>'}
+/* suggestions in the flight form */
+function lgLists(){const opt=a=>[...new Set(a.filter(Boolean))].map(v=>'<option value="'+esc(v)+'">').join('');
+ $('dlReg').innerHTML=opt(LOG.aircraft.map(a=>a.reg));$('dlPilot').innerHTML=opt([LOG.meta.self||'SELF'].concat(LOG.pilots.map(p=>p.name)));
+ $('dlAf').innerHTML=opt(LOG.fields.map(f=>String(f.code).toUpperCase()).concat(afVisits(LOG.list).map(v=>v.code)));$('dlQual').innerHTML=opt(QUALN)}
+/* choosing a known registration fills type, class and operation */
+function lgRegFill(){const r=$('lg_reg').value.trim().toUpperCase(),a=LOG.aircraft.find(x=>x.reg==r);if(!a)return false;if(a.type)$('lg_type').value=a.type;$('lg_cls').value=a.cls||'SEP';$('lg_mode').value=a.mode||'SE';return true}
+function lgTabsShow(){document.querySelectorAll('.lgpane').forEach(p=>p.hidden=p.dataset.tab!=LGTAB);document.querySelectorAll('#lgTabs a').forEach(a=>{const on=a.dataset.tab==LGTAB;a.classList.toggle('on',on);a.toggleAttribute('aria-current',on)})}
+function renderLogSections(now){$('lgTotals').innerHTML=totalsHtml(now);$('lgLimits').innerHTML=limitsHtml(now);['quals','pilots','aircraft','fields'].forEach(k=>$('rgL_'+k).innerHTML=regTableHtml(k,now));
+ $('afStat').textContent=afStatus();$('afVisited').innerHTML=afVisitedHtml();if($('af_q').value)$('afRes').innerHTML=afResHtml($('af_q').value);lgLists();lgTabsShow()}
 function renderLog(){if(!$('lgStat'))return;$('lgStat').innerHTML=lgStatHtml(Date.now());$('lgTable').innerHTML=lgTableHtml();
- document.querySelectorAll('[data-lm]').forEach(el=>{if(document.activeElement!==el)el.value=LOG.meta[el.dataset.lm]??''});document.querySelectorAll('[data-lb]').forEach(el=>{if(document.activeElement!==el)el.value=(LOG.meta.bf||{})[el.dataset.lb]??''})}
+ document.querySelectorAll('[data-lm]').forEach(el=>{if(document.activeElement!==el)el.value=LOG.meta[el.dataset.lm]??''});document.querySelectorAll('[data-lb]').forEach(el=>{if(document.activeElement!==el)el.value=(LOG.meta.bf||{})[el.dataset.lb]??''});renderLogSections(Date.now())}
 const nTime=s=>s=='PERM'?'PERM':s?s.slice(4,6)+'/'+s.slice(2,4)+' '+s.slice(6,8)+':'+s.slice(8,10)+'Z':'';
 const hl=s=>esc(s).replace(/\b(CLSD|CLOSED|U\/S|UNSERVICEABLE|NOT AVBL|UNAVBL|WIP|ACT)\b/g,'<mark class="x">$1</mark>').replace(/\b(RWY|TWY|ILS|LOC|GP|VOR|DME|NDB|RNAV|RNP|GNSS|GPS|OBST|CRANE|ED-R|TRA|TMZ|RMZ|PJE|PAPI|LGT)\b/g,'<mark>$1</mark>');
 
@@ -1276,7 +1430,7 @@ function sheetText(){
 
 /* ---------- Views, events ---------- */
 const SHARE_RE=/^#b-([a-z0-9]{6,16})$/;
-function route(){const s=location.hash=='#settings',a=location.hash=='#account',g=location.hash=='#logbook';document.body.classList.toggle('set',s);document.body.classList.toggle('acc',a);document.body.classList.toggle('lgb',g);$('navSet').classList.toggle('on',s);$('navAcc').classList.toggle('on',a);$('navLog').classList.toggle('on',g);$('navBrf').classList.toggle('on',!s&&!a&&!g);$('navBrf').toggleAttribute('aria-current',!s&&!a&&!g);if(a||g)window.scrollTo(0,0);if(g)renderLog();if(s)window.scrollTo(0,0);const m=location.hash.match(SHARE_RE);if(m&&SHARED!==m[1])openShared(m[1])}
+function route(){const s=location.hash=='#settings',a=location.hash=='#account',g=/^#logbook(\/[a-z]+)?$/.test(location.hash);if(g){const t=location.hash.split('/')[1]||'flights';LGTAB=LTABS.some(x=>x[0]==t)?t:'flights';afLoad()}document.body.classList.toggle('set',s);document.body.classList.toggle('acc',a);document.body.classList.toggle('lgb',g);$('navSet').classList.toggle('on',s);$('navAcc').classList.toggle('on',a);$('navLog').classList.toggle('on',g);$('navBrf').classList.toggle('on',!s&&!a&&!g);$('navBrf').toggleAttribute('aria-current',!s&&!a&&!g);if(a||g)window.scrollTo(0,0);if(g)renderLog();if(g&&!s)lgTabsShow();if(s)window.scrollTo(0,0);const m=location.hash.match(SHARE_RE);if(m&&SHARED!==m[1])openShared(m[1])}
 function clean(s){
  if(!['VFR','IFR'].includes(s.rules))s.rules='VFR';if(!['delpa','own'].includes(s.ac))s.ac='delpa';if(!['55','65','75'].includes(String(s.f_pwr)))s.f_pwr='65';
  s.nhide=s.nhide&&typeof s.nhide=='object'?s.nhide:{};s.chk=s.chk&&typeof s.chk=='object'?s.chk:{};
@@ -1363,6 +1517,19 @@ $('flList').addEventListener('click',e=>{const o=e.target.closest('[data-fo]'),d
  if(o)accRun('flMsg',async()=>{await openFlight(o.dataset.fo);return''})();
  if(d){if(d.dataset.armed){accRun('flMsg',async()=>{await deleteFlight(d.dataset.fd);return'Deleted.'})()}else{d.dataset.armed='1';d.textContent='Sure?';setTimeout(()=>{delete d.dataset.armed;d.textContent='Delete'},4000)}}});
 $('a_chpw').addEventListener('click',accRun('pwMsg',async()=>{await changePw($('a_pw0').value,$('a_pw1').value);$('a_pw0').value=$('a_pw1').value='';return'Password changed. Other devices are signed out.'}));
+document.querySelectorAll('[data-rgform]').forEach(d=>{d.outerHTML=regFormHtml(d.dataset.rgform)});
+/* total hours filters */
+$('lgTotals').addEventListener('change',e=>{const k=e.target.dataset.lf;if(!k)return;LGF[k]=e.target.type=='checkbox'?e.target.checked:e.target.value;$('lgTotals').innerHTML=totalsHtml(Date.now())});
+$('lgTotals').addEventListener('click',e=>{if(e.target.id=='lfReset'){LGF={period:'all',from:'',to:'',type:'',reg:'',cls:'',fn:'',cond:'',by:LGF.by,bf:true};$('lgTotals').innerHTML=totalsHtml(Date.now())}});
+/* registers: save, clear, edit, delete, add from the flights */
+$('logbook').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(d.rgsave){const k=d.rgsave;try{const o=regSave(k,regRead(k));regFill(k,null);$('rgM_'+k).textContent='Saved: '+o[REG[k].need]+'.';render()}catch(err){$('rgM_'+k).textContent=String(err.message).replace(/^./,c=>c.toUpperCase())+'.'}}
+ else if(d.rgnew)regFill(d.rgnew,null);
+ else if(d.rged){const [k,id]=d.rged.split('|'),o=LOG[k].find(x=>x.id==id);if(o){regFill(k,o);$('rg_'+k).scrollIntoView({behavior:'smooth',block:'nearest'})}}
+ else if(d.rgdel){if(!b.dataset.armed){b.dataset.armed='1';b.textContent='Sure?';setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.textContent='Delete'}},4000);return}const [k,id]=d.rgdel.split('|');if(REGEDIT[k]==id)regFill(k,null);regDelete(k,id);render()}
+ else if(d.rgfromlog){const k=d.rgfromlog,n=regFromLog(k);$('rgF_'+k).textContent=n?n+' added.':'Nothing new in the flights.'}});
+$('af_q').addEventListener('input',()=>{$('afRes').innerHTML=afResHtml($('af_q').value)});
+$('lg_reg').addEventListener('change',()=>{if(!LGEDIT)lgRegFill()});
 $('lgNew').addEventListener('click',()=>lgOpen());$('lgFstdNew').addEventListener('click',()=>lgOpen({kind:'fstd'}));$('lgPlan').addEventListener('click',()=>{lgOpen(lgFromPlan())});
 $('lgCancel').addEventListener('click',()=>{$('lgForm').hidden=true;LGEDIT=null});
 ['date','dep','arr','off','on'].forEach(k=>$('lg_'+k).addEventListener('input',lgAuto));$('lg_auto').addEventListener('change',lgAuto);
@@ -1377,7 +1544,7 @@ function impLoad(txt){const m=$('impMsg');IMP=null;$('lgImpRes').innerHTML='';
   const P=impParse(txt);if(!P.data.length)throw new Error('no rows found');if(P.map.date<0)P.open=true;IMP=P;m.textContent='';impRender()}
  catch(e){m.textContent=String(e.message).replace(/^./,c=>c.toUpperCase())+'.'}}
 /* UTF-8 first; files from Windows apps are often Windows-1252 */
-$('imp_file').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;const b=await f.arrayBuffer();let t=new TextDecoder('utf-8').decode(b);if(t.includes('�'))t=new TextDecoder('windows-1252').decode(b);impLoad(t);e.target.value=''});
+$('imp_file').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;const b=await f.arrayBuffer();let t=new TextDecoder('utf-8').decode(b);if(t.includes('\uFFFD'))t=new TextDecoder('windows-1252').decode(b);impLoad(t);e.target.value=''});
 $('imp_read').addEventListener('click',()=>impLoad($('imp_txt').value));
 $('lgImpRes').addEventListener('change',e=>{const t=e.target;if(!IMP)return;if(t.dataset.imp){IMP.map[t.dataset.imp]=+t.value;IMP.open=true}else if(t.id=='imp_df')IMP.dfmt=t.value;else if(t.id=='imp_tf')IMP.tfmt=t.value;else return;impRender()});
 $('lgImpRes').addEventListener('toggle',e=>{if(IMP&&e.target.id=='imp_det')IMP.open=e.target.open},true);
@@ -1394,7 +1561,7 @@ twoStep($('a_del'),'Delete account',accRun('pwMsg',async()=>{if(!$('a_pw0').valu
 /* Test hook for tests.html: read access to state and the calculation functions */
 window.__wnpfa={get S(){return S},set S(v){S=v},get PS(){return PS},set PS(v){PS=v},get AP(){return AP},
  DEF,SDEF,DELPA,CH,CR,chartFull,parseMetar,parseTaf,catOf,apCat,evalWx,minima,fuel,wb,inPoly,perf,sunEl,nightInfo,
- fplText,fplNeed,pilotCheck,acoaGen,splitN,catN,nGroups,firAuto,firList,qPos,nWhy,segNM,applyWx,applyNotams,loadNotams,loadWx,lvlFor,brg,aloftUrl,aloftParse,aloftWind,loadAloft,get CONN(){return CONN},set CONN(v){CONN=v},get ACCT(){return ACCT},set ACCT(v){ACCT=v;saveA()},get FLIGHTS(){return FLIGHTS},get LOG(){return LOG},set LOG(v){LOG=v},pMin,blockMin,utcAt,nightCalc,lgTotals,recency,reval,expState,lgCsv,csvRows,impParse,impDate,impClock,impDur,impRow,impBuild,impApply,lgKey,lgBackup,lgRestore,impLoad,get IMP(){return IMP},lgPrintHtml,lgFromPlan,lgOpen,lgRead,lgSave,lgDelete,renderLog,pilotCheck,clearSync(){clearTimeout(SYNC.timer);SYNC.dirty={}},deriveKey,encConn,decConn,signIn,pull,flushSync,markLocal,signOut,saveFlightAs,openFlight,deleteFlight,changePw,deleteAccount,renderAcc,rwyEnds,autoRwy,clean,acFind,render,sheetText};
+ fplText,fplNeed,pilotCheck,acoaGen,splitN,catN,nGroups,firAuto,firList,qPos,nWhy,segNM,applyWx,applyNotams,loadNotams,loadWx,lvlFor,brg,aloftUrl,aloftParse,aloftWind,loadAloft,get CONN(){return CONN},set CONN(v){CONN=v},get ACCT(){return ACCT},set ACCT(v){ACCT=v;saveA()},get FLIGHTS(){return FLIGHTS},get LOG(){return LOG},set LOG(v){LOG=normLog(v)},pMin,blockMin,utcAt,nightCalc,lgTotals,recency,reval,expState,lgCsv,normLog,afIndex,afGet,afSearch,afVisits,lgPeriod,lgFilter,lgAgg,lgGroup,lgTotalsData,lapl,limitsData,regRead,regSave,regDelete,regFill,regFromLog,lgRegFill,get LGF(){return LGF},set LGF(v){LGF=v},get LGTAB(){return LGTAB},csvRows,impParse,impDate,impClock,impDur,impRow,impBuild,impApply,lgKey,lgBackup,lgRestore,impLoad,get IMP(){return IMP},lgPrintHtml,lgFromPlan,lgOpen,lgRead,lgSave,lgDelete,renderLog,pilotCheck,clearSync(){clearTimeout(SYNC.timer);SYNC.dirty={}},deriveKey,encConn,decConn,signIn,pull,flushSync,markLocal,signOut,saveFlightAs,openFlight,deleteFlight,changePw,deleteAccount,renderAcc,rwyEnds,autoRwy,clean,acFind,render,sheetText};
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
 }
 </script>
