@@ -594,6 +594,27 @@ describe('Save confirmation and database idents',()=>{
   const V=FD.getElementById('afVisited');V.querySelector('[data-afmapin]').value='DE-0280';V.querySelector('[data-afmap]').click();eq(W.LOG.list[0].arr,'DE-0280');
   eq(FD.getElementById('ntfT').textContent,'Airfield assigned');has(FD.getElementById('ntfS').textContent,'XBM → DE-0280 (Bad Marienberg Airfield)');W.notifyClose();W.afIndex([],'');FD.defaultView.location.hash=''});
 });
+describe('Pilot checklist verified from the logbook',()=>{
+ const F=(d,o)=>Object.assign({id:Math.random().toString(36).slice(2),kind:'flight',date:d,dep:'EDDS',arr:'EDNY',off:'09:00',reg:'D-ELPA',type:'P28A',cls:'SEP',mode:'SE',tot:60,fn:'PIC',pic:'SELF',ldgD:1,ldgN:0},o);
+ const good=()=>{W.LOG.meta=Object.assign(W.LOG.meta,{self:'Max Pilot',expSEP:'2027-06-30',expMED:'2027-03-31',expMED1:'',expLPC:'',expIR:''});W.LOG.quals=[{id:'l',cat:'Licence',name:'ATPL(A)'},{id:'e',cat:'Language proficiency',name:'English language proficiency',lvl:'6'}];
+  W.LOG.list=[F('2026-11-20'),F('2026-11-25'),F('2026-12-01',{ldgN:1,ldgD:0,night:30})];W.S.pic='';W.S.chk={}};
+ test('All valid: licence, recent experience and night recency are ticked and leave the open items',()=>{good();W.S.light='night';
+  eq(['lic','rec','recn'].map(k=>W.ckAuto(k).ok),[true,true,true]);ok(['lic','rec','recn'].every(W.ckDone),'not ticked');
+  const o=W.ckOpen('B').join('|');ok(!/Licence|Recent experience|passengers at night/.test(o),'still open: '+o);has(W.ckAuto('lic').t,'ATPL(A)');has(W.ckAuto('rec').t,'3 in the last 90 days');
+  W.render();const li=FD.querySelector('#chkB [data-ck="lic"]');ok(li.checked&&li.disabled,'checkbox not ticked and locked');has(li.parentNode.textContent,'✓ Logbook:')});
+ test('Expired or missing data keep the item open with the reason',()=>{good();W.LOG.meta.expMED='2026-11-30';let a=W.ckAuto('lic');eq(a.ok,false);has(a.t,'medical expired on 2026-11-30');ok(W.ckOpen('B').some(x=>/Licence/.test(x)),'not open');
+  good();W.LOG.quals=[];a=W.ckAuto('lic');eq(a.ok,null);has(a.t,'licence not entered');ok(!W.ckDone('lic'),'ticked without data');
+  good();W.LOG.list=[F('2026-11-20')];a=W.ckAuto('rec');eq(a.ok,false);has(a.t,'only 1 in the last 90 days');
+  good();W.LOG.list=[];eq(W.ckAuto('rec').ok,null);
+  good();W.LOG.meta.expSEP='';eq(W.ckAuto('lic').ok,null);has(W.ckAuto('lic').t,'SEP not entered')});
+ test('Medical class 1 counts; IR item from the IR expiry; night recency not needed with a valid IR',()=>{good();W.LOG.meta.expMED='2025-01-01';W.LOG.meta.expMED1='2027-01-31';eq(W.ckAuto('lic').ok,true);
+  W.LOG.meta.expIR='2027-02-28';eq(W.ckAuto('irv').ok,true);W.LOG.list=W.LOG.list.slice(0,2).concat([F('2026-11-30')]);eq(W.ckAuto('recn').ok,true);has(W.ckAuto('recn').t,'valid IR');
+  W.LOG.meta.expIR='2026-11-01';eq(W.ckAuto('irv').ok,false)});
+ test('Not ticked when someone else is PIC; a manual tick still counts',()=>{good();W.S.pic='Other Pilot';eq(W.ckAuto('lic'),null);ok(!W.ckDone('lic'),'ticked for another PIC');
+  W.S.pic='max pilot';eq(W.ckAuto('lic').ok,true);W.S.pic='Other Pilot';W.S.chk.lic=true;ok(W.ckDone('lic'),'manual tick ignored');W.S.pic=''});
+ test('Briefing open items and the record show the verification',()=>{good();W.render();const h=FD.getElementById('sheet').innerHTML;ok(!/Open: Licence, class rating/.test(h),'licence still open in the briefing');W.S.chk={};
+  W.LOG.meta.expMED='2026-11-30';W.render();has(FD.getElementById('sheet').textContent,'Licence, class rating and medical valid')});
+});
 describe('Account gate',()=>{
  test('The sign-in is required only where the account server accepts the page',()=>{eq(['timmsch.github.io','localhost','127.0.0.1','abc.claudeusercontent.com','claude.ai',''].map(W.accHost),[true,true,true,false,false,false])});
  test('Without an account only the sign-in page is open; the navigation shows just the account icon',()=>{
