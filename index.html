@@ -121,9 +121,9 @@ mark.x{background:color-mix(in srgb,var(--bad) 28%,transparent)}
 .rwy{position:relative;height:46px;background:#3a3f46;border-radius:4px;margin:12px 0 6px;overflow:hidden}
 .rwy .fill{position:absolute;left:0;top:0;bottom:0;background:color-mix(in srgb,var(--ok) 70%,transparent)}
 .rwy.over .fill{background:color-mix(in srgb,var(--bad) 80%,transparent)}
-.rwy .keys{position:absolute;left:6px;top:8px;bottom:8px;width:26px;background:repeating-linear-gradient(#fff 0 3px,transparent 3px 6px)}
-.rwy .cl{position:absolute;left:40px;right:8px;top:22px;height:2px;background:repeating-linear-gradient(90deg,#fff 0 18px,transparent 18px 32px)}
-.rwy .lab{position:absolute;right:10px;top:12px;color:#fff;font:600 15px Barlow,sans-serif}
+.rwy .keys{position:absolute;left:6px;top:8px;bottom:8px;width:26px;background:repeating-linear-gradient(#fff 0 3px,transparent 3px 6px)}.rwy .keys.end{left:auto;right:6px}
+.rwy .rl{position:absolute;left:40px;right:44px;top:0;bottom:0;display:flex;align-items:center;gap:12px}.rwy .cl{flex:1;height:2px;background:repeating-linear-gradient(90deg,#fff 0 18px,transparent 18px 32px)}
+.rwy .lab{position:relative;color:#fff;font:600 15px Barlow,sans-serif;white-space:nowrap}
 .sum{font-size:14px;color:var(--mut)}.sum.warn{color:var(--ink);border-left:4px solid var(--warn);padding-left:8px}
 .tank{display:flex;height:54px;border-radius:8px;overflow:hidden;background:var(--bg);border:1px solid var(--line);position:relative;margin:14px 0 30px}
 .tank div{height:100%}
@@ -159,7 +159,15 @@ body.set header .wrap>:not(.top),body.acc header .wrap>:not(.top),body.lgb heade
 .lgt{border-collapse:collapse;font-size:13px;white-space:nowrap;min-width:100%}.lgt th,.lgt td{border:1px solid var(--line);padding:4px 6px;text-align:center;vertical-align:middle}.lgt td.l{text-align:left}.lgt thead th{font-weight:600;background:var(--bg)}.lgt tr.sum td{font-weight:700;background:var(--bg)}.lgt tbody tr[data-lg]{cursor:pointer}.lgt tbody tr[data-lg]:hover td{background:var(--bg)}
 .lgcard .big2{font-size:28px;font-weight:700;margin:2px 0}.pill.ok{background:#16a34a;color:#fff}.pill.warn{background:#eab308;color:#111}.pill.bad{background:#dc2626;color:#fff}
 #lgPrintArea{display:none}
-@media print{@page{size:A4 landscape;margin:8mm}body.printlog>*{display:none!important}body.printlog #lgPrintArea{display:block!important}#lgPrintArea .pg{page-break-after:always}#lgPrintArea .lgt{font-size:8pt;width:100%}#lgPrintArea h4{margin:0 0 4px;font:600 10pt sans-serif}}
+@media print{body.printlog>*,body.printbrf>*{display:none!important}body.printbrf #brfPrintArea{display:block!important}
+ :root:root:root{color-scheme:light;--bg:#fff;--ink:#111418;--mut:#56606b;--line:#d7dde3;--panel:#f2f4f6;--in:#fff;--acc:#1f5fd6}
+ body{-webkit-print-color-adjust:exact;print-color-adjust:exact;background:#fff}
+ #brfPrintArea .sheet{border:0;box-shadow:none;padding:0;max-width:none;font-size:11pt}
+ #brfPrintArea .sheet h3{break-after:avoid;page-break-after:avoid}
+ #brfPrintArea .sheet pre,#brfPrintArea .sheet tr,#brfPrintArea .sheet .hdr,#brfPrintArea .sheet .sign,#brfPrintArea .sheet li{break-inside:avoid;page-break-inside:avoid}
+ #brfPrintArea .scroll{overflow:visible}}
+#brfPrintArea{display:none}
+@media print{body.printlog #lgPrintArea{display:block!important}#lgPrintArea .pg{page-break-after:always}#lgPrintArea .lgt{font-size:8pt;width:100%}#lgPrintArea h4{margin:0 0 4px;font:600 10pt sans-serif}}
 .fl{list-style:none;margin:0;padding:0}.fl li{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--line)}.fl li span{flex:1 1 12em}
 body:not(.set) #settings{display:none}
 .toast{font-size:14px;color:var(--ok);margin-left:8px}
@@ -312,6 +320,7 @@ header .acl li span{color:inherit;font-size:15px}
  <div class="share" id="shareBox" hidden><input id="shareUrl" readonly aria-label="Share link"><button id="shareCopy">Copy link</button></div>
  <p class="sum" id="shareNote">The link opens this briefing for anyone you have shared this page with on claude.ai. It is a snapshot: later edits need a new link.</p>
  <article class="sheet" id="sheet"></article>
+ <div class="share" style="margin-top:16px"><button class="pri" id="printBrf">Print / save as PDF</button><span class="sum">Opens the print dialog with the briefing only, in A4 portrait. Choose "Save as PDF" (iPhone and iPad: share the preview, then "Save to Files").</span></div>
  <p class="foot" style="margin-top:22px">Planning aid, not an approved flight-planning system. The flight manual, the AIP and official weather and NOTAM sources prevail. Chart values for D-ELPA were read from the scanned POH and reproduce its worked examples within about 2 %. Your entries stay in this browser only. <button id="reset">Clear flight data</button></p>
 </div></section>
 </main>
@@ -366,6 +375,8 @@ header .acl li span{color:inherit;font-size:15px}
  <datalist id="dlReg"></datalist><datalist id="dlPilot"></datalist><datalist id="dlAf"></datalist><datalist id="dlQual"></datalist>
 </div></section>
 <div id="lgPrintArea"></div>
+<div id="brfPrintArea"></div>
+<style id="pgCss"></style>
 
 <section id="account" class="band"><div class="wrap">
  <div class="sh"><span class="big" style="font-size:40px">U</span><div><h2>Account</h2><p>The briefing, the logbook and the settings are available once you are signed in. Your account keeps the settings, the current flight, saved flights, the logbook and the live-data connection on all your devices. Accounts live on your data proxy (Cloudflare Worker); a new account needs an invite code.</p></div></div>
@@ -1360,7 +1371,7 @@ function render(){
  // Performance
  const pd=perf('dep',wx.dep,B.T.m),pa=perf('dst',wx.dst,B.L.m);
  [pd,pa].forEach(p=>{const pct=Math.min(100,p.req/Math.max(1,p.av)*100);
-  $('pr_'+p.k).innerHTML='<div class="rwy'+(p.req>p.av?' over':'')+'"><div class="fill" style="width:'+pct+'%"></div><div class="keys"></div><div class="cl"></div><div class="lab nu">'+fm(p.req)+' / '+fm(p.av)+' m</div></div>'+
+  $('pr_'+p.k).innerHTML='<div class="rwy'+(p.req>p.av?' over':'')+'"><div class="fill" style="width:'+pct+'%"></div><div class="keys"></div><div class="rl"><div class="cl"></div><div class="lab nu">'+fm(p.req)+' / '+fm(p.av)+' m</div></div><div class="keys end"></div></div>'+
   '<dl class="dl"><dt>Pressure alt.</dt><dd class="nu">'+fm(p.pa)+' ft (QNH '+Math.round(p.qnh)+')</dd><dt>Density alt.</dt><dd class="nu">'+fm(p.da)+' ft (OAT '+fm(p.oat)+' °C, ISA'+(p.oat-p.isa>=0?'+':'')+fm(p.oat-p.isa)+')</dd><dt>Wind rwy '+String(Math.round(p.hdg)).padStart(3,'0')+'°</dt><dd class="nu">'+(p.hw>=0?'head ':'tail ')+fm(Math.abs(p.hw))+' kt · cross '+fm(p.xw)+(p.xwg>p.xw+.5?' (gust '+fm(p.xwg)+')':'')+' kt</dd>'+(S.ac=='delpa'?'<dt>Mass</dt><dd class="nu">'+fm(p.mass)+' kg'+(p.to?' · flaps '+p.flaps+'°':' · flaps 40°, 66 KIAS')+'</dd>':'')+'</dl>'+
   '<p class="sum">'+p.steps.map(s=>esc(s[0])+': '+fm(s[1])+' m').join(' → ')+(p.hw>0&&S.ac=='delpa'?' (50 % of headwind credited)':'')+'<br>× '+p.f.map(x=>fm(x[1],2)+' '+x[0]).join(' × ')+' = <b>'+fm(p.req)+' m</b></p><ul class="msgs">'+p.ms.map(([l,t])=>'<li class="m'+l+'">'+esc(t)+'</li>').join('')+'</ul>'});
  const lP=Math.max(pd.lvl,pa.lvl);
@@ -1658,8 +1669,15 @@ $('lgImpRes').addEventListener('change',e=>{const t=e.target;if(!IMP)return;if(t
 $('lgImpRes').addEventListener('toggle',e=>{if(IMP&&e.target.id=='imp_det')IMP.open=e.target.open},true);
 $('lgImpRes').addEventListener('click',e=>{if(!IMP)return;if(e.target.id=='imp_go'){const n=impApply(impBuild(IMP).ok);IMP=null;$('lgImpRes').innerHTML='';$('imp_txt').value='';$('impMsg').textContent=n+(n==1?' entry':' entries')+' imported.';render()}else if(e.target.id=='imp_x'){IMP=null;$('lgImpRes').innerHTML='';$('impMsg').textContent=''}});
 $('lgCsv').addEventListener('click',()=>dl('﻿'+lgCsv(),'logbook-'+new Date().toISOString().slice(0,10)+'.csv','text/csv'));
-$('lgPrint').addEventListener('click',()=>{$('lgPrintArea').innerHTML=lgPrintHtml();document.body.classList.add('printlog');setTimeout(()=>{window.print()},50)});
-window.addEventListener('afterprint',()=>document.body.classList.remove('printlog'));
+$('lgPrint').addEventListener('click',()=>{$('lgPrintArea').innerHTML=lgPrintHtml();printAs('printlog','@page{size:A4 landscape;margin:8mm}')});
+/* briefing as PDF: the sheet alone, A4 portrait, light colours; the file name comes from the page title */
+const brfTitle=()=>'Briefing '+[(S.dep||'').toUpperCase(),(S.dst||'').toUpperCase()].filter(Boolean).join('-')+' '+(etdD()||new Date()).toISOString().slice(0,10);
+function printBrf(){render();$('brfPrintArea').innerHTML='<article class="sheet">'+$('sheet').innerHTML+'</article>';PRT.title=document.title;document.title=brfTitle();printAs('printbrf','@page{size:A4 portrait;margin:12mm}')}
+const PRT={title:''};
+function printAs(cls,page){$('pgCss').textContent='@media print{'+page+'}';document.body.classList.add(cls);setTimeout(()=>{window.print()},50)}
+function printDone(){document.body.classList.remove('printlog','printbrf');$('pgCss').textContent='';$('brfPrintArea').innerHTML='';if(PRT.title){document.title=PRT.title;PRT.title=''}}
+$('printBrf').addEventListener('click',printBrf);
+window.addEventListener('afterprint',printDone);
 document.addEventListener('input',e=>{const el=e.target;if(el.dataset.lm){LOG.meta[el.dataset.lm]=el.value;saveL();$('lgStat').innerHTML=lgStatHtml(Date.now());render()}else if(el.dataset.lb){LOG.meta.bf=LOG.meta.bf||{};LOG.meta.bf[el.dataset.lb]=el.value;saveL();$('lgStat').innerHTML=lgStatHtml(Date.now());$('lgTable').innerHTML=lgTableHtml()}});
 $('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(sheetText());$('toast').textContent='Briefing copied.'}catch(err){$('toast').textContent='Copying was not allowed.'}setTimeout(()=>$('toast').textContent='',3000)});
 const twoStep=(btn,label,fn)=>{let armed=false;btn.addEventListener('click',()=>{if(!armed){armed=true;btn.textContent='Sure? Click again';setTimeout(()=>{armed=false;btn.textContent=label},4000);return}armed=false;btn.textContent=label;fn()})};
@@ -1669,7 +1687,7 @@ twoStep($('a_del'),'Delete account',accRun('pwMsg',async()=>{if(!$('a_pw0').valu
 /* Test hook for tests.html: read access to state and the calculation functions */
 window.__wnpfa={get S(){return S},set S(v){S=v},get PS(){return PS},set PS(v){PS=v},get AP(){return AP},
  DEF,SDEF,DELPA,CH,CR,chartFull,parseMetar,parseTaf,catOf,apCat,evalWx,minima,fuel,wb,inPoly,perf,sunEl,nightInfo,
- fplText,fplNeed,pilotCheck,acoaGen,splitN,catN,nGroups,firAuto,firList,qPos,nWhy,segNM,applyWx,applyNotams,loadNotams,loadWx,lvlFor,brg,aloftUrl,aloftParse,aloftWind,loadAloft,get CONN(){return CONN},set CONN(v){CONN=v},get ACCT(){return ACCT},set ACCT(v){ACCT=v;saveA()},get GATEOFF(){return GATEOFF},set GATEOFF(v){GATEOFF=v},route,locked,accHost,picName,profName,sigFor,genTime,sheetText,renderProf,get FLIGHTS(){return FLIGHTS},get LOG(){return LOG},set LOG(v){LOG=normLog(v)},pMin,blockMin,utcAt,nightCalc,lgTotals,recency,reval,expState,lgCsv,normLog,ftl,fiReval,typeReval,recMatch,afIndex,afGet,afSearch,afVisits,lgPeriod,lgFilter,lgAgg,lgGroup,lgTotalsData,lapl,limitsData,regRead,regSave,regDelete,regFill,regFromLog,lgRegFill,get LGF(){return LGF},set LGF(v){LGF=v},get LGTAB(){return LGTAB},csvRows,impParse,impReg,impSim,adIcao,openItems,openCount,ckList,ckOpen,get LAST(){return LAST},lgIcaoFix,afSearch,impDate,impClock,impDur,impRow,impBuild,impApply,lgKey,lgBackup,lgRestore,impLoad,get IMP(){return IMP},lgPrintHtml,lgOpen,lgRead,lgSave,lgDelete,renderLog,pilotCheck,clearSync(){clearTimeout(SYNC.timer);SYNC.dirty={}},deriveKey,encConn,decConn,signIn,pull,flushSync,markLocal,signOut,saveFlightAs,openFlight,deleteFlight,changePw,deleteAccount,renderAcc,rwyEnds,autoRwy,clean,acFind,render,sheetText};
+ fplText,fplNeed,pilotCheck,acoaGen,splitN,catN,nGroups,firAuto,firList,qPos,nWhy,segNM,applyWx,applyNotams,loadNotams,loadWx,lvlFor,brg,aloftUrl,aloftParse,aloftWind,loadAloft,get CONN(){return CONN},set CONN(v){CONN=v},get ACCT(){return ACCT},set ACCT(v){ACCT=v;saveA()},get GATEOFF(){return GATEOFF},set GATEOFF(v){GATEOFF=v},route,locked,accHost,picName,profName,sigFor,genTime,sheetText,renderProf,get FLIGHTS(){return FLIGHTS},get LOG(){return LOG},set LOG(v){LOG=normLog(v)},pMin,blockMin,utcAt,nightCalc,lgTotals,recency,reval,expState,lgCsv,normLog,ftl,fiReval,typeReval,recMatch,afIndex,afGet,afSearch,afVisits,lgPeriod,lgFilter,lgAgg,lgGroup,lgTotalsData,lapl,limitsData,regRead,regSave,regDelete,regFill,regFromLog,lgRegFill,get LGF(){return LGF},set LGF(v){LGF=v},get LGTAB(){return LGTAB},csvRows,impParse,impReg,impSim,adIcao,openItems,openCount,brfTitle,printBrf,printDone,ckList,ckOpen,get LAST(){return LAST},lgIcaoFix,afSearch,impDate,impClock,impDur,impRow,impBuild,impApply,lgKey,lgBackup,lgRestore,impLoad,get IMP(){return IMP},lgPrintHtml,lgOpen,lgRead,lgSave,lgDelete,renderLog,pilotCheck,clearSync(){clearTimeout(SYNC.timer);SYNC.dirty={}},deriveKey,encConn,decConn,signIn,pull,flushSync,markLocal,signOut,saveFlightAs,openFlight,deleteFlight,changePw,deleteAccount,renderAcc,rwyEnds,autoRwy,clean,acFind,render,sheetText};
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
 }
 </script>
