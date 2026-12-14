@@ -50,6 +50,8 @@ Everything lives in `index.html`: open it in a browser, no build step.
   (single/multi piston, turbine → type rating), co-pilot, PICUS and relief time make it multi-pilot,
   motor gliders become TMG, simulator rows become FSTD sessions, IATA aerodrome codes become ICAO
   codes (from the airfield database) and registrations get their hyphen back (DELPA → D-ELPA).
+  The import also adds the aircraft (registration, type, manufacturer, class) and the pilots
+  (name, role, e-mail and phone where the file has them) of the imported flights to the lists.
   Aerodromes are always shown with their four-letter ICAO code: IATA codes typed in the flight
   form or the own-airfield list, or saved in earlier flights, are converted too, and searching
   the airfields for an IATA code finds the ICAO aerodrome.

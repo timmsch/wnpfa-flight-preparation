@@ -520,6 +520,18 @@ describe('Logbook import and backup',()=>{
   eq(W.afSearch('ZRH')[0].code,'LSZH');
   W.impLoad('pilotlog_date,af_dep,af_arr,time_total,time_pic\n2026-11-03,ZRH,QEF,01:00,01:00');const r=FD.getElementById('lgImpRes');has(r.textContent,'No ICAO code found for 1 aerodrome code: QEF');has(r.textContent,'LSZH');
   W.impLoad('');W.LOG.list=[];W.afIndex([],'')});
+ test('Import adds the aircraft and pilots of the flights to the lists, with manufacturer, e-mail and phone from the file',()=>{
+  W.LOG.list=[];W.LOG.pilots=[{id:'p0',name:'Captain A',role:'Captain',lic:'',email:'',phone:'',rmk:'own note'}];W.LOG.aircraft=[{id:'a0',reg:'D-ELPA',type:'P28A',mfr:'',cls:'SEP',mode:'SE',rmk:''}];W.LOG.meta.self='';
+  const csv='pilotlog_date,af_dep,af_arr,time_dep,time_arr,time_total,time_pic,time_sic,time_instructor,pilot1_name,pilot1_email,pilot1_phone,pilot2_name,pilot2_email,pilot2_phone,ldg_day,ac_make,ac_model,ac_reg,ac_power\n'+
+   '2026-11-27,EDDS,EDNY,06:55,07:45,00:50,00:00,00:50,00:00,Captain A,a@example.org,+49 1,SELF,,,1,BOMBARDIER,CL35,CSABC,me - jet/fan\n'+
+   '2026-11-20,EDDS,EDNY,09:10,09:58,00:48,00:48,00:00,00:48,SELF,,,Student B,b@example.org,,1,PIPER,P28A,DELPA,se - piston\n'+
+   '2026-11-21,EDNY,EDDS,10:10,10:58,00:48,00:48,00:00,00:48,SELF,,,Student B,,+49 2,1,PIPER,P28A,DELPA,se - piston';
+  const R=W.impBuild(W.impParse(csv));eq(R.ok.length,3);const r=W.impApply(R.ok);eq([r.n,r.ac,r.pi],[3,1,1]);
+  ok(W.LOG.list.every(e=>!('_x' in e)),'import details stored on the flights');
+  const ac=Object.fromEntries(W.LOG.aircraft.map(a=>[a.reg,a]));eq([ac['CS-ABC'].type,ac['CS-ABC'].mfr,ac['CS-ABC'].cls,ac['CS-ABC'].mode],['CL35','BOMBARDIER CL35','TYPE','MP']);eq(ac['D-ELPA'].mfr,'PIPER P28A');
+  const pl=Object.fromEntries(W.LOG.pilots.map(p=>[p.name,p]));eq(Object.keys(pl).sort(),['Captain A','Student B']);
+  eq([pl['Captain A'].email,pl['Captain A'].phone,pl['Captain A'].rmk],['a@example.org','+49 1','own note']);eq([pl['Student B'].role,pl['Student B'].email,pl['Student B'].phone],['Student','b@example.org','+49 2']);
+  W.LOG.list=[];W.LOG.pilots=[];W.LOG.aircraft=[]});
  test('Registrations get their hyphen back; codes with a hyphen, US and unknown marks stay',()=>eq(['DELPA','dkebh','CSCHP','OEABC','HBXYZ','GOABC','3AMCO','D-ELPA','N123AB','EU-DK1175B','XYZ'].map(W.impReg),['D-ELPA','D-KEBH','CS-CHP','OE-ABC','HB-XYZ','G-OABC','3A-MCO','D-ELPA','N123AB','EU-DK1175B','XYZ']));
  test('Simulator flag accepts "sim", "FFS" and yes/no values',()=>eq(['sim','FFS','yes','true','','no','false'].map(W.impSim),[true,true,true,true,false,false,false]));
  test('ForeFlight-style CSV: aircraft table gives the type, decimal hours, all landings minus night',()=>{
