@@ -54,7 +54,8 @@ Everything lives in `index.html`: open it in a browser, no build step.
   (name, role, e-mail and phone where the file has them) of the imported flights to the lists.
   Aerodromes are always shown with their four-letter ICAO code: IATA codes typed in the flight
   form or the own-airfield list, or saved in earlier flights, are converted too, and searching
-  the airfields for an IATA code finds the ICAO aerodrome.
+  the airfields for an IATA code finds the ICAO aerodrome. A code not in the database is listed under Airfields → Visited airfields, where it
+  can be assigned the right ICAO code in all flights at once, or added as an own airfield.
   JSON backup and restore of the whole logbook.
 - Sign-in required on the web version (GitHub Pages): without an account only the sign-in page
   is open; the briefing, logbook and

@@ -517,6 +517,26 @@ describe('Briefing as PDF',()=>{
   ok(FD.body.classList.contains('printbrf'),'print class');has(FD.getElementById('pgCss').textContent,'A4 portrait');ok(/^Briefing EDDS-EDNY \d{4}-\d{2}-\d{2}$/.test(FD.title),FD.title);
   W.printDone();ok(!FD.body.classList.contains('printbrf'),'class left');eq([FD.title,FD.getElementById('pgCss').textContent,A.innerHTML],[t0,'',''])});
 });
+describe('Airfields not in the database',()=>{
+ const F=(o)=>Object.assign({kind:'flight',date:'2026-12-01',dep:'EDDS',arr:'Q123',off:'09:00',reg:'D-ELPA',tot:60},o);
+ test('afReplace changes the code in all flights (departure and arrival), leaves other codes and FSTD alone',()=>{
+  W.afIndex([['EDFE','Frankfurt-Egelsbach Airport',49.96,8.64,384,'DE','m','Egelsbach'],['EDDS','Stuttgart Airport',48.69,9.22,1276,'DE','l','Stuttgart']],'',{QEF:'EDFE'});
+  W.LOG.list=[F({id:'1'}),F({id:'2',dep:'Q123',arr:'EDDS'}),F({id:'3',arr:'EDNY'}),{id:'4',kind:'fstd',date:'2026-12-02',fstdType:'Q123',fstdMin:60}];
+  const r=W.afReplace('q123','edfe');eq([r.n,r.to,r.name],[2,'EDFE','Frankfurt-Egelsbach Airport']);
+  eq(W.LOG.list.map(e=>e.kind=='fstd'?e.fstdType:e.dep+'-'+e.arr),['EDDS-EDFE','EDFE-EDDS','EDDS-EDNY','Q123']);
+  W.LOG.list=[F({arr:'X9'})];eq(W.afReplace('X9','qef').to,'EDFE');W.afIndex([],'')});
+ test('afReplace refuses empty, invalid, the same or unknown non-ICAO codes',()=>{W.afIndex([],'');W.LOG.list=[F({})];
+  const err=(a,b)=>{try{W.afReplace(a,b);return''}catch(e){return e.message}};
+  has(err('Q123',''),'enter the ICAO code');has(err('Q123','a b'),'not a valid code');has(err('Q123','q123'),'same code');has(err('Q123','X12'),'not in the database');eq(W.afReplace('Q123','EDXX').n,1)});
+ test('Visited list offers Assign and Add as own airfield for unknown codes only; Assign works from the screen',()=>{
+  W.afIndex([['EDDS','Stuttgart Airport',48.69,9.22,1276,'DE','l','Stuttgart'],['EDFE','Frankfurt-Egelsbach Airport',49.96,8.64,384,'DE','m','Egelsbach']],'');
+  W.LOG.list=[F({id:'1'}),F({id:'2',date:'2026-12-03'})];FD.defaultView.location.hash='#logbook/fields';W.route();W.renderLog();
+  const V=FD.getElementById('afVisited');has(V.textContent,'1 code not in the database');eq(V.querySelectorAll('[data-afmap]').length,1);eq(V.querySelector('[data-afmap]').dataset.afmap,'Q123');
+  V.querySelector('[data-afown]').click();eq(FD.getElementById('rg_fields_code').value,'Q123');
+  const V2=FD.getElementById('afVisited');V2.querySelector('[data-afmapin]').value='edfe';V2.querySelector('[data-afmap]').click();
+  eq(W.LOG.list.map(e=>e.arr),['EDFE','EDFE']);has(FD.getElementById('afMapMsg').textContent,'Q123 → EDFE (Frankfurt-Egelsbach Airport): changed in 2 places');
+  ok(!FD.getElementById('afVisited').querySelector('[data-afmap]'),'still offered after assigning');W.afIndex([],'');FD.defaultView.location.hash=''});
+});
 describe('Account gate',()=>{
  test('The sign-in is required only where the account server accepts the page',()=>{eq(['timmsch.github.io','localhost','127.0.0.1','abc.claudeusercontent.com','claude.ai',''].map(W.accHost),[true,true,true,false,false,false])});
  test('Without an account only the sign-in page is open; the navigation shows just the account icon',()=>{
