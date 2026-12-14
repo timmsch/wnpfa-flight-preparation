@@ -378,6 +378,7 @@ describe('Logbook sections',()=>{
   finally{FW.history.replaceState(null,'',FW.location.pathname+FW.location.search);FW.dispatchEvent(new FW.PopStateEvent('popstate'))}});
 });
 describe('Account gate',()=>{
+ test('The sign-in is required only where the account server accepts the page',()=>{eq(['timmsch.github.io','localhost','127.0.0.1','abc.claudeusercontent.com','claude.ai',''].map(W.accHost),[true,true,true,false,false,false])});
  test('Without an account only the sign-in page is open; the navigation shows just the account icon',()=>{
   const B=FD.body,vis=id=>FD.defaultView.getComputedStyle(FD.getElementById(id)).display!='none',h0=FD.defaultView.location.hash;
   try{W.GATEOFF=false;W.ACCT=null;W.renderAcc();

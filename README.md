@@ -47,8 +47,11 @@ Everything lives in `index.html`: open it in a browser, no build step.
 - Logbook import from other apps' CSV exports (PILOTLOG/mccPILOTLOG, ForeFlight, LogTen,
   myFlightbook, …): columns recognised by name and adjustable, date and time formats detected,
   duplicates skipped. JSON backup and restore of the whole logbook.
-- Sign-in required: without an account only the sign-in page is open; the briefing, logbook and
+- Sign-in required on the web version (GitHub Pages): without an account only the sign-in page
+  is open; the briefing, logbook and
   settings appear once signed in. The account sits behind the account icon in the header.
+  Copies that cannot reach the account server (a Claude artifact, a local file) stay open
+  without an account and keep the data in the browser.
 - User accounts (invite-only) that sync settings, the current flight, saved flights,
   the logbook and the live-data connection across devices; see [worker/README.md](worker/README.md).
 
