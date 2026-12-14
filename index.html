@@ -510,7 +510,10 @@ const BASE='https://claude.ai/artifact/RYbhQ4Yj9x6ERN5eCEzA3h';
 
 /* ---------- Airports (OurAirports, public domain) ---------- */
 let AP={},APA=[];
-const apOf=k=>AP[(S[k]||'').toUpperCase()]||null;
+/* an aerodrome for the briefing: the built-in list (with runways), else your own airfields or the large airfield database (position and elevation, runways by hand) */
+function apFromAf(code){let r=null;try{r=afGet(code)}catch(e){}if(!r||r.src=='app')return null;const el=parseFloat(String(r.elev??'').replace(',','.'));return[r.code,r.name||r.code,+r.lat,+r.lon,isFinite(el)?el:null,r.country||'',[],r.src]}
+const apGet=c=>{c=String(c||'').toUpperCase().trim();return c?AP[c]||apFromAf(c):null};
+const apOf=k=>apGet(S[k]);
 function rwyEnds(ap){const e=[];(ap?.[6]||[]).forEach(r=>{const [le,he,L,lh,hh,sf,ld,hd]=r;const s=sf=='g'?'gdry':'asph';const hn=x=>{const n=parseInt(x,10);return isFinite(n)?n*10:null};
  if(le)e.push({id:le,hdg:lh??hn(le),tr:lh!=null,tora:L,lda:L-(ld||0),surf:s,sfc:sf});if(he)e.push({id:he,hdg:hh??hn(he),tr:hh!=null,tora:L,lda:L-(hd||0),surf:s,sfc:sf})});return e.filter(x=>x.hdg!=null)}
 function setEnd(k,end){const p='p_'+k+'_';S[p+'rwy']=end.id;S[p+'hdg']=end.hdg;S[p+'len']=k=='dep'?end.tora:end.lda;S[p+'surf']=end.surf}
@@ -565,12 +568,20 @@ function acFind(q){
  const ref=(apOf('dep')||[])[5]||'DE',a=[],b=[];
  for(const x of APA){if(x[0].startsWith(q))a.push(x);else if(q.length>=3){const n=x[1].toUpperCase(),i=n.indexOf(q);if(i>=0)b.push([x,(i==0||/[\s\-(\/]/.test(n[i-1])?0:2)+(x[5]==ref?0:1)])}}
  const pr=x=>x[5]==ref?0:1;a.sort((x,y)=>pr(x)-pr(y)||x[0].localeCompare(y[0]));b.sort((x,y)=>x[1]-y[1]||x[0][1].localeCompare(y[0][1]));
- return a.concat(b.map(x=>x[0])).slice(0,80);
+ const seen=new Set(a.concat(b.map(x=>x[0])).map(x=>x[0]));
+ /* own airfields and the large database: exact code (or IATA), code prefix, then name or town */
+ const c=[],n2=[],add=(arr,code)=>{if(seen.has(code))return;const r=apFromAf(code);if(r){seen.add(code);arr.push(r)}};
+ let ic='';try{ic=adIcao(q)}catch(e){}if(ic&&ic!=q)add(c,ic);
+ let own=[];try{own=LOG.fields||[]}catch(e){}own.forEach(f=>{const k=String(f.code||'').toUpperCase();if(k&&(k.startsWith(q)||q.length>=3&&fold(f.name).toUpperCase().includes(fold(q).toUpperCase())))add(c,k)});
+ if(AFDB){const qf=fold(q).toUpperCase();for(const r of AFDB){if(c.length+n2.length>=120)break;if(seen.has(r[0]))continue;if(r[0].startsWith(q))add(c,r[0]);else if(q.length>=3){const nm=fold(r[1]).toUpperCase(),t=fold(r[7]||'').toUpperCase();if(nm.includes(qf)||t.includes(qf))add(n2,r[0])}}}
+ c.sort((x,y)=>(x[0]==q?0:1)-(y[0]==q?0:1)||pr(x)-pr(y)||x[0].localeCompare(y[0]));n2.sort((x,y)=>pr(x)-pr(y)||x[1].localeCompare(y[1]));
+ const bn=b.map(x=>x[0]),ex=a.filter(x=>x[0]==q).concat(ic&&ic!=q&&AP[ic]?[AP[ic]]:[]),ix=c.filter(x=>x[0]==q||x[0]==ic);
+ return ex.concat(ix,a.filter(x=>!ex.includes(x)),c.filter(x=>!ix.includes(x)),bn.filter(x=>!ex.includes(x)),n2).slice(0,80);
 }
 function acOpen(k,all){
- const ul=$('acl_'+k),inp=$(k);if(!APA.length)return;
+ const ul=$('acl_'+k),inp=$(k);if(!APA.length)return;afLoad();
  ACB.k=k;ACB.items=acFind(all?'':inp.value);ACB.i=ACB.items.length&&!all&&inp.value?0:-1;
- ul.innerHTML=(ACB.items.length?ACB.items.map((a,i)=>'<li role="option" id="aco_'+k+i+'" data-aci="'+i+'"'+(i==ACB.i?' class="on"':'')+'><b>'+esc(a[0])+'</b><span>'+esc(a[1])+'</span><small>'+esc(a[5])+(a[4]!=null?' · '+fm(a[4])+' ft':'')+'</small></li>').join(''):'<li class="hint">No aerodrome found</li>')+(all||!inp.value?'<li class="hint">Type an ICAO code or a name to search all '+fm(APA.length)+' aerodromes</li>':'');
+ ul.innerHTML=(ACB.items.length?ACB.items.map((a,i)=>'<li role="option" id="aco_'+k+i+'" data-aci="'+i+'"'+(i==ACB.i?' class="on"':'')+'><b>'+esc(a[0])+'</b><span>'+esc(a[1])+'</span><small>'+esc(a[5])+(a[4]!=null?' · '+fm(a[4])+' ft':'')+(a[7]=='own'?' · own airfield':a[7]?' · runways by hand':'')+'</small></li>').join(''):'<li class="hint">'+(AFST=='loading'?'Searching the full airfield database …':'No aerodrome found')+'</li>')+(all||!inp.value?'<li class="hint">Type an ICAO code, IATA code, name or town to search '+(AFDB?'all '+fm(APA.length+AFDB.length)+' aerodromes':'the aerodromes')+'</li>':AFST=='loading'?'<li class="hint">Loading the full airfield database …</li>':'');
  ul.hidden=false;inp.setAttribute('aria-expanded','true');
 }
 function acClose(){if(!ACB.k)return;$('acl_'+ACB.k).hidden=true;$(ACB.k).setAttribute('aria-expanded','false');ACB.k=null;ACB.i=-1}
@@ -1112,7 +1123,7 @@ let LGTAB='flights';
 /* airfield database (OurAirports, airfields.json), loaded when the logbook is opened */
 let AFDB=null,AFIDX=null,AFST='',AFBUILT='',AFIATA=null;
 function afIndex(rows,built,iata){AFDB=rows||[];AFIATA=iata||null;AFIDX=new Map();AFDB.forEach(r=>{if(!AFIDX.has(r[0]))AFIDX.set(r[0],r)});AFST='ok';AFBUILT=built||''}
-async function afLoad(){if(AFDB||AFST=='loading'||TESTMODE)return;AFST='loading';try{const r=await fetch('airfields.json');if(!r.ok)throw new Error('HTTP '+r.status);const d=await r.json();afIndex(d.rows,d.built,d.iata)}catch(e){AFST='failed'}if(document.body.classList.contains('lgb'))renderLog();if(IMP)impRender()}
+async function afLoad(){if(AFDB||AFST=='loading'||TESTMODE)return;AFST='loading';try{const r=await fetch('airfields.json');if(!r.ok)throw new Error('HTTP '+r.status);const d=await r.json();afIndex(d.rows,d.built,d.iata)}catch(e){AFST='failed'}if(document.body.classList.contains('lgb'))renderLog();else if(typeof render=='function')render();if(IMP)impRender();if(ACB.k){const i=$(ACB.k);acOpen(ACB.k,!i.value)}}
 /* aerodrome by code: own airfields first, then the aerodromes built into the app, then the database */
 function afGet(code){code=String(code||'').trim().toUpperCase();if(!code)return null;
  const o=(LOG.fields||[]).find(f=>String(f.code||'').toUpperCase()==code&&isFinite(parseFloat(f.lat))&&isFinite(parseFloat(f.lon)));
@@ -1462,7 +1473,7 @@ let LAST={};
 function render(){
  document.body.dataset.rules=S.rules;document.body.dataset.ac=S.ac;
  $('pic_dep').textContent=S.dep||'';$('pic_dst').textContent=S.dst||'';
- ['dep','dst','alt'].forEach(k=>{const a=apOf(k);$('nm_'+k).textContent=a?a[1]+' · '+(a[4]!=null?fm(a[4])+' ft':''):(S[k]&&Object.keys(AP).length?'not in database':'')});
+ ['dep','dst','alt'].forEach(k=>{const a=apOf(k);if(S[k]&&!AP[String(S[k]).toUpperCase()])afLoad();$('nm_'+k).textContent=a?a[1]+(a[4]!=null?' · '+fm(a[4])+' ft':'')+(a[7]&&k!='alt'?' · no runway data, enter it by hand':''):(S[k]&&Object.keys(AP).length?(AFST=='loading'?'looking up …':'not in database'):'')});
  ['dep','dst'].forEach(k=>{fillRwy(k);const a=apOf(k),e=rwyEnds(a).find(x=>x.id==S['p_'+k+'_rwy']);$('rsrc_'+k).textContent=e?'Database: '+(e.tr?'true heading':'heading from runway number (magnetic)')+(S['p_'+k+'_man']?', picked by you':', chosen into wind'):'Manual runway data'});
  S.light='day';let F=fuel();const NI=nightInfo(F.tripMin);S.light=NI.night?'night':'day';F=fuel();$('dayNight').textContent=NI.txt;
  const B=wb(F);lastWB=B;
@@ -1535,6 +1546,9 @@ function fplNeed(){
  if(S.light=='night'&&S.rules=='VFR')r.push('night VFR leaving the aerodrome vicinity, where the State requires it (SERA.4001(b)(6))');
  return r;
 }
+/* ICAO item 18 for an aerodrome without location indicator: name and position, e.g. BAD MARIENBERG 5040N00802E */
+function fplPlace(code){const a=apGet(code);if(!a||!isFinite(a[2])||!isFinite(a[3]))return String(code).toUpperCase();const dm=(v,w,h)=>{const x=Math.abs(v);let d=Math.floor(x),m=Math.round((x-d)*60);if(m==60){d++;m=0}return String(d).padStart(w,'0')+String(m).padStart(2,'0')+h};
+ return fold(a[1]).toUpperCase().replace(/\b(AIRFIELD|AIRPORT|AERODROME|FLUGPLATZ|SEGELFLUGGELANDE|ULTRALIGHT)\b/g,'').replace(/[^A-Z0-9 ]/g,' ').replace(/\s+/g,' ').trim().slice(0,40)+' '+dm(a[2],2,a[2]<0?'S':'N')+dm(a[3],3,a[3]<0?'W':'E')}
 function fplText(F){
  const d=etdD(),eta=d?new Date(+d+F.tripMin*6e4):null,ic=x=>(/^[A-Z]{4}$/.test((x||'').toUpperCase())?x.toUpperCase():'ZZZZ');
  const lvl=(S.fpl_lvl||'VFR').toUpperCase().replace(/\s/g,''),spd='N'+String(Math.round(F.tas||0)).padStart(4,'0');
@@ -1543,7 +1557,7 @@ function fplText(F){
   '\n-'+ic(S.dep)+(d?p2(d.getUTCHours())+p2(d.getUTCMinutes()):'')+
   '\n-'+spd+lvl+' '+((S.fpl_route||'DCT').toUpperCase())+
   '\n-'+ic(S.dst)+hhmm4(F.tripMin)+(S.alt?' '+ic(S.alt):'')+
-  '\n-DOF/'+dof+(fplType()=='ZZZZ'?' TYP/'+(S.o_type||''):'')+
+  '\n-DOF/'+dof+(fplType()=='ZZZZ'?' TYP/'+(S.o_type||''):'')+[['dep','DEP'],['dst','DEST'],['alt','ALTN']].map(([k,t])=>S[k]&&ic(S[k])=='ZZZZ'?' '+t+'/'+fplPlace(S[k]):'').join('')+
   '\n-E/'+hhmm4(F.end)+' P/'+String(Math.max(1,Math.round(num(S.pob)||1))).padStart(3,'0')+')';
 }
 function acoaGen(F,NI){
@@ -1662,7 +1676,7 @@ function route(){const L=locked(),s=!L&&location.hash=='#settings',a=L||location
 function clean(s){
  if(!['VFR','IFR'].includes(s.rules))s.rules='VFR';if(!['delpa','own'].includes(s.ac))s.ac='delpa';if(!['55','65','75'].includes(String(s.f_pwr)))s.f_pwr='65';
  s.nhide=s.nhide&&typeof s.nhide=='object'?s.nhide:{};s.chk=s.chk&&typeof s.chk=='object'?s.chk:{};
- if(typeof s.acoa_auto!='boolean')s.acoa_auto=!(s.acoa||'').trim()||/^Weather below minima en route or at \w+: divert to \w+ or return to \w+\.$/.test(s.acoa.trim());
+ if(typeof s.acoa_auto!='boolean')s.acoa_auto=!(s.acoa||'').trim()||/^Weather below minima en route or at [\w-]+: divert to [\w-]+ or return to [\w-]+\.$/.test(s.acoa.trim());
  ['nsrc','aloft','wxsrc'].forEach(k=>{if(!s[k]||typeof s[k]!='object')s[k]=k=='nsrc'?{src:'sample'}:null});if(typeof s.nfir!='string')s.nfir='';
  if(s.nst&&typeof s.nst=='object'){Object.keys(s.nst).forEach(k=>{if(s.nst[k]=='n')s.nhide[k]=true});delete s.nst}
  return s;
@@ -1730,7 +1744,7 @@ document.addEventListener('input',e=>{
  if(el.dataset.c){const c=el.dataset.c;CONN[c]=c=='arPass'?el.value:el.value.trim();if(c!='proxy'){CONN.arToken='';CONN.arExp=0}saveC();return}
  if(el.dataset.ck)S.chk[el.dataset.ck]=el.checked;
  else if(el.dataset.s){PS[el.dataset.s]=el.value;saveS();render();return}
- else if(el.dataset.k){const k=el.dataset.k;if(k=='acoa')S.acoa_auto=false;if(el.type=='radio'&&!el.checked)return;S[k]=['dep','dst','alt'].includes(k)?el.value.toUpperCase().trim().slice(0,4):el.value;
+ else if(el.dataset.k){const k=el.dataset.k;if(k=='acoa')S.acoa_auto=false;if(el.type=='radio'&&!el.checked)return;S[k]=['dep','dst','alt'].includes(k)?el.value.toUpperCase().trim().slice(0,10):el.value;
   if(k=='dep'||k=='dst'){if(apOf(k)){newAirport(k);sync()}}
   else if(k=='m_dep'||k=='m_dst'){const kk=k.slice(2);if(!S['p_'+kk+'_man']){autoRwy(kk);sync()}}
   else if(k=='p_dep_rwy'||k=='p_dst_rwy'){const kk=k.slice(2,5),e2=rwyEnds(apOf(kk)).find(x=>x.id==el.value);S['p_'+kk+'_man']=true;if(e2){setEnd(kk,e2);sync()}}}
@@ -1818,7 +1832,7 @@ twoStep($('a_del'),'Delete account',accRun('pwMsg',async()=>{if(!$('a_pw0').valu
 /* Test hook for tests.html: read access to state and the calculation functions */
 window.__wnpfa={get S(){return S},set S(v){S=v},get PS(){return PS},set PS(v){PS=v},get AP(){return AP},
  DEF,SDEF,DELPA,CH,CR,chartFull,esc,num,fm,hm,hmz,fold,isPIC,isCOP,irValid,paHpa,hpaFt,yBefore,daysTo,ymd,tafTime,nTime,visTxt,windTxt,expTxt,lgTime,lgSorted,regStats,impDateFmt,impDurFmt,impYes,fplId,fplType,etdD,etaD,parseMetar,parseTaf,catOf,apCat,evalWx,minima,fuel,wb,inPoly,perf,sunEl,nightInfo,
- fplText,fplNeed,pilotCheck,acoaGen,splitN,catN,nGroups,firAuto,firList,qPos,nWhy,segNM,applyWx,applyNotams,loadNotams,loadWx,lvlFor,brg,aloftUrl,aloftParse,aloftWind,loadAloft,get CONN(){return CONN},set CONN(v){CONN=v},get ACCT(){return ACCT},set ACCT(v){ACCT=v;saveA()},get GATEOFF(){return GATEOFF},set GATEOFF(v){GATEOFF=v},route,locked,accHost,picName,profName,sigFor,genTime,sheetText,renderProf,get FLIGHTS(){return FLIGHTS},get LOG(){return LOG},set LOG(v){LOG=normLog(v)},pMin,blockMin,utcAt,nightCalc,lgTotals,recency,reval,expState,lgCsv,normLog,ftl,fiReval,typeReval,recMatch,afIndex,afGet,afSearch,afVisits,lgPeriod,lgFilter,lgAgg,lgGroup,lgTotalsData,lapl,limitsData,regRead,regSave,regDelete,regFill,regFromLog,lgRegFill,get LGF(){return LGF},set LGF(v){LGF=v},get LGTAB(){return LGTAB},csvRows,impParse,impReg,impSim,adIcao,afReplace,afVisitedHtml,get LGSHOW(){return LGSHOW},set LGSHOW(v){LGSHOW=v},lgChartData,drawLgChart,niceStep,get LGCH(){return LGCH},set LGCH(v){LGCH=v},ckAuto,ckDone,picIsMe,notify,notifyClose,isLP,lpLevel,lpList,lpDate,lgMatch,lgFltHtml,lgShow,regMatch,get LGS(){return LGS},set LGS(v){LGS=v},RGQ,regTableHtml,lgTableHtml,lgStatHtml,openItems,openCount,brfTitle,printBrf,printDone,ckList,ckOpen,get LAST(){return LAST},lgIcaoFix,afSearch,impDate,impClock,impDur,impRow,impBuild,impApply,lgKey,lgBackup,lgRestore,impLoad,get IMP(){return IMP},lgPrintHtml,lgOpen,lgRead,lgSave,lgDelete,renderLog,pilotCheck,clearSync(){clearTimeout(SYNC.timer);SYNC.dirty={}},deriveKey,encConn,decConn,signIn,pull,flushSync,markLocal,signOut,saveFlightAs,openFlight,deleteFlight,changePw,deleteAccount,renderAcc,rwyEnds,autoRwy,clean,acFind,render,sheetText};
+ fplText,fplNeed,pilotCheck,acoaGen,splitN,catN,nGroups,firAuto,firList,qPos,nWhy,segNM,applyWx,applyNotams,loadNotams,loadWx,lvlFor,brg,aloftUrl,aloftParse,aloftWind,loadAloft,get CONN(){return CONN},set CONN(v){CONN=v},get ACCT(){return ACCT},set ACCT(v){ACCT=v;saveA()},get GATEOFF(){return GATEOFF},set GATEOFF(v){GATEOFF=v},route,locked,accHost,picName,profName,sigFor,genTime,sheetText,renderProf,get FLIGHTS(){return FLIGHTS},get LOG(){return LOG},set LOG(v){LOG=normLog(v)},pMin,blockMin,utcAt,nightCalc,lgTotals,recency,reval,expState,lgCsv,normLog,ftl,fiReval,typeReval,recMatch,afIndex,afGet,afSearch,afVisits,lgPeriod,lgFilter,lgAgg,lgGroup,lgTotalsData,lapl,limitsData,regRead,regSave,regDelete,regFill,regFromLog,lgRegFill,get LGF(){return LGF},set LGF(v){LGF=v},get LGTAB(){return LGTAB},csvRows,impParse,impReg,impSim,adIcao,afReplace,afVisitedHtml,apGet,apFromAf,acFind,fplPlace,get LGSHOW(){return LGSHOW},set LGSHOW(v){LGSHOW=v},lgChartData,drawLgChart,niceStep,get LGCH(){return LGCH},set LGCH(v){LGCH=v},ckAuto,ckDone,picIsMe,notify,notifyClose,isLP,lpLevel,lpList,lpDate,lgMatch,lgFltHtml,lgShow,regMatch,get LGS(){return LGS},set LGS(v){LGS=v},RGQ,regTableHtml,lgTableHtml,lgStatHtml,openItems,openCount,brfTitle,printBrf,printDone,ckList,ckOpen,get LAST(){return LAST},lgIcaoFix,afSearch,impDate,impClock,impDur,impRow,impBuild,impApply,lgKey,lgBackup,lgRestore,impLoad,get IMP(){return IMP},lgPrintHtml,lgOpen,lgRead,lgSave,lgDelete,renderLog,pilotCheck,clearSync(){clearTimeout(SYNC.timer);SYNC.dirty={}},deriveKey,encConn,decConn,signIn,pull,flushSync,markLocal,signOut,saveFlightAs,openFlight,deleteFlight,changePw,deleteAccount,renderAcc,rwyEnds,autoRwy,clean,acFind,render,sheetText};
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
 }
 </script>

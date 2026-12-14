@@ -657,6 +657,19 @@ describe('Total hours chart',()=>{
   W.LGF.cond='night';W.renderLog();has(card().textContent,'No hours in the selected filter');
   W.LGF=Object.assign(W.LGF,f({}));W.LGCH='bars';FD.defaultView.location.hash=''});
 });
+describe('Briefing aerodromes from the full database',()=>{
+ const DB=[['DE-0280','Bad Marienberg Airfield',50.6611,8.0276,1792,'DE','s','Oberroßbach'],['EDFE','Frankfurt-Egelsbach Airport',49.96,8.64,384,'DE','m','Egelsbach'],['KOSH','Wittman Regional Airport',43.98,-88.56,808,'US','m','Oshkosh']];
+ test('apGet: built-in list first (with runways), then own airfields and the database (runways by hand)',()=>{W.afIndex(DB,'',{OSH:'KOSH'});W.LOG.fields=[{id:'o',code:'XOWN',name:'Wiese Meier',lat:'48.1',lon:'9.2',elev:'1500',country:'DE'}];
+  const a=W.apGet('EDDS');ok(a&&a[6].length>0,'built-in EDDS without runways');eq(W.apGet('de-0280').slice(0,8),['DE-0280','Bad Marienberg Airfield',50.6611,8.0276,1792,'DE',[],'db']);
+  eq(W.apGet('XOWN').slice(4,8),[1500,'DE',[],'own']);eq(W.apGet('NOPE'),null);W.afIndex([],'');W.LOG.fields=[]});
+ test('Picker finds database and own airfields by code, IATA code, name and town; built-in first',()=>{W.afIndex(DB,'',{OSH:'KOSH'});W.LOG.fields=[{id:'o',code:'XOWN',name:'Wiese Meier',lat:'48.1',lon:'9.2'}];
+  const c=q=>W.acFind(q).map(a=>a[0]);eq(c('DE-02')[0],'DE-0280');eq(c('marienberg')[0],'DE-0280');has(c('oberro').join(),'DE-0280');eq(c('OSH')[0],'KOSH');W.afIndex(DB,'',{OSH:'KOSH',STR:'EDDS'});eq(c('STR')[0],'EDDS');eq(c('STR').filter(x=>x=='EDDS').length,1);eq(c('XOW')[0],'XOWN');has(c('wiese').join(),'XOWN');
+  const e=c('EDF');ok(e.indexOf('EDFE')>=0,'EDFE missing');ok(e.length===new Set(e).size,'duplicates');eq(W.acFind('EDDS')[0][7],undefined);W.afIndex([],'');W.LOG.fields=[]});
+ test('Choosing a database aerodrome: name, elevation, manual runway, night position, no METAR request',()=>{W.afIndex(DB,'');const inp=FD.getElementById('dst');inp.value='de-0280';inp.dispatchEvent(new FD.defaultView.Event('input',{bubbles:true}));
+  eq(W.S.dst,'DE-0280');W.render();has(FD.getElementById('nm_dst').textContent,'Bad Marienberg Airfield · 1,792 ft · no runway data, enter it by hand');eq(W.S.p_dst_elev,1792);has(FD.getElementById('rsrc_dst').textContent,'Manual runway data');
+  ok(!/not in database/.test(FD.getElementById('dayNight').textContent),'position not used');W.afIndex([],'')});
+ test('Flight plan: ZZZZ with DEP/ DEST/ ALTN/ name and position',()=>{W.afIndex(DB,'');W.S.dst='DE-0280';const t=W.fplText(W.fuel());has(t,'-ZZZZ');has(t,'DEST/BAD MARIENBERG 5040N00802E');eq(W.fplPlace('KOSH'),'WITTMAN REGIONAL 4359N08834W');ok(!/ DEP\//.test(t),'DEP/ for an ICAO aerodrome');W.afIndex([],'')});
+});
 describe('Account gate',()=>{
  test('The sign-in is required only where the account server accepts the page',()=>{eq(['timmsch.github.io','localhost','127.0.0.1','abc.claudeusercontent.com','claude.ai',''].map(W.accHost),[true,true,true,false,false,false])});
  test('Without an account only the sign-in page is open; the navigation shows just the account icon',()=>{

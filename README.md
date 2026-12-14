@@ -104,8 +104,11 @@ tests: `node worker/test.mjs`.
 an ICAO code, one record per line:
 `[icao, name, lat, lon, elevFt, country, [[le, he, lengthM, leHdgTrue, heHdgTrue, surface, leDisplacedM, heDisplacedM], ...]]`.
 
-`airfields.json` is the airfield database of the logbook (about 49,000 active aerodromes
-worldwide, OurAirports, public domain), loaded when the logbook is opened. Rebuild it with
+`airfields.json` is the large airfield database (about 49,000 active aerodromes
+worldwide, OurAirports, public domain), loaded when the logbook or the aerodrome picker is opened.
+The briefing picker searches it (and your own airfields) after the built-in list; those
+aerodromes have position and elevation but no runways, which are entered by hand. Aerodromes
+without a four-letter ICAO code go into the flight plan as ZZZZ with DEP/, DEST/ or ALTN/. Rebuild it with
 `python3 tools/build-airfields.py airports.csv > airfields.json` from the current
 [airports.csv](https://raw.githubusercontent.com/davidmegginson/ourairports-data/main/airports.csv).
 
