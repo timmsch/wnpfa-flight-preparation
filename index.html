@@ -34,6 +34,8 @@ header{background:var(--hd);color:#fff;padding-bottom:22px}
 .top nav{display:flex;gap:8px;flex-wrap:wrap}
 .top nav a{color:#fff;text-decoration:none;border:1px solid #4a535e;border-radius:8px;padding:10px 14px;font-weight:600;min-height:44px;display:inline-flex;align-items:center}
 .top nav a:hover,.top nav a.on{background:#fff;color:#111}
+.top nav a.navic{padding:0;width:44px;justify-content:center;position:relative}.top nav a.navic.in::after{content:"";position:absolute;top:5px;right:5px;width:9px;height:9px;border-radius:50%;background:#2fbf71;box-shadow:0 0 0 2px #1b1f24}
+body.locked #navBrf,body.locked #navLog,body.locked #navSet{display:none}
 header .f span{color:#b8c2cc}
 header .f label span{display:block;font-size:13px}
 header input,header select{background:#272d35;border-color:#3b444f;color:#fff}
@@ -202,7 +204,7 @@ header .acl li span{color:inherit;font-size:15px}
 <div class="banner" id="banner" hidden><span id="bannerTxt"></span><button id="ownBtn">Back to my own flight</button></div>
 <header class="band">
  <div class="wrap">
-  <div class="top"><h1>WNPFA Flight Preparation</h1><nav><a href="#" id="navBrf">Briefing</a><a href="#logbook" id="navLog">Logbook</a><a href="#account" id="navAcc">Sign in</a><a href="#settings" id="navSet">Settings</a><button id="themeBtn" class="themeb" aria-label="Switch colour theme"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="5" fill="currentColor"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span id="themeTxt">Dark</span></button></nav></div>
+  <div class="top"><h1>WNPFA Flight Preparation</h1><nav><a href="#" id="navBrf">Briefing</a><a href="#logbook" id="navLog">Logbook</a><a href="#settings" id="navSet">Settings</a><button id="themeBtn" class="themeb" aria-label="Switch colour theme"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="5" fill="currentColor"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span id="themeTxt">Dark</span></button><a href="#account" id="navAcc" class="navic" aria-label="Sign in" title="Sign in"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></a></nav></div>
   <div class="flight">
    <div class="f"><span>Flight rules</span><div class="seg"><label><input type="radio" name="rules" value="VFR" data-k="rules" id="r_vfr"><span>VFR</span></label><label><input type="radio" name="rules" value="IFR" data-k="rules" id="r_ifr"><span>IFR</span></label></div></div>
    <label class="f"><span>Aircraft</span><select id="ac" data-k="ac"><option value="delpa">D-ELPA · PA-28-181</option><option value="own">Other aircraft (manual data)</option></select></label>
@@ -353,7 +355,7 @@ header .acl li span{color:inherit;font-size:15px}
 <div id="lgPrintArea"></div>
 
 <section id="account" class="band"><div class="wrap">
- <div class="sh"><span class="big" style="font-size:40px">U</span><div><h2>Account</h2><p>Sign in to keep your settings, the current flight, saved flights and the live-data connection on all your devices. Accounts live on your data proxy (Cloudflare Worker); a new account needs an invite code.</p></div></div>
+ <div class="sh"><span class="big" style="font-size:40px">U</span><div><h2>Account</h2><p>The briefing, the logbook and the settings are available once you are signed in. Your account keeps the settings, the current flight, saved flights, the logbook and the live-data connection on all your devices. Accounts live on your data proxy (Cloudflare Worker); a new account needs an invite code.</p></div></div>
  <div class="grid" id="accOut">
   <div class="card"><h3>Sign in or create an account</h3>
    <label class="f"><span>Server (data proxy URL)</span><input data-c="proxy" id="c_proxy2" inputmode="url" spellcheck="false" autocomplete="off" placeholder="https://wnpfa-proxy.example.workers.dev"></label>
@@ -799,7 +801,10 @@ async function deleteFlight(id){const j=await api('/data/flights/'+id,'DELETE');
 async function changePw(pw,npw){if((npw||'').length<10)throw new Error('the new password needs at least 10 characters');const key=await deriveKey(npw,ACCT.email);
  await api('/auth/password','POST',{password:pw,newPassword:npw,conn:await encConn(CONN,key)});ACCT.key=key;saveA()}
 async function deleteAccount(pw){await api('/auth/delete','POST',{password:pw});ACCT=null;FLIGHTS=[];saveA();renderAcc()}
-function renderAcc(){const on=!!ACCT;$('accOut').hidden=on;$('accIn').hidden=!on;$('navAcc').textContent=on?'Account':'Sign in';
+/* without an account only the sign-in page is open (switched off in the test page) */
+let GATEOFF=TESTMODE;const locked=()=>!ACCT&&!GATEOFF;
+function gate(){const was=document.body.classList.contains('locked'),l=locked();document.body.classList.toggle('locked',l);if(was==l)return;if(!l&&location.hash=='#account')location.hash='';else route()}
+function renderAcc(){const on=!!ACCT,na=$('navAcc'),t=on?'Account · '+ACCT.email:'Sign in';na.setAttribute('aria-label',t);na.title=t;na.classList.toggle('in',on);gate();$('accOut').hidden=on;$('accIn').hidden=!on;
  if(!on){if(SYNC.txt&&/^Signed out/.test(SYNC.txt))$('accMsg').textContent=SYNC.txt;return}
  $('accWho').innerHTML='<b>'+esc(ACCT.email)+'</b>';$('syncTxt').textContent=SYNC.txt||'Not synced yet.';if(!$('fl_name').value)$('fl_name').placeholder=flName();
  $('flList').innerHTML=FLIGHTS.length?FLIGHTS.map(f=>'<li><span><b>'+esc(f.name)+'</b><br><span class="sum">'+esc([f.route,f.etd?f.etd.replace('T',' '):'','saved '+new Date(f.at).toISOString().slice(0,16).replace('T',' ')+'Z'].filter(Boolean).join(' · '))+'</span></span><button data-fo="'+esc(f.id)+'">Open</button><button data-fd="'+esc(f.id)+'">Delete</button></li>').join(''):'<li class="sum">No saved flights yet.</li>'}
@@ -1469,7 +1474,7 @@ function sheetText(){
 
 /* ---------- Views, events ---------- */
 const SHARE_RE=/^#b-([a-z0-9]{6,16})$/;
-function route(){const s=location.hash=='#settings',a=location.hash=='#account',g=/^#logbook(\/[a-z]+)?$/.test(location.hash);if(g){const t=location.hash.split('/')[1]||'flights';LGTAB=LTABS.some(x=>x[0]==t)?t:'flights';afLoad()}document.body.classList.toggle('set',s);document.body.classList.toggle('acc',a);document.body.classList.toggle('lgb',g);$('navSet').classList.toggle('on',s);$('navAcc').classList.toggle('on',a);$('navLog').classList.toggle('on',g);$('navBrf').classList.toggle('on',!s&&!a&&!g);$('navBrf').toggleAttribute('aria-current',!s&&!a&&!g);if(a||g)window.scrollTo(0,0);if(g)renderLog();if(g&&!s)lgTabsShow();if(s)window.scrollTo(0,0);const m=location.hash.match(SHARE_RE);if(m&&SHARED!==m[1])openShared(m[1])}
+function route(){const L=locked(),s=!L&&location.hash=='#settings',a=L||location.hash=='#account',g=!L&&/^#logbook(\/[a-z]+)?$/.test(location.hash);document.body.classList.toggle('locked',L);if(g){const t=location.hash.split('/')[1]||'flights';LGTAB=LTABS.some(x=>x[0]==t)?t:'flights';afLoad()}document.body.classList.toggle('set',s);document.body.classList.toggle('acc',a);document.body.classList.toggle('lgb',g);$('navSet').classList.toggle('on',s);$('navAcc').classList.toggle('on',a);$('navLog').classList.toggle('on',g);$('navBrf').classList.toggle('on',!s&&!a&&!g);$('navBrf').toggleAttribute('aria-current',!s&&!a&&!g);if(a||g)window.scrollTo(0,0);if(g)renderLog();if(g&&!s)lgTabsShow();if(s)window.scrollTo(0,0);const m=!L&&location.hash.match(SHARE_RE);if(m&&SHARED!==m[1])openShared(m[1])}
 function clean(s){
  if(!['VFR','IFR'].includes(s.rules))s.rules='VFR';if(!['delpa','own'].includes(s.ac))s.ac='delpa';if(!['55','65','75'].includes(String(s.f_pwr)))s.f_pwr='65';
  s.nhide=s.nhide&&typeof s.nhide=='object'?s.nhide:{};s.chk=s.chk&&typeof s.chk=='object'?s.chk:{};
@@ -1600,7 +1605,7 @@ twoStep($('a_del'),'Delete account',accRun('pwMsg',async()=>{if(!$('a_pw0').valu
 /* Test hook for tests.html: read access to state and the calculation functions */
 window.__wnpfa={get S(){return S},set S(v){S=v},get PS(){return PS},set PS(v){PS=v},get AP(){return AP},
  DEF,SDEF,DELPA,CH,CR,chartFull,parseMetar,parseTaf,catOf,apCat,evalWx,minima,fuel,wb,inPoly,perf,sunEl,nightInfo,
- fplText,fplNeed,pilotCheck,acoaGen,splitN,catN,nGroups,firAuto,firList,qPos,nWhy,segNM,applyWx,applyNotams,loadNotams,loadWx,lvlFor,brg,aloftUrl,aloftParse,aloftWind,loadAloft,get CONN(){return CONN},set CONN(v){CONN=v},get ACCT(){return ACCT},set ACCT(v){ACCT=v;saveA()},get FLIGHTS(){return FLIGHTS},get LOG(){return LOG},set LOG(v){LOG=normLog(v)},pMin,blockMin,utcAt,nightCalc,lgTotals,recency,reval,expState,lgCsv,normLog,ftl,fiReval,typeReval,recMatch,afIndex,afGet,afSearch,afVisits,lgPeriod,lgFilter,lgAgg,lgGroup,lgTotalsData,lapl,limitsData,regRead,regSave,regDelete,regFill,regFromLog,lgRegFill,get LGF(){return LGF},set LGF(v){LGF=v},get LGTAB(){return LGTAB},csvRows,impParse,impDate,impClock,impDur,impRow,impBuild,impApply,lgKey,lgBackup,lgRestore,impLoad,get IMP(){return IMP},lgPrintHtml,lgFromPlan,lgOpen,lgRead,lgSave,lgDelete,renderLog,pilotCheck,clearSync(){clearTimeout(SYNC.timer);SYNC.dirty={}},deriveKey,encConn,decConn,signIn,pull,flushSync,markLocal,signOut,saveFlightAs,openFlight,deleteFlight,changePw,deleteAccount,renderAcc,rwyEnds,autoRwy,clean,acFind,render,sheetText};
+ fplText,fplNeed,pilotCheck,acoaGen,splitN,catN,nGroups,firAuto,firList,qPos,nWhy,segNM,applyWx,applyNotams,loadNotams,loadWx,lvlFor,brg,aloftUrl,aloftParse,aloftWind,loadAloft,get CONN(){return CONN},set CONN(v){CONN=v},get ACCT(){return ACCT},set ACCT(v){ACCT=v;saveA()},get GATEOFF(){return GATEOFF},set GATEOFF(v){GATEOFF=v},route,locked,get FLIGHTS(){return FLIGHTS},get LOG(){return LOG},set LOG(v){LOG=normLog(v)},pMin,blockMin,utcAt,nightCalc,lgTotals,recency,reval,expState,lgCsv,normLog,ftl,fiReval,typeReval,recMatch,afIndex,afGet,afSearch,afVisits,lgPeriod,lgFilter,lgAgg,lgGroup,lgTotalsData,lapl,limitsData,regRead,regSave,regDelete,regFill,regFromLog,lgRegFill,get LGF(){return LGF},set LGF(v){LGF=v},get LGTAB(){return LGTAB},csvRows,impParse,impDate,impClock,impDur,impRow,impBuild,impApply,lgKey,lgBackup,lgRestore,impLoad,get IMP(){return IMP},lgPrintHtml,lgFromPlan,lgOpen,lgRead,lgSave,lgDelete,renderLog,pilotCheck,clearSync(){clearTimeout(SYNC.timer);SYNC.dirty={}},deriveKey,encConn,decConn,signIn,pull,flushSync,markLocal,signOut,saveFlightAs,openFlight,deleteFlight,changePw,deleteAccount,renderAcc,rwyEnds,autoRwy,clean,acFind,render,sheetText};
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
 }
 </script>
