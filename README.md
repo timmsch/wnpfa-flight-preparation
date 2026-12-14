@@ -1,4 +1,4 @@
-# WNPFA Flight Preparation
+# Flight Preparation
 
 Single-page web app for VFR and IFR flight preparation following the WNPFA scheme
 (Weather, NOTAMs, Performance, Fuel, Aircraft). It ends in a briefing laid out as a
