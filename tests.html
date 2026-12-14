@@ -380,6 +380,9 @@ describe('Logbook sections',()=>{
 describe('Aircraft section',()=>{
  test('No "data used" card in the aircraft section; CG envelope, loading and airworthiness remain',()=>{const A=FD.getElementById('aircraft');ok(!FD.getElementById('acRef')&&!/data used/i.test(A.textContent),'card removed');['env','wb','chkA'].forEach(id=>ok(FD.getElementById(id),id))});
 });
+describe('Aircraft checklist',()=>{
+ test('No Mode S / ELT item in the airworthiness checklist, so it is never an open item',()=>{W.render();const A=FD.getElementById('chkA').textContent;ok(!/Mode S|ELT/.test(A),A);ok(!W.pilotCheck().ms.some(m=>/Mode S|ELT/.test(m[1])),'not open');has(A,'ARC valid')});
+});
 describe('Account gate',()=>{
  test('The sign-in is required only where the account server accepts the page',()=>{eq(['timmsch.github.io','localhost','127.0.0.1','abc.claudeusercontent.com','claude.ai',''].map(W.accHost),[true,true,true,false,false,false])});
  test('Without an account only the sign-in page is open; the navigation shows just the account icon',()=>{
