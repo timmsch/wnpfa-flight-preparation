@@ -343,6 +343,7 @@ header .acl li span{color:inherit;font-size:15px}
   <p><button class="pri" id="lgSave">Save</button> <button id="lgCancel">Cancel</button> <button id="lgDel" hidden>Delete</button></p></div>
  <div class="card lgflt" id="lgFlt" style="margin-top:16px"></div>
  <div style="overflow-x:auto;margin-top:16px"><table class="lgt" id="lgTable"></table></div>
+ <p class="lbar" id="lgMore" style="margin-top:10px"></p>
  </div>
  <div class="lgpane" data-tab="io" hidden>
  <div class="card" id="lgImpC"><h3>Import flights</h3>
@@ -916,6 +917,8 @@ const lgRmk=e=>e.kind=='fstd'?[e.fstdAc?'Represents '+e.fstdAc:'',e.fstdLdg?e.fs
 function lgSumRow(label,t){const c=v=>'<td>'+v+'</td>';return'<tr class="sum"><td colspan="7" class="l">'+label+'</td>'+c(hmz(t.se))+c(hmz(t.me))+c(hmz(t.mp))+c(hmz(t.tot))+'<td></td>'+c(t.ldgD||'')+c(t.ldgN||'')+c(hmz(t.night))+c(hmz(t.ifr))+c(hmz(t.pic))+c(hmz(t.cop))+c(hmz(t.dual))+c(hmz(t.instr))+'<td></td>'+c(hmz(t.fstd))+'<td></td></tr>'}
 /* flights list filter: free text plus aircraft, pilot and airfield */
 let LGS={q:'',reg:'',pilot:'',af:''};
+/* the flights list shows the latest 30 entries; more on request */
+const LGPAGE=30;let LGSHOW=LGPAGE;
 const lgsOn=f=>!!(f.q||f.reg||f.pilot||f.af);
 function lgMatch(e,f){if(f.reg&&(e.kind=='fstd'||String(e.reg||'').toUpperCase()!=f.reg.toUpperCase()))return false;
  if(f.pilot&&fold(e.pic)!=fold(f.pilot)&&fold(e.crew)!=fold(f.pilot))return false;
@@ -926,9 +929,10 @@ function lgFltHtml(){const uniq=a=>[...new Set(a.filter(Boolean))].sort((x,y)=>x
  const sel=(k,l,all,a)=>'<label class="f"><span>'+l+'</span><select data-lgs="'+k+'">'+o('',all,LGS[k])+a.map(x=>o(x,x,LGS[k])).join('')+'</select></label>';
  return'<h3>Filter flights</h3><div class="fr"><label class="f"><span>Search</span><input data-lgs="q" id="lgs_q" value="'+esc(LGS.q)+'" placeholder="Registration, type, pilot, airfield, remarks" autocomplete="off" spellcheck="false"></label>'
   +sel('reg','Aircraft','All aircraft',regs)+sel('pilot','Pilot','All pilots',pil)+sel('af','Airfield','All airfields',afs)+'</div><p class="sum" style="margin:6px 0 0"><span id="lgsN"></span> · <button id="lgsReset">Reset filter</button></p>'}
-function lgTableHtml(){const all=lgSorted().reverse(),L=all.filter(e=>lgMatch(e,LGS)),on=lgsOn(LGS),T=lgTotals(LOG.list,LOG.meta.bf),B=lgTotals([],LOG.meta.bf);
+function lgTableHtml(){const all=lgSorted().reverse(),L=all.filter(e=>lgMatch(e,LGS)),on=lgsOn(LGS),T=lgTotals(LOG.list,LOG.meta.bf),B=lgTotals([],LOG.meta.bf),V=L.slice(0,LGSHOW);
+ if($('lgMore')){const rest=L.length-V.length;$('lgMore').innerHTML=rest>0?'<span class="sum">Showing the latest '+V.length+' of '+L.length+' entries.</span><button id="lgMoreB">Show '+Math.min(LGPAGE,rest)+' more</button>'+(rest>LGPAGE?'<button id="lgAllB">Show all</button>':''):'';$('lgMore').hidden=rest<=0}
  if($('lgsN'))$('lgsN').textContent=on?L.length+' of '+all.length+' entries':all.length+' entries';
- return LGHEAD+'<tbody>'+(L.length?L.map(lgRow).join(''):'<tr><td colspan="24" class="l sum">'+(on&&all.length?'No entries match the filter.':'No entries yet. Add a flight, or import your logbook under Import / Export.')+'</td></tr>')+'</tbody><tfoot>'+(on?lgSumRow('Total of filtered entries',lgTotals(L)):'')+lgSumRow('Total of entries',lgTotals(LOG.list))+lgSumRow('Brought forward',B)+lgSumRow('Total time',T)+'</tfoot>'}
+ return LGHEAD+'<tbody>'+(L.length?V.map(lgRow).join(''):'<tr><td colspan="24" class="l sum">'+(on&&all.length?'No entries match the filter.':'No entries yet. Add a flight, or import your logbook under Import / Export.')+'</td></tr>')+'</tbody><tfoot>'+(on?lgSumRow('Total of filtered entries',lgTotals(L)):'')+lgSumRow('Total of entries',lgTotals(LOG.list))+lgSumRow('Brought forward',B)+lgSumRow('Total time',T)+'</tfoot>'}
 /* print: chronological pages with page total, total from previous pages and total time, as in the paper logbook */
 function lgPrintHtml(per=18){const L=lgSorted(),pages=[];let prev=lgTotals([],LOG.meta.bf);
  for(let i=0;i<Math.max(1,L.length);i+=per){const pg=L.slice(i,i+per),pt=lgTotals(pg),tt=lgTotals([],null);Object.keys(tt).forEach(k=>tt[k]=pt[k]+prev[k]);
@@ -1710,11 +1714,12 @@ $('flList').addEventListener('click',e=>{const o=e.target.closest('[data-fo]'),d
 $('a_chpw').addEventListener('click',accRun('pwMsg',async()=>{await changePw($('a_pw0').value,$('a_pw1').value);$('a_pw0').value=$('a_pw1').value='';notify('Password changed','Other devices are signed out.');return''}));
 document.querySelectorAll('[data-rgform]').forEach(d=>{d.outerHTML=regFormHtml(d.dataset.rgform)});
 /* flights filter, register filters, jump to the flights of a pilot, aircraft or airfield */
-$('lgFlt').addEventListener('input',e=>{const k=e.target.dataset.lgs;if(!k)return;LGS[k]=e.target.value;$('lgTable').innerHTML=lgTableHtml()});
-$('lgFlt').addEventListener('click',e=>{if(e.target.id=='lgsReset'){LGS={q:'',reg:'',pilot:'',af:''};$('lgFlt').innerHTML=lgFltHtml();$('lgTable').innerHTML=lgTableHtml()}});
+$('lgFlt').addEventListener('input',e=>{const k=e.target.dataset.lgs;if(!k)return;LGS[k]=e.target.value;LGSHOW=LGPAGE;$('lgTable').innerHTML=lgTableHtml()});
+$('lgFlt').addEventListener('click',e=>{if(e.target.id=='lgsReset'){LGS={q:'',reg:'',pilot:'',af:''};LGSHOW=LGPAGE;$('lgFlt').innerHTML=lgFltHtml();$('lgTable').innerHTML=lgTableHtml()}});
 $('logbook').addEventListener('input',e=>{const k=e.target.dataset.rgq;if(!k)return;RGQ[k]=e.target.value;$('rgL_'+k).innerHTML=regTableHtml(k,Date.now())});
-function lgShow(kind,v){LGS={q:'',reg:'',pilot:'',af:''};LGS[kind]=v;if(location.hash!='#logbook/flights')location.hash='#logbook/flights';else renderLog();setTimeout(()=>{renderLog();$('lgFlt').scrollIntoView({behavior:'smooth',block:'start'})},0)}
+function lgShow(kind,v){LGS={q:'',reg:'',pilot:'',af:''};LGSHOW=LGPAGE;LGS[kind]=v;if(location.hash!='#logbook/flights')location.hash='#logbook/flights';else renderLog();setTimeout(()=>{renderLog();$('lgFlt').scrollIntoView({behavior:'smooth',block:'start'})},0)}
 $('logbook').addEventListener('click',e=>{const b=e.target.closest('[data-lgshow]');if(!b)return;const i=b.dataset.lgshow.indexOf('|');lgShow(b.dataset.lgshow.slice(0,i),b.dataset.lgshow.slice(i+1))});
+$('lgMore').addEventListener('click',e=>{if(e.target.id=='lgMoreB')LGSHOW+=LGPAGE;else if(e.target.id=='lgAllB')LGSHOW=Infinity;else return;$('lgTable').innerHTML=lgTableHtml()});
 /* total hours filters */
 $('lgTotals').addEventListener('change',e=>{const k=e.target.dataset.lf;if(!k)return;LGF[k]=e.target.type=='checkbox'?e.target.checked:e.target.value;$('lgTotals').innerHTML=totalsHtml(Date.now())});
 $('lgTotals').addEventListener('click',e=>{if(e.target.id=='lfReset'){LGF={period:'all',from:'',to:'',type:'',reg:'',pilot:'',af:'',cls:'',fn:'',cond:'',by:LGF.by,bf:true};$('lgTotals').innerHTML=totalsHtml(Date.now())}});
@@ -1767,7 +1772,7 @@ twoStep($('a_del'),'Delete account',accRun('pwMsg',async()=>{if(!$('a_pw0').valu
 /* Test hook for tests.html: read access to state and the calculation functions */
 window.__wnpfa={get S(){return S},set S(v){S=v},get PS(){return PS},set PS(v){PS=v},get AP(){return AP},
  DEF,SDEF,DELPA,CH,CR,chartFull,esc,num,fm,hm,hmz,fold,isPIC,isCOP,irValid,paHpa,hpaFt,yBefore,daysTo,ymd,tafTime,nTime,visTxt,windTxt,expTxt,lgTime,lgSorted,regStats,impDateFmt,impDurFmt,impYes,fplId,fplType,etdD,etaD,parseMetar,parseTaf,catOf,apCat,evalWx,minima,fuel,wb,inPoly,perf,sunEl,nightInfo,
- fplText,fplNeed,pilotCheck,acoaGen,splitN,catN,nGroups,firAuto,firList,qPos,nWhy,segNM,applyWx,applyNotams,loadNotams,loadWx,lvlFor,brg,aloftUrl,aloftParse,aloftWind,loadAloft,get CONN(){return CONN},set CONN(v){CONN=v},get ACCT(){return ACCT},set ACCT(v){ACCT=v;saveA()},get GATEOFF(){return GATEOFF},set GATEOFF(v){GATEOFF=v},route,locked,accHost,picName,profName,sigFor,genTime,sheetText,renderProf,get FLIGHTS(){return FLIGHTS},get LOG(){return LOG},set LOG(v){LOG=normLog(v)},pMin,blockMin,utcAt,nightCalc,lgTotals,recency,reval,expState,lgCsv,normLog,ftl,fiReval,typeReval,recMatch,afIndex,afGet,afSearch,afVisits,lgPeriod,lgFilter,lgAgg,lgGroup,lgTotalsData,lapl,limitsData,regRead,regSave,regDelete,regFill,regFromLog,lgRegFill,get LGF(){return LGF},set LGF(v){LGF=v},get LGTAB(){return LGTAB},csvRows,impParse,impReg,impSim,adIcao,afReplace,afVisitedHtml,ckAuto,ckDone,picIsMe,notify,notifyClose,isLP,lpLevel,lpList,lpDate,lgMatch,lgFltHtml,lgShow,regMatch,get LGS(){return LGS},set LGS(v){LGS=v},RGQ,regTableHtml,lgTableHtml,lgStatHtml,openItems,openCount,brfTitle,printBrf,printDone,ckList,ckOpen,get LAST(){return LAST},lgIcaoFix,afSearch,impDate,impClock,impDur,impRow,impBuild,impApply,lgKey,lgBackup,lgRestore,impLoad,get IMP(){return IMP},lgPrintHtml,lgOpen,lgRead,lgSave,lgDelete,renderLog,pilotCheck,clearSync(){clearTimeout(SYNC.timer);SYNC.dirty={}},deriveKey,encConn,decConn,signIn,pull,flushSync,markLocal,signOut,saveFlightAs,openFlight,deleteFlight,changePw,deleteAccount,renderAcc,rwyEnds,autoRwy,clean,acFind,render,sheetText};
+ fplText,fplNeed,pilotCheck,acoaGen,splitN,catN,nGroups,firAuto,firList,qPos,nWhy,segNM,applyWx,applyNotams,loadNotams,loadWx,lvlFor,brg,aloftUrl,aloftParse,aloftWind,loadAloft,get CONN(){return CONN},set CONN(v){CONN=v},get ACCT(){return ACCT},set ACCT(v){ACCT=v;saveA()},get GATEOFF(){return GATEOFF},set GATEOFF(v){GATEOFF=v},route,locked,accHost,picName,profName,sigFor,genTime,sheetText,renderProf,get FLIGHTS(){return FLIGHTS},get LOG(){return LOG},set LOG(v){LOG=normLog(v)},pMin,blockMin,utcAt,nightCalc,lgTotals,recency,reval,expState,lgCsv,normLog,ftl,fiReval,typeReval,recMatch,afIndex,afGet,afSearch,afVisits,lgPeriod,lgFilter,lgAgg,lgGroup,lgTotalsData,lapl,limitsData,regRead,regSave,regDelete,regFill,regFromLog,lgRegFill,get LGF(){return LGF},set LGF(v){LGF=v},get LGTAB(){return LGTAB},csvRows,impParse,impReg,impSim,adIcao,afReplace,afVisitedHtml,get LGSHOW(){return LGSHOW},set LGSHOW(v){LGSHOW=v},ckAuto,ckDone,picIsMe,notify,notifyClose,isLP,lpLevel,lpList,lpDate,lgMatch,lgFltHtml,lgShow,regMatch,get LGS(){return LGS},set LGS(v){LGS=v},RGQ,regTableHtml,lgTableHtml,lgStatHtml,openItems,openCount,brfTitle,printBrf,printDone,ckList,ckOpen,get LAST(){return LAST},lgIcaoFix,afSearch,impDate,impClock,impDur,impRow,impBuild,impApply,lgKey,lgBackup,lgRestore,impLoad,get IMP(){return IMP},lgPrintHtml,lgOpen,lgRead,lgSave,lgDelete,renderLog,pilotCheck,clearSync(){clearTimeout(SYNC.timer);SYNC.dirty={}},deriveKey,encConn,decConn,signIn,pull,flushSync,markLocal,signOut,saveFlightAs,openFlight,deleteFlight,changePw,deleteAccount,renderAcc,rwyEnds,autoRwy,clean,acFind,render,sheetText};
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
 }
 </script>

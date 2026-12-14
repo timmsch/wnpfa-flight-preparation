@@ -625,6 +625,17 @@ describe('Pilot checklist verified from the logbook',()=>{
  test('Briefing open items and the record show the verification',()=>{good();W.render();const h=FD.getElementById('sheet').innerHTML;ok(!/Open: Licence, class rating/.test(h),'licence still open in the briefing');W.S.chk={};
   W.LOG.meta.expMED='2026-11-30';W.render();has(FD.getElementById('sheet').textContent,'Licence, class rating and medical valid')});
 });
+describe('Flights list paging',()=>{
+ const many=n=>Array.from({length:n},(_,i)=>({id:'p'+i,kind:'flight',date:new Date(Date.UTC(2026,0,1)+i*864e5).toISOString().slice(0,10),dep:'EDDS',arr:'EDNY',off:'09:00',reg:i%2?'D-EFGH':'D-ELPA',type:'P28A',tot:60,fn:'PIC',pic:'SELF',ldgD:1}));
+ test('Only the latest 30 are shown; Show 30 more and Show all; totals still cover all entries',()=>{W.LOG.list=many(75);W.LGS={q:'',reg:'',pilot:'',af:''};W.LGSHOW=30;FD.defaultView.location.hash='#logbook/flights';W.route();W.renderLog();
+  const rows=()=>FD.getElementById('lgTable').querySelectorAll('tbody tr').length,M=FD.getElementById('lgMore');eq(rows(),30);ok(!M.hidden,'no button');has(M.textContent,'Showing the latest 30 of 75 entries');
+  has(FD.getElementById('lgTable').rows[2].textContent,'2026-03-16');has(FD.getElementById('lgTable').querySelector('tfoot').textContent,'75:00');
+  FD.getElementById('lgMoreB').click();eq(rows(),60);has(FD.getElementById('lgMoreB').textContent,'Show 15 more');ok(!FD.getElementById('lgAllB'),'Show all for the last page');
+  FD.getElementById('lgMoreB').click();eq(rows(),75);ok(M.hidden,'button after all shown')});
+ test('Show all, and a filter change starts again at 30',()=>{W.LOG.list=many(100);W.LGSHOW=30;W.renderLog();FD.getElementById('lgAllB').click();eq(FD.getElementById('lgTable').querySelectorAll('tbody tr').length,100);
+  const q=FD.getElementById('lgs_q');q.value='D-EFGH';q.dispatchEvent(new FD.defaultView.Event('input',{bubbles:true}));eq(FD.getElementById('lgTable').querySelectorAll('tbody tr').length,30);has(FD.getElementById('lgMore').textContent,'of 50 entries');
+  W.LGS={q:'',reg:'',pilot:'',af:''};W.LOG.list=many(10);W.LGSHOW=30;W.renderLog();ok(FD.getElementById('lgMore').hidden,'button with 10 entries');FD.defaultView.location.hash=''});
+});
 describe('Account gate',()=>{
  test('The sign-in is required only where the account server accepts the page',()=>{eq(['timmsch.github.io','localhost','127.0.0.1','abc.claudeusercontent.com','claude.ai',''].map(W.accHost),[true,true,true,false,false,false])});
  test('Without an account only the sign-in page is open; the navigation shows just the account icon',()=>{
