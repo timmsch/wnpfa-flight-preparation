@@ -117,7 +117,7 @@ mark.x{background:color-mix(in srgb,var(--bad) 28%,transparent)}
 .rwy .keys{position:absolute;left:6px;top:8px;bottom:8px;width:26px;background:repeating-linear-gradient(#fff 0 3px,transparent 3px 6px)}
 .rwy .cl{position:absolute;left:40px;right:8px;top:22px;height:2px;background:repeating-linear-gradient(90deg,#fff 0 18px,transparent 18px 32px)}
 .rwy .lab{position:absolute;right:10px;top:12px;color:#fff;font:600 15px Barlow,sans-serif}
-.sum{font-size:14px;color:var(--mut)}
+.sum{font-size:14px;color:var(--mut)}.sum.warn{color:var(--ink);border-left:4px solid var(--warn);padding-left:8px}
 .tank{display:flex;height:54px;border-radius:8px;overflow:hidden;background:var(--bg);border:1px solid var(--line);position:relative;margin:14px 0 30px}
 .tank div{height:100%}
 .tank .fob{position:absolute;top:-6px;bottom:-6px;width:3px;background:var(--ink)}
@@ -910,7 +910,7 @@ function lgRead(){const g=k=>$('lg_'+k).value.trim(),kind=$('lgForm').dataset.ki
  if(!/^\d{4}-\d{2}-\d{2}$/.test(g('date')))throw new Error('enter the date');
  if(kind=='fstd')return{id:LGEDIT||'',kind,date:g('date'),fstdType:g('fstdType'),fstdMin:pMin(g('fstdTime')),fstdAc:g('fstdAc'),fstdLdg:Math.max(0,Math.round(num(g('fstdLdg')))),rmk:g('rmk')};
  const tot=pMin(g('tot'))||blockMin(g('date'),g('off'),g('on'));if(!tot)throw new Error('enter off-block and on-block time or the total time');
- return{id:LGEDIT||'',kind,date:g('date'),dep:g('dep').toUpperCase(),off:g('off'),arr:g('arr').toUpperCase(),on:g('on'),type:g('type'),reg:g('reg').toUpperCase(),cls:g('cls'),mode:g('mode'),tot,pic:g('pic'),fn:g('fn'),crew:g('crew'),
+ return{id:LGEDIT||'',kind,date:g('date'),dep:adIcao(g('dep')),off:g('off'),arr:adIcao(g('arr')),on:g('on'),type:g('type'),reg:g('reg').toUpperCase(),cls:g('cls'),mode:g('mode'),tot,pic:g('pic'),fn:g('fn'),crew:g('crew'),
   ldgD:Math.max(0,Math.round(num(g('ldgD')))),ldgN:Math.max(0,Math.round(num(g('ldgN')))),night:Math.min(tot,pMin(g('night'))),ifr:Math.min(tot,pMin(g('ifr'))),trn:$('lg_trn').checked,rmk:g('rmk')}}
 function lgSave(e){if(!e.id)e.id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);const i=LOG.list.findIndex(x=>x.id==e.id);if(i<0)LOG.list.push(e);else LOG.list[i]=e;saveL();renderLog();return e}
 function lgDelete(id){LOG.list=LOG.list.filter(x=>x.id!=id);saveL();renderLog()}
@@ -969,8 +969,8 @@ const TMGT=new Set(['DIMO','HK36','SF25','SF28','SF36','G109','S10','S6','KR03']
 const REGP2=['CS','OE','HB','EC','PH','OO','SE','LN','OY','OH','EI','OK','OM','SP','HA','YR','LZ','SX','9A','S5','9H','3A','LX','ES','YL','YU','TC','4X','VH','ZS','CN','UR','EW','ER','4L','TF','ZK','PP','PR','PT','RA'],REGP1=['D','F','G','I','C','M'];
 function impReg(v){v=String(v||'').trim().toUpperCase();if(!v||/[-\s]/.test(v)||!/^[A-Z0-9]{4,7}$/.test(v))return v;
  const p=REGP2.find(x=>v.startsWith(x)&&/^[A-Z]{3,4}$/.test(v.slice(2)))||REGP1.find(x=>v.startsWith(x)&&/^[A-Z]{4}$/.test(v.slice(1)));return p?p+'-'+v.slice(p.length):v}
-/* aerodrome code: a three-letter IATA code ("ZRH") becomes its ICAO code ("LSZH") once the airfield database is loaded */
-const impAd=v=>{v=String(v||'').trim().toUpperCase();return /^[A-Z]{3}$/.test(v)&&AFIATA&&AFIATA[v]?AFIATA[v]:v};
+/* aerodromes are always shown with their four-letter ICAO code: a three-letter IATA code ("ZRH") becomes its ICAO code ("LSZH") once the airfield database is loaded */
+const adIcao=v=>{v=String(v||'').trim().toUpperCase();return /^[A-Z]{3}$/.test(v)&&AFIATA&&AFIATA[v]?AFIATA[v]:v};
 const impSim=v=>impYes(v)||/^(sim|fstd|ffs|fnpt|ftd|simulator)\b/i.test(String(v||'').trim());
 /* ForeFlight-style files: an "Aircraft Table" (registration → type) followed by a "Flights Table" */
 function impParse(txt){let {rows,delim}=csvRows(txt),types={},src='CSV';
@@ -1015,7 +1015,7 @@ function impRow(r,P){const g=k=>P.map[k]>=0?(r[P.map[k]]||'').trim():'',du=k=>im
  const multi=mp||cp||pu||rl?true:false,mode=multi?'MP':me?'ME':se?'SE':eng||'SE',cr=g('cls').toUpperCase();
  const cls=['SEP','MEP','TMG','TYPE'].includes(cr)?cr:impYes(g('tmg'))||TMGT.has(ty)?'TMG':turb||rt||mode=='MP'?'TYPE':mode=='ME'||eng=='ME'?'MEP':'SEP';
  let ldgN=n('ldgN'),ldgD=n('ldgD');if(P.map.ldgD<0&&P.map.ldgAll>=0)ldgD=Math.max(0,n('ldgAll')-ldgN);
- return{kind:'flight',date,dep:impAd(g('dep')),off,arr:impAd(g('arr')),on,type:g('type')||P.types[reg0]||'',reg,cls,mode,tot,pic:g('picName')||(fn=='PIC'||fn=='INSTR'?LOG.meta.self||'SELF':''),fn,crew:g('crew'),
+ return{kind:'flight',date,dep:adIcao(g('dep')),off,arr:adIcao(g('arr')),on,type:g('type')||P.types[reg0]||'',reg,cls,mode,tot,pic:g('picName')||(fn=='PIC'||fn=='INSTR'?LOG.meta.self||'SELF':''),fn,crew:g('crew'),
   ldgD,ldgN,night:Math.min(tot,du('night')),ifr:Math.min(tot,du('ifr')),trn,rmk}}
 /* duplicate check: same date, aerodromes, off-block, registration and time; FSTD sessions by date, device, time and start time if known */
 const lgKey=e=>e.kind=='fstd'?['F',e.date,e.fstdType,e.fstdMin].concat(e.off?[e.off]:[]).join('|'):[e.date,e.dep,e.arr,e.off,e.reg,e.tot].join('|').toUpperCase();
@@ -1034,6 +1034,8 @@ function lgRestore(txt){let d;try{d=JSON.parse(txt)}catch(e){throw new Error('no
 let IMP=null;
 function impRender(){const el=$('lgImpRes');if(!IMP){el.innerHTML='';return}const P=IMP,R=impBuild(P),opt=i=>'<option value="-1">(not used)</option>'+P.head.map((h,j)=>'<option value="'+j+'"'+(i==j?' selected':'')+'>'+esc(h||'column '+(j+1))+'</option>').join('');
  let h='<p class="sum">Recognised: <b>'+esc(P.src)+'</b> · '+P.data.length+' rows · separator '+esc(P.delim)+'. Check the columns below; times must be UTC.</p>';
+ const nic=[...new Set(R.ok.filter(e=>e.kind!='fstd').flatMap(e=>[e.dep,e.arr]).filter(c=>c&&!/^[A-Z]{4}$/.test(c)))];
+ if(nic.length)h+='<p class="sum warn">'+(AFIATA?'No ICAO code found for '+nic.length+' aerodrome code'+(nic.length>1?'s':'')+': '+esc(nic.slice(0,20).join(', '))+(nic.length>20?' …':'')+'. Correct them in the flights after the import.':'The airfield database is not loaded, so IATA codes ('+esc(nic.slice(0,8).join(', '))+(nic.length>8?' …':'')+') cannot be turned into ICAO codes yet. Open the app from its web address and wait for the database.')+'</p>';
  h+='<div class="fr"><label class="f"><span>Date format</span><select id="imp_df"><option value="dmy"'+(P.dfmt=='dmy'?' selected':'')+'>day.month.year</option><option value="mdy"'+(P.dfmt=='mdy'?' selected':'')+'>month/day/year</option><option value="ymd"'+(P.dfmt=='ymd'?' selected':'')+'>year-month-day</option></select></label>';
  h+='<label class="f"><span>Times in the file</span><select id="imp_tf"><option value="hm"'+(P.tfmt=='hm'?' selected':'')+'>h:mm</option><option value="dec"'+(P.tfmt=='dec'?' selected':'')+'>decimal hours (1.5)</option><option value="min"'+(P.tfmt=='min'?' selected':'')+'>minutes (90)</option></select></label></div>';
  h+='<details'+(P.open?' open':'')+' id="imp_det"><summary>Column assignment</summary><div class="fr">'+IMPF.map(([k,l])=>'<label class="f"><span>'+esc(l)+'</span><select data-imp="'+k+'">'+opt(P.map[k])+'</select></label>').join('')+'</div></details>';
@@ -1060,7 +1062,7 @@ const fold=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase(
 function afSearch(q,max=50){q=String(q||'').trim();if(q.length<2)return[];const Q=q.toUpperCase(),f=fold(q),out=[],seen=new Set(),add=(x,r)=>{if(!seen.has(x.code)&&out.length<max){seen.add(x.code);out.push(Object.assign(x,{rank:r}))}};
  const own=(LOG.fields||[]).map(o=>({code:String(o.code||'').toUpperCase(),name:o.name||'',lat:o.lat,lon:o.lon,elev:o.elev,country:o.country||'',city:'',src:'own'}));
  const db=AFDB?AFDB.map(r=>({code:r[0],name:r[1],lat:r[2],lon:r[3],elev:r[4],country:r[5],type:r[6],city:r[7]||'',src:'db'})):Object.values(AP).map(a=>({code:a[0],name:a[1],lat:a[2],lon:a[3],elev:a[4],country:a[5],city:'',src:'app'}));
- const all=own.concat(db);all.forEach(x=>{if(x.code==Q)add(x,0)});all.forEach(x=>{if(x.code.startsWith(Q))add(x,1)});if(out.length<max)all.forEach(x=>{if(fold(x.name).includes(f)||fold(x.city).includes(f))add(x,2)});return out}
+ const all=own.concat(db),ic=/^[A-Z]{3}$/.test(Q)&&AFIATA?AFIATA[Q]:'';all.forEach(x=>{if(x.code==Q||x.code==ic)add(x,0)});all.forEach(x=>{if(x.code.startsWith(Q))add(x,1)});if(out.length<max)all.forEach(x=>{if(fold(x.name).includes(f)||fold(x.city).includes(f))add(x,2)});return out}
 /* visited aerodromes from the logbook */
 function afVisits(list){const m=new Map(),hit=(c,k,d)=>{c=String(c||'').trim().toUpperCase();if(!c)return;const v=m.get(c)||{code:c,dep:0,arr:0,first:d,last:d};v[k]++;if(d<v.first)v.first=d;if(d>v.last)v.last=d;m.set(c,v)};
  list.forEach(e=>{if(e.kind=='fstd')return;hit(e.dep,'dep',e.date);hit(e.arr,'arr',e.date)});return[...m.values()].sort((a,b)=>b.dep+b.arr-a.dep-a.arr||a.code.localeCompare(b.code))}
@@ -1165,7 +1167,7 @@ const regId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 function regFormHtml(k){const R=REG[k];return'<div class="card" id="rg_'+k+'"><h3 id="rgT_'+k+'">Add '+R.one+'</h3><div class="fr">'+R.fields.map(([f,l,t,x])=>'<label class="f"><span>'+esc(l)+'</span>'+(t=='select'?'<select id="rg_'+k+'_'+f+'">'+x.map(v=>'<option>'+esc(v)+'</option>').join('')+'</select>':'<input id="rg_'+k+'_'+f+'" type="'+(t=='date'||t=='email'||t=='tel'?t:'text')+'" autocomplete="off"'+(x?' list="'+x+'"':'')+'>')+'</label>').join('')+'</div>'
  +'<p><button class="pri" data-rgsave="'+k+'">Save</button> <button data-rgnew="'+k+'">Clear</button> <span class="sum" id="rgM_'+k+'"></span></p></div>'}
 function regRead(k){const R=REG[k],o={id:REGEDIT[k]||''};R.fields.forEach(([f])=>o[f]=$('rg_'+k+'_'+f).value.trim());if(!o[R.need])throw new Error('enter the '+R.fields.find(x=>x[0]==R.need)[1].toLowerCase());
- if(k=='aircraft')o.reg=o.reg.toUpperCase();if(k=='fields'){o.code=o.code.toUpperCase();['lat','lon'].forEach(c=>{if(o[c]&&!isFinite(parseFloat(o[c].replace(',','.'))))throw new Error(c=='lat'?'latitude must be a number':'longitude must be a number');o[c]=o[c]?String(parseFloat(o[c].replace(',','.'))):''})}
+ if(k=='aircraft')o.reg=o.reg.toUpperCase();if(k=='fields'){o.code=adIcao(o.code);['lat','lon'].forEach(c=>{if(o[c]&&!isFinite(parseFloat(o[c].replace(',','.'))))throw new Error(c=='lat'?'latitude must be a number':'longitude must be a number');o[c]=o[c]?String(parseFloat(o[c].replace(',','.'))):''})}
  const dup=LOG[k].find(x=>x.id!=o.id&&String(x[R.need]).toUpperCase()==String(o[R.need]).toUpperCase()&&k!='quals');if(dup)throw new Error(o[R.need]+' is already in the list');return o}
 function regSave(k,o){if(!o.id)o.id=regId();const L=LOG[k],i=L.findIndex(x=>x.id==o.id);if(i<0)L.push(o);else L[i]=o;saveL();renderLog();return o}
 function regDelete(k,id){LOG[k]=LOG[k].filter(x=>x.id!=id);saveL();renderLog()}
@@ -1184,7 +1186,7 @@ function regTableHtml(k,now){const L=LOG[k],ed=x=>'<td><button data-rged="'+k+'|
  return'<div style="overflow-x:auto"><table class="lgt"><thead><tr>'+h.map(x=>'<th>'+esc(x)+'</th>').join('')+'</tr></thead><tbody>'+rows.join('')+'</tbody></table></div>'}
 const AFT={l:'large',m:'medium',s:'small',w:'seaplane'};
 function afStatus(){return AFST=='ok'?'Database: '+(AFDB.length).toLocaleString('en')+' aerodromes from OurAirports'+(AFBUILT?' ('+AFBUILT+')':'')+', plus your own airfields.':AFST=='loading'?'Loading the airfield database …':AFST=='failed'?'The airfield database could not be loaded (it needs the app served from a web address, not opened as a file). Search uses the aerodromes built into the app.':'Search uses the aerodromes built into the app.'}
-function afResHtml(q){const R=afSearch(q),V=new Map(afVisits(LOG.list).map(v=>[v.code,v]));if(String(q||'').trim().length<2)return'<p class="sum">Type at least 2 characters: ICAO code, name or town.</p>';if(!R.length)return'<p class="sum">Nothing found. Add the airfield below as your own.</p>';
+function afResHtml(q){const R=afSearch(q),V=new Map(afVisits(LOG.list).map(v=>[v.code,v]));if(String(q||'').trim().length<2)return'<p class="sum">Type at least 2 characters: ICAO code, name or town (an IATA code finds the ICAO aerodrome).</p>';if(!R.length)return'<p class="sum">Nothing found. Add the airfield below as your own.</p>';
  const c=v=>'<td>'+esc(v??'')+'</td>';return'<div style="overflow-x:auto"><table class="lgt"><thead><tr><th>Code</th><th>Name</th><th>Town</th><th>Country</th><th>Elevation ft</th><th>Type</th><th>Lat / lon</th><th>Visits</th></tr></thead><tbody>'
  +R.map(x=>{const v=V.get(x.code);return'<tr>'+c(x.code)+'<td class="l">'+esc(x.name)+'</td><td class="l">'+esc(x.city)+'</td>'+c(x.country)+c(x.elev)+c(x.src=='own'?'own':AFT[x.type]||'')+c((+x.lat).toFixed(4)+' / '+(+x.lon).toFixed(4))+c(v?v.dep+v.arr:'')+'</tr>'}).join('')+'</tbody></table></div>'}
 function afVisitedHtml(){const V=afVisits(LOG.list);if(!V.length)return'<p class="sum">No flights yet.</p>';const c=v=>'<td>'+esc(v??'')+'</td>';
@@ -1198,7 +1200,9 @@ function lgRegFill(){const r=$('lg_reg').value.trim().toUpperCase(),a=LOG.aircra
 function lgTabsShow(){document.querySelectorAll('.lgpane').forEach(p=>p.hidden=p.dataset.tab!=LGTAB);document.querySelectorAll('#lgTabs a').forEach(a=>{const on=a.dataset.tab==LGTAB;a.classList.toggle('on',on);a.toggleAttribute('aria-current',on)})}
 function renderLogSections(now){$('lgTotals').innerHTML=totalsHtml(now);$('lgLimits').innerHTML=limitsHtml(now);['quals','pilots','aircraft','fields'].forEach(k=>$('rgL_'+k).innerHTML=regTableHtml(k,now));
  $('afStat').textContent=afStatus();$('afVisited').innerHTML=afVisitedHtml();if($('af_q').value)$('afRes').innerHTML=afResHtml($('af_q').value);lgLists();lgTabsShow()}
-function renderLog(){if(!$('lgStat'))return;$('lgStat').innerHTML=lgStatHtml(Date.now());$('lgTable').innerHTML=lgTableHtml();
+/* flights saved earlier with IATA codes get their ICAO codes */
+function lgIcaoFix(){if(!AFIATA)return 0;let n=0;LOG.list.forEach(e=>{if(e.kind=='fstd')return;['dep','arr'].forEach(k=>{const v=adIcao(e[k]);if(e[k]&&v!==e[k]){e[k]=v;n++}})});if(n)saveL();return n}
+function renderLog(){if(!$('lgStat'))return;lgIcaoFix();$('lgStat').innerHTML=lgStatHtml(Date.now());$('lgTable').innerHTML=lgTableHtml();
  document.querySelectorAll('[data-lm]').forEach(el=>{if(document.activeElement!==el)el.value=LOG.meta[el.dataset.lm]??''});document.querySelectorAll('[data-lb]').forEach(el=>{if(document.activeElement!==el)el.value=(LOG.meta.bf||{})[el.dataset.lb]??''});renderLogSections(Date.now())}
 const nTime=s=>s=='PERM'?'PERM':s?s.slice(4,6)+'/'+s.slice(2,4)+' '+s.slice(6,8)+':'+s.slice(8,10)+'Z':'';
 const hl=s=>esc(s).replace(/\b(CLSD|CLOSED|U\/S|UNSERVICEABLE|NOT AVBL|UNAVBL|WIP|ACT)\b/g,'<mark class="x">$1</mark>').replace(/\b(RWY|TWY|ILS|LOC|GP|VOR|DME|NDB|RNAV|RNP|GNSS|GPS|OBST|CRANE|ED-R|TRA|TMZ|RMZ|PJE|PAPI|LGT)\b/g,'<mark>$1</mark>');
@@ -1646,7 +1650,7 @@ twoStep($('a_del'),'Delete account',accRun('pwMsg',async()=>{if(!$('a_pw0').valu
 /* Test hook for tests.html: read access to state and the calculation functions */
 window.__wnpfa={get S(){return S},set S(v){S=v},get PS(){return PS},set PS(v){PS=v},get AP(){return AP},
  DEF,SDEF,DELPA,CH,CR,chartFull,parseMetar,parseTaf,catOf,apCat,evalWx,minima,fuel,wb,inPoly,perf,sunEl,nightInfo,
- fplText,fplNeed,pilotCheck,acoaGen,splitN,catN,nGroups,firAuto,firList,qPos,nWhy,segNM,applyWx,applyNotams,loadNotams,loadWx,lvlFor,brg,aloftUrl,aloftParse,aloftWind,loadAloft,get CONN(){return CONN},set CONN(v){CONN=v},get ACCT(){return ACCT},set ACCT(v){ACCT=v;saveA()},get GATEOFF(){return GATEOFF},set GATEOFF(v){GATEOFF=v},route,locked,accHost,picName,profName,sigFor,genTime,sheetText,renderProf,get FLIGHTS(){return FLIGHTS},get LOG(){return LOG},set LOG(v){LOG=normLog(v)},pMin,blockMin,utcAt,nightCalc,lgTotals,recency,reval,expState,lgCsv,normLog,ftl,fiReval,typeReval,recMatch,afIndex,afGet,afSearch,afVisits,lgPeriod,lgFilter,lgAgg,lgGroup,lgTotalsData,lapl,limitsData,regRead,regSave,regDelete,regFill,regFromLog,lgRegFill,get LGF(){return LGF},set LGF(v){LGF=v},get LGTAB(){return LGTAB},csvRows,impParse,impReg,impSim,impDate,impClock,impDur,impRow,impBuild,impApply,lgKey,lgBackup,lgRestore,impLoad,get IMP(){return IMP},lgPrintHtml,lgFromPlan,lgOpen,lgRead,lgSave,lgDelete,renderLog,pilotCheck,clearSync(){clearTimeout(SYNC.timer);SYNC.dirty={}},deriveKey,encConn,decConn,signIn,pull,flushSync,markLocal,signOut,saveFlightAs,openFlight,deleteFlight,changePw,deleteAccount,renderAcc,rwyEnds,autoRwy,clean,acFind,render,sheetText};
+ fplText,fplNeed,pilotCheck,acoaGen,splitN,catN,nGroups,firAuto,firList,qPos,nWhy,segNM,applyWx,applyNotams,loadNotams,loadWx,lvlFor,brg,aloftUrl,aloftParse,aloftWind,loadAloft,get CONN(){return CONN},set CONN(v){CONN=v},get ACCT(){return ACCT},set ACCT(v){ACCT=v;saveA()},get GATEOFF(){return GATEOFF},set GATEOFF(v){GATEOFF=v},route,locked,accHost,picName,profName,sigFor,genTime,sheetText,renderProf,get FLIGHTS(){return FLIGHTS},get LOG(){return LOG},set LOG(v){LOG=normLog(v)},pMin,blockMin,utcAt,nightCalc,lgTotals,recency,reval,expState,lgCsv,normLog,ftl,fiReval,typeReval,recMatch,afIndex,afGet,afSearch,afVisits,lgPeriod,lgFilter,lgAgg,lgGroup,lgTotalsData,lapl,limitsData,regRead,regSave,regDelete,regFill,regFromLog,lgRegFill,get LGF(){return LGF},set LGF(v){LGF=v},get LGTAB(){return LGTAB},csvRows,impParse,impReg,impSim,adIcao,lgIcaoFix,afSearch,impDate,impClock,impDur,impRow,impBuild,impApply,lgKey,lgBackup,lgRestore,impLoad,get IMP(){return IMP},lgPrintHtml,lgFromPlan,lgOpen,lgRead,lgSave,lgDelete,renderLog,pilotCheck,clearSync(){clearTimeout(SYNC.timer);SYNC.dirty={}},deriveKey,encConn,decConn,signIn,pull,flushSync,markLocal,signOut,saveFlightAs,openFlight,deleteFlight,changePw,deleteAccount,renderAcc,rwyEnds,autoRwy,clean,acFind,render,sheetText};
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
 }
 </script>

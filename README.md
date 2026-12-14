@@ -50,6 +50,9 @@ Everything lives in `index.html`: open it in a browser, no build step.
   (single/multi piston, turbine → type rating), co-pilot, PICUS and relief time make it multi-pilot,
   motor gliders become TMG, simulator rows become FSTD sessions, IATA aerodrome codes become ICAO
   codes (from the airfield database) and registrations get their hyphen back (DELPA → D-ELPA).
+  Aerodromes are always shown with their four-letter ICAO code: IATA codes typed in the flight
+  form or the own-airfield list, or saved in earlier flights, are converted too, and searching
+  the airfields for an IATA code finds the ICAO aerodrome.
   JSON backup and restore of the whole logbook.
 - Sign-in required on the web version (GitHub Pages): without an account only the sign-in page
   is open; the briefing, logbook and
