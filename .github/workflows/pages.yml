@@ -1,0 +1,67 @@
+# Publishes the site to the gh-pages branch:
+#   /         the main branch (the live app)
+#   /pr-<n>/  a preview of each open pull request, removed when it is closed
+# GitHub Pages must serve "Deploy from a branch: gh-pages / (root)".
+name: Pages and PR previews
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pages-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    # previews only for branches of this repository, never for forks
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Build and publish
+        env:
+          EVENT: ${{ github.event_name }}
+          ACTION: ${{ github.event.action }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          git fetch -q origin main
+          git fetch -q origin gh-pages || true
+          SITE="$RUNNER_TEMP/site"; rm -rf "$SITE"; mkdir -p "$SITE"
+          # keep the existing previews
+          if git rev-parse -q --verify origin/gh-pages >/dev/null; then
+            git archive origin/gh-pages | tar -x -C "$SITE"
+            find "$SITE" -mindepth 1 -maxdepth 1 ! -name 'pr-*' -exec rm -rf {} +
+          fi
+          # main at the root
+          git archive origin/main | tar -x -C "$SITE"
+          rm -rf "$SITE/.github"
+          # this pull request
+          if [ "$EVENT" = "pull_request" ]; then
+            rm -rf "$SITE/pr-$PR"
+            if [ "$ACTION" != "closed" ]; then
+              mkdir -p "$SITE/pr-$PR"
+              git archive "$HEAD_SHA" | tar -x -C "$SITE/pr-$PR"
+              rm -rf "$SITE/pr-$PR/.github"
+              echo "Preview: https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/pr-$PR/" >> "$GITHUB_STEP_SUMMARY"
+            fi
+          fi
+          touch "$SITE/.nojekyll"
+          cd "$SITE"
+          git init -q -b gh-pages
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Publish main$( [ "$EVENT" = "pull_request" ] && echo " and PR #$PR ($ACTION)" )"
+          git push -q -f "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" gh-pages
