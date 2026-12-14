@@ -32,6 +32,12 @@ Everything lives in `index.html`: open it in a browser, no build step.
   (licences, ratings, certificates with expiry); limits per Part-FCL/Part-MED (FCL.060,
   FCL.740.A, FCL.140.A, MED.A.045, FCL.055) with your summed times; pilots, aircraft (a known
   registration fills in the flight form) and airfields (search, visited airfields, own airfields).
+  The flights list can be filtered by free text, aircraft, pilot and airfield (with the total of
+  the filtered entries); total hours also by pilot and airfield. The pilot, aircraft and
+  qualification lists have a filter and a Flights button; renaming a pilot or a registration
+  changes it in the flights too.
+  Language proficiency is entered as a qualification (category Language proficiency, with the
+  level): level 6 has no expiry, level 4 and 5 are valid 4 and 6 years from the assessment.
 - Professional and instructor use: PICUS (logged as PIC), other crew or student per flight,
   FFS sessions with the type represented and their take-offs and landings (count for FCL.060
   per type), recency per class and type, multi-pilot type rating revalidation (FCL.740.A(a):

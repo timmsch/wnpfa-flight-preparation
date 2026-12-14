@@ -537,6 +537,45 @@ describe('Airfields not in the database',()=>{
   eq(W.LOG.list.map(e=>e.arr),['EDFE','EDFE']);has(FD.getElementById('afMapMsg').textContent,'Q123 → EDFE (Frankfurt-Egelsbach Airport): changed in 2 places');
   ok(!FD.getElementById('afVisited').querySelector('[data-afmap]'),'still offered after assigning');W.afIndex([],'');FD.defaultView.location.hash=''});
 });
+describe('Language proficiency from Qualifications',()=>{
+ const Q=o=>Object.assign({id:Math.random().toString(36).slice(2),cat:'Language proficiency',name:'English language proficiency',lvl:'',num:'',issued:'',exp:'',rmk:''},o);
+ const NOW=Date.UTC(2026,11,14,12,0);
+ test('Level 6 has no expiry: limits, status card and briefing pilot check',()=>{W.LOG.quals=[Q({lvl:'6'}),Q({name:'German language proficiency',lvl:'6'})];
+  eq(W.lpDate(W.LOG.meta),'PERM');const L=W.limitsData(NOW).filter(x=>x.ref=='FCL.055');eq(L.map(x=>[x.title,x.l,x.pill]),[['Language proficiency · English language proficiency',0,'Level 6 · no expiry'],['Language proficiency · German language proficiency',0,'Level 6 · no expiry']]);
+  has(W.lgStatHtml(NOW),'Language proficiency: <span class="pill ok">level 6 · no expiry');
+  W.LOG.list=[{id:'f',kind:'flight',date:'2026-12-01',dep:'EDDS',arr:'EDNY',reg:'D-ELPA',tot:60,fn:'PIC',ldgD:3}];ok(!W.pilotCheck().ms.map(x=>x[1]).join('|').includes('Language'),'language proficiency reported in the briefing')});
+ test('Level from the name or remarks; level 4/5 expire 4/6 years after the assessment; explicit expiry wins',()=>{
+  eq([W.lpLevel(Q({name:'ELP Level 6'})),W.lpLevel(Q({rmk:'Stufe 5'})),W.lpLevel(Q({lvl:'4'})),W.lpLevel(Q({}))],[6,5,4,0]);
+  W.LOG.quals=[Q({lvl:'4',issued:'2023-05-10'})];eq(W.lpList()[0].exp,'2027-05-10');eq(W.lpDate(W.LOG.meta),'2027-05-10');
+  W.LOG.quals=[Q({lvl:'5',issued:'2020-01-01',exp:'2025-06-30'})];eq(W.lpDate(W.LOG.meta),'2025-06-30');const c=W.limitsData(NOW).find(x=>x.ref=='FCL.055');eq([c.l,c.pill.slice(0,22)],[2,'Level 5 · Expired 2025']);
+  ok(W.isLP({cat:'Other',name:'Sprachprüfung Deutsch'}),'German name not recognised');ok(!W.isLP({cat:'Licence',name:'ATPL(A)'}),'ATPL taken as language')});
+ test('Without a qualification the old date field still counts; empty shows how to enter it',()=>{W.LOG.quals=[];
+  let c=W.limitsData(NOW).filter(x=>x.ref=='FCL.055');eq(c.length,1);has(c[0].note,'category Language proficiency');
+  W.LOG.meta.expLPC='2028-01-31';eq(W.lpDate(W.LOG.meta),'2028-01-31');eq(W.limitsData(NOW).find(x=>x.ref=='FCL.055').l,0)});
+ test('Qualifications table shows the level and no expiry for level 6',()=>{W.LOG.quals=[Q({lvl:'6'})];const h=W.regTableHtml('quals',NOW);has(h,'English language proficiency · level 6');has(h,'level 6 · no expiry')});
+});
+describe('Logbook filters and editing',()=>{
+ const F=o=>Object.assign({kind:'flight',date:'2026-12-01',dep:'EDDS',arr:'EDNY',off:'09:00',reg:'D-ELPA',type:'P28A',tot:60,fn:'PIC',pic:'SELF',crew:'',rmk:''},o);
+ const seed=()=>{W.LOG.list=[F({id:'1',crew:'Anna Muster',fn:'INSTR'}),F({id:'2',reg:'D-EFGH',dep:'EDTY',arr:'EDTY',rmk:'Platzrunden'}),F({id:'3',date:'2026-12-03',pic:'Bernd Beispiel',fn:'DUAL',arr:'EDFE'}),{id:'4',kind:'fstd',date:'2026-12-04',fstd:'SIM1',fstdType:'A320',fstdMin:120,pic:'SELF'}]};
+ test('lgMatch filters by aircraft, pilot (PIC or crew, accents ignored), airfield and free text',()=>{seed();const ids=f=>W.LOG.list.filter(e=>W.lgMatch(e,Object.assign({q:'',reg:'',pilot:'',af:''},f))).map(e=>e.id).join('');
+  eq([ids({}),ids({reg:'d-efgh'}),ids({pilot:'anna muster'}),ids({pilot:'Bernd Beispiel'}),ids({af:'EDNY'}),ids({af:'edfe'}),ids({q:'platz'}),ids({q:'a320'}),ids({reg:'D-ELPA',af:'EDNY'})],['1234','2','1','3','1','3','2','4','1'])});
+ test('Flights list shows the filtered entries and their total; reset shows all',()=>{seed();W.LGS={q:'',reg:'D-ELPA',pilot:'',af:''};FD.defaultView.location.hash='#logbook/flights';W.route();W.renderLog();
+  const T=FD.getElementById('lgTable');eq(T.querySelectorAll('tbody tr').length,2);has(T.querySelector('tfoot').textContent,'Total of filtered entries');has(FD.getElementById('lgsN').textContent,'2 of 4 entries');
+  FD.getElementById('lgsReset').click();eq(FD.getElementById('lgTable').querySelectorAll('tbody tr').length,4);ok(!FD.getElementById('lgTable').querySelector('tfoot').textContent.includes('filtered'),'filtered total without filter');
+  W.LGS={q:'zzz',reg:'',pilot:'',af:''};W.renderLog();has(FD.getElementById('lgTable').textContent,'No entries match the filter');W.LGS={q:'',reg:'',pilot:'',af:''};FD.defaultView.location.hash=''});
+ test('Total hours filter by pilot and airfield; FSTD only without them',()=>{seed();const D=f=>{W.LGF=Object.assign(W.LGF,{period:'all',type:'',reg:'',pilot:'',af:'',cls:'',fn:'',cond:'',bf:false},f);return W.lgTotalsData(Date.UTC(2026,11,14)).L.map(e=>e.id).join('')};
+  eq([D({}),D({pilot:'Anna Muster'}),D({af:'EDTY'}),D({af:'EDFE',pilot:'Bernd Beispiel'})],['1234','1','2','3']);D({})});
+ test('Register lists filter by any field and offer a Flights button',()=>{W.LOG.pilots=[{id:'a',name:'Anna Muster',role:'Student'},{id:'b',name:'Bernd Beispiel',role:'Instructor'}];W.LOG.aircraft=[{id:'x',reg:'D-ELPA',type:'P28A',cls:'SEP',mode:'SE'}];
+  W.RGQ.pilots='instr';let h=W.regTableHtml('pilots',Date.now());has(h,'Bernd Beispiel');ok(!h.includes('Anna Muster'),'filter ignored');has(h,'1 of 2 shown');has(h,'data-lgshow="pilot|Bernd Beispiel"');
+  W.RGQ.pilots='nobody';has(W.regTableHtml('pilots',Date.now()),'Nothing matches');W.RGQ.pilots='';has(W.regTableHtml('aircraft',Date.now()),'data-lgshow="reg|D-ELPA"')});
+ test('Renaming a pilot or a registration changes it in the flights',()=>{seed();W.LOG.pilots=[{id:'a',name:'Anna Muster',role:'Student'}];W.LOG.aircraft=[{id:'x',reg:'D-EFGH',type:'P28A',cls:'SEP',mode:'SE',mfr:'',rmk:''}];
+  let o=W.regSave('pilots',{id:'a',name:'Anna Muster-Neu',role:'Student'});eq(o._renamed,1);eq(W.LOG.list[0].crew,'Anna Muster-Neu');
+  o=W.regSave('aircraft',{id:'x',reg:'D-EFGI',type:'P28A',cls:'SEP',mode:'SE',mfr:'',rmk:''});eq(o._renamed,1);eq(W.LOG.list[1].reg,'D-EFGI');
+  o=W.regSave('aircraft',{id:'x',reg:'D-EFGI',type:'PA28',cls:'SEP',mode:'SE',mfr:'',rmk:''});eq(o._renamed,0)});
+ test('Flights button in a list opens the flights filtered',async()=>{seed();W.LOG.aircraft=[{id:'x',reg:'D-EFGH',type:'P28A',cls:'SEP',mode:'SE'}];W.RGQ.aircraft='';FD.defaultView.location.hash='#logbook/aircraft';W.route();W.renderLog();
+  FD.getElementById('rgL_aircraft').querySelector('[data-lgshow]').click();await new Promise(r=>setTimeout(r,50));eq(W.LGS.reg,'D-EFGH');eq(FD.getElementById('lgTable').querySelectorAll('tbody tr').length,1);
+  W.LGS={q:'',reg:'',pilot:'',af:''};FD.defaultView.location.hash=''});
+});
 describe('Account gate',()=>{
  test('The sign-in is required only where the account server accepts the page',()=>{eq(['timmsch.github.io','localhost','127.0.0.1','abc.claudeusercontent.com','claude.ai',''].map(W.accHost),[true,true,true,false,false,false])});
  test('Without an account only the sign-in page is open; the navigation shows just the account icon',()=>{
