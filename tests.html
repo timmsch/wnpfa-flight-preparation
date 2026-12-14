@@ -377,6 +377,9 @@ describe('Logbook sections',()=>{
    ok(FD.querySelector('#lgTabs a[data-tab="limits"]').classList.contains('on'),'tab marked');FW.location.hash='#logbook/nonsense';await tick();eq(W.LGTAB,'flights')}
   finally{FW.history.replaceState(null,'',FW.location.pathname+FW.location.search);FW.dispatchEvent(new FW.PopStateEvent('popstate'))}});
 });
+describe('Aircraft section',()=>{
+ test('No "data used" card in the aircraft section; CG envelope, loading and airworthiness remain',()=>{const A=FD.getElementById('aircraft');ok(!FD.getElementById('acRef')&&!/data used/i.test(A.textContent),'card removed');['env','wb','chkA'].forEach(id=>ok(FD.getElementById(id),id))});
+});
 describe('Account gate',()=>{
  test('The sign-in is required only where the account server accepts the page',()=>{eq(['timmsch.github.io','localhost','127.0.0.1','abc.claudeusercontent.com','claude.ai',''].map(W.accHost),[true,true,true,false,false,false])});
  test('Without an account only the sign-in page is open; the navigation shows just the account icon',()=>{
