@@ -414,6 +414,94 @@ describe('Briefing open items',()=>{
   const all=W.openItems(W.LAST).flatMap(g=>g.ms.map(m=>m[1])).join('\n');ok(!/Open: /.test(all),all);
   W.S.f_fob='20';W.render();const F=W.openItems(W.LAST).find(g=>g.k=='F');ok(F&&F.ms.some(m=>m[0]==2),'fuel warning missing');W.S.chk={};W.S.f_fob='150';W.render()});
 });
+/* ---------- unit tests of helpers ---------- */
+describe('Unit: formatting and parsing helpers',()=>{
+ test('esc escapes all HTML special characters',()=>eq(W.esc(`<a href="x">'&'</a>`),'&lt;a href=&quot;x&quot;&gt;&#39;&amp;&#39;&lt;/a&gt;'));
+ test('num reads decimal commas and gives 0 for empty or broken values',()=>eq(['1,5','2.25','',null,undefined,'abc','-3','1e2',' 7 '].map(W.num),[1.5,2.25,0,0,0,0,-3,100,7]));
+ test('fm rounds and groups thousands',()=>eq([W.fm(1234.5),W.fm(1234.56,1),W.fm(0),W.fm(-12.4)],['1,235','1,234.6','0','-12']));
+ test('hm: minutes to h:mm, rounds, never negative; hmz is empty for 0',()=>{eq([0,59,60,61.6,125,-5,6000].map(W.hm),['0:00','0:59','1:00','1:02','2:05','0:00','100:00']);eq([W.hmz(0),W.hmz(90)],['','1:30'])});
+ test('fold ignores case and accents',()=>eq(['Müller','MULLER','Ångström','  x '].map(W.fold),['muller','muller','angstrom','  x ']));
+ test('Pressure altitude helpers are inverse, ISA sea level 1013.25 hPa',()=>{near(W.paHpa(0),1013.25,1e-9);[0,1000,5000,10000].forEach(ft=>near(W.hpaFt(W.paHpa(ft)),ft,0.01))});
+ test('NOTAM times: YYMMDDhhmm → dd/mm hh:mmZ, PERM kept, empty stays empty',()=>eq([W.nTime('2612091400'),W.nTime('PERM'),W.nTime('')],['09/12 14:00Z','PERM','']));
+ test('TAF day/hour across month ends in both directions',()=>{const r=new Date(Date.UTC(2026,11,31,18));eq(W.tafTime('0106',r),Date.UTC(2027,0,1,6));eq(W.tafTime('3123',new Date(Date.UTC(2027,0,1,2))),Date.UTC(2026,11,31,23));eq(W.tafTime('1512',new Date(Date.UTC(2026,5,14))),Date.UTC(2026,5,15,12))});
+ test('Wind and visibility text',()=>{eq(W.windTxt(W.parseMetar('METAR EDDS 091020Z 25012G25KT 9999 FEW030 05/M01 Q1018')).includes('25'),true);eq(W.visTxt(W.parseMetar('METAR EDDS 091020Z 25005KT CAVOK 05/01 Q1018')),'CAVOK')});
+});
+describe('Unit: dates, expiry and logbook keys',()=>{
+ const now=Date.UTC(2026,11,14,12);
+ test('expState: none for missing or malformed dates',()=>eq(['',null,'2026-1-1','31.12.2026','2026-13-01x'].map(d=>W.expState(d,now)),[null,null,null,null,null]));
+ test('expState levels: expired 2, within 90 days 1, later 0; valid through the whole day',()=>{
+  eq(['2026-12-13','2026-12-14','2027-03-14','2027-03-15'].map(d=>W.expState(d,now).l),[2,1,1,0]);eq(W.expState('2026-12-14',now).left,0)});
+ test('expTxt wording',()=>{has(W.expTxt(W.expState('2026-12-01',now)),'Expired 2026-12-01');has(W.expTxt(W.expState('2027-01-10',now)),'Expires 2027-01-10');has(W.expTxt(W.expState('2028-01-10',now)),'Valid until 2028-01-10');eq(W.expTxt(null),'')});
+ test('irValid only with an IR expiry date in the future',()=>eq([W.irValid({expIR:''},now),W.irValid({expIR:'2026-12-13'},now),W.irValid({expIR:'2027-06-30'},now)],[false,false,true]));
+ test('daysTo and ymd',()=>{eq(W.daysTo(now+3*864e5+1,now),3);eq(W.daysTo(now-1,now),-1);eq(W.ymd(Date.UTC(2026,0,5,23,59)),'2026-01-05')});
+ test('yBefore: end of the same day n years earlier, also for 29 February',()=>{eq(W.yBefore('2026-12-14',1),Date.UTC(2025,11,14,23,59));eq(W.yBefore('2028-02-29',1),Date.UTC(2027,1,29,23,59));eq(W.yBefore('x',1),null)});
+ test('utcAt: h:mm, hmm and hhmm; null for broken input',()=>eq([W.utcAt('2026-12-14','9:05'),W.utcAt('2026-12-14','0905'),W.utcAt('2026-12-14','905'),W.utcAt('2026-12-14','x'),W.utcAt('14.12.2026','09:05')],[Date.UTC(2026,11,14,9,5),Date.UTC(2026,11,14,9,5),Date.UTC(2026,11,14,9,5),null,null]));
+ test('lgTime: on-block, else off-block, else noon; lgSorted orders by it',()=>{
+  eq([W.lgTime({date:'2026-12-14',off:'08:00',on:'09:00'}),W.lgTime({date:'2026-12-14',off:'08:00'}),W.lgTime({date:'2026-12-14'})],[Date.UTC(2026,11,14,9),Date.UTC(2026,11,14,8),Date.UTC(2026,11,14,12)]);
+  W.LOG.list=[{id:'c',date:'2026-12-15'},{id:'a',date:'2026-12-14',off:'06:00'},{id:'b',date:'2026-12-14'}];eq(W.lgSorted().map(e=>e.id),['a','b','c'])});
+ test('lgPeriod ranges',()=>{eq(W.lgPeriod('90d',now),[now-90*864e5,now]);eq(W.lgPeriod('ytd',now),[Date.UTC(2026,0,1),now]);eq(W.lgPeriod('ly',now),[Date.UTC(2025,0,1),Date.UTC(2026,0,1)-1]);eq(W.lgPeriod('all',now),[-Infinity,Infinity])});
+ test('lgKey: the same flight gives the same key, any difference a new one; FSTD keys differ from flights',()=>{
+  const f={kind:'flight',date:'2026-12-14',dep:'EDDS',arr:'EDNY',off:'09:00',reg:'D-ELPA',tot:48};eq(W.lgKey(f),W.lgKey(Object.assign({},f,{id:'x',rmk:'other'})));
+  ['date','dep','arr','off','reg','tot'].forEach(k=>ok(W.lgKey(f)!=W.lgKey(Object.assign({},f,{[k]:k=='tot'?49:'Z'})),k));ok(W.lgKey(f)!=W.lgKey({kind:'fstd',date:'2026-12-14',fstdType:'X',fstdMin:48}),'fstd')});
+ test('Pilot function groups: PIC column and co-pilot column',()=>{const F=['PIC','PICUS','COP','CRCP','DUAL','INSTR','EXAM'];eq(F.filter(fn=>W.isPIC({fn})),['PIC','PICUS','INSTR','EXAM']);eq(F.filter(fn=>W.isCOP({fn})),['COP','CRCP'])});
+ test('regStats counts flights, time, landings and the last date; FSTD left out',()=>{
+  W.LOG.list=[{kind:'flight',date:'2026-12-01',reg:'D-ELPA',tot:60,ldgD:1,ldgN:1},{kind:'flight',date:'2026-12-05',reg:'D-ELPA',tot:30,ldgD:2},{kind:'flight',date:'2026-12-09',reg:'D-EXYZ',tot:99},{kind:'fstd',date:'2026-12-10',reg:'D-ELPA',fstdMin:60}];
+  eq(W.regStats(e=>e.reg=='D-ELPA'),{n:2,tot:90,ldg:4,last:'2026-12-05'})});
+});
+describe('Unit: import format detection',()=>{
+ test('Date order from the values, ISO first',()=>eq([W.impDateFmt(['2026-01-02']),W.impDateFmt(['13.01.2026']),W.impDateFmt(['01/13/2026']),W.impDateFmt(['01.02.2026'])],['ymd','dmy','mdy','dmy']));
+ test('Duration format: colon → h:mm, point/comma → decimal, large whole numbers → minutes',()=>{const P=c=>({tot:0});
+  eq([W.impDurFmt([['1:30']],{tot:0}),W.impDurFmt([['1.5']],{tot:0}),W.impDurFmt([['1,5']],{tot:0}),W.impDurFmt([['90']],{tot:0}),W.impDurFmt([['2']],{tot:0})],['hm','dec','dec','min','dec'])});
+ test('Yes/no values',()=>eq(['1','y','Yes','TRUE','x','ja','wahr','','0','no','false','nein'].map(W.impYes),[true,true,true,true,true,true,true,false,false,false,false,false]));
+ test('Empty input and a header without rows import nothing and do not fail',()=>{W.LOG.list=[];eq(W.impBuild(W.impParse('')).ok.length,0);eq(W.impBuild(W.impParse('Date,From,To,Total')).ok.length,0)});
+});
+describe('Unit: minima and flight plan fields',()=>{
+ test('VFR minima from the settings, night minima at night',()=>{W.PS.vfrCeil=1500;W.PS.vfrVis=5000;W.PS.nCeil=2000;W.PS.nVis=8000;eq([W.minima('dep').c,W.minima('dep').v],[1500,5000]);W.S.light='night';eq([W.minima('dst').c,W.minima('dst').v],[2000,8000])});
+ test('IFR minima: approach plus personal add-on; alternate +200 ft and +800 m (3D) or +1000 m',()=>{W.S.rules='IFR';W.PS.ifrAddH=100;W.PS.ifrAddV=500;W.S.iDstDH=250;W.S.iDstV=800;W.S.iAltDH=300;W.S.iAltV=1200;W.S.iAltT='3d';
+  eq([W.minima('dst').c,W.minima('dst').v],[350,1300]);eq([W.minima('alt').c,W.minima('alt').v],[500,2000]);W.S.iAltT='2d';eq(W.minima('alt').v,2200)});
+ test('Flight plan identification without hyphen, type designator in capitals',()=>{W.S.fpl_id='';eq(W.fplId(),'DELPA');W.S.fpl_id='d-ex yz';eq(W.fplId(),'DEXYZ');W.S.fpl_type='';eq(W.fplType(),'P28A');W.S.fpl_type='c172';eq(W.fplType(),'C172')});
+ test('ETA = ETD + trip time; no ETD gives no ETA',()=>{const F=W.fuel(),d=W.etdD();ok(Math.abs((+W.etaD(F)-+d)/6e4-F.tripMin)<1,'eta');W.S.etd='';eq(W.etdD(),null)});
+});
+
+/* ---------- robustness: broken or random input must never throw ---------- */
+describe('Robustness',()=>{
+ const rnd=(()=>{let x=20261214;return()=>(x=(x*1103515245+12345)%2147483648)/2147483648})();
+ const TOK=['METAR','TAF','EDDS','EDNY','091020Z','0906/1012','25012G25KT','VRB03KT','9999','0400','CAVOK','FEW030','BKN008','OVC///','VV002','05/M01','M05/M10','Q1018','A2992','TEMPO','BECMG','PROB30','FM091800','R24/0350N','TSRA','+SHRA','RMK','NOSIG','/////','','x','999999999','-','Q','1/4SM','NIL','AUTO','COR'];
+ const junk=n=>Array.from({length:n},()=>TOK[Math.floor(rnd()*TOK.length)]).join(' ');
+ test('METAR and TAF parsers: 300 random token strings, no exception, numbers stay finite',()=>{
+  for(let i=0;i<300;i++){const s=junk(1+Math.floor(rnd()*14)),m=W.parseMetar(s);if(m)['vis','ceil','ws','gs','t','qnh'].forEach(k=>ok(m[k]==null||isFinite(m[k]),k+' in '+s));W.parseTaf(s,new Date(Date.UTC(2026,11,9,10)))}});
+ test('NOTAM splitter and categories: random text, no exception',()=>{for(let i=0;i<100;i++){const s=junk(20)+'\n'+junk(10)+' A) EDDS B) 2612090000 C) 2612101200 E) '+junk(5);const ns=W.splitN(s);ns.forEach(n=>W.catN(n,'EDDS','EDNY','EDTY'))}});
+ test('CSV import: random cells, quotes and separators, no exception',()=>{const C=['a','"x,y"','""','1:30','2026-12-14','14.12.2026','EDDS',';','\t','"un"closed','0,5','-','ä'];
+  for(let i=0;i<100;i++){const rows=Array.from({length:1+Math.floor(rnd()*6)},()=>Array.from({length:1+Math.floor(rnd()*8)},()=>C[Math.floor(rnd()*C.length)]).join(',')).join('\n');W.LOG.list=[];const R=W.impBuild(W.impParse('Date,From,To,Total time,PIC\n'+rows));R.ok.forEach(e=>ok(e.kind=='fstd'||e.tot>0,'entry without time'))}});
+ test('Briefing renders with empty and nonsense inputs everywhere',()=>{
+  const keys=Object.keys(W.S).filter(k=>typeof W.S[k]=='string'&&!['ac','rules','light','fpl_st','iAltT'].includes(k));
+  ['','abc','-1','99999','NaN'].forEach(v=>{reset();keys.forEach(k=>W.S[k]=v);W.render();ok([0,1,2].includes(W.LAST.all),'verdict for '+JSON.stringify(v));ok(FD.getElementById('sheet').textContent.length>100,'sheet empty for '+JSON.stringify(v))})});
+ test('Logbook survives corrupt stored data: missing fields, wrong types',()=>{
+  W.LOG={list:[{},{kind:'flight'},{kind:'fstd'},{kind:'flight',date:'2026-12-14',tot:'abc',ldgD:null},null].filter(Boolean),meta:null,quals:'x',pilots:null,aircraft:7,fields:{}};
+  ok(Array.isArray(W.LOG.quals)&&Array.isArray(W.LOG.pilots)&&Array.isArray(W.LOG.aircraft)&&Array.isArray(W.LOG.fields),'lists');W.renderLog();const t=W.lgTotals(W.LOG.list);Object.values(t).forEach(v=>ok(typeof v!='number'||isFinite(v),'total not finite'))});
+});
+
+/* ---------- invariants of the calculations ---------- */
+describe('Invariants',()=>{
+ const met='METAR EDDS 091020Z 25000KT 9999 FEW030 15/05 Q1013',P=(o={})=>{Object.assign(W.S,{p_dep_elev:1000,p_dep_qnh:'',p_dep_oat:'',p_dep_hdg:250,p_dep_rwy:'25',p_dep_len:3000,p_dep_surf:'asph',p_dep_slope:0,p_dep_flaps:'0',p_dep_poh:''},o);return W.perf('dep',{met:W.parseMetar(met)},o.mass||1100).req};
+ test('Takeoff distance grows with mass, elevation and slope; grass is longer than asphalt',()=>{
+  const m=[900,1000,1100,1157].map(mass=>P({mass}));ok(m.every((v,i)=>!i||v>m[i-1]),'mass '+m);
+  const e=[0,1000,3000,5000].map(p_dep_elev=>P({p_dep_elev}));ok(e.every((v,i)=>!i||v>e[i-1]),'elevation '+e);
+  ok(P({p_dep_slope:2})>P({p_dep_slope:0}),'slope');ok(P({p_dep_surf:'gdry'})>P({p_dep_surf:'asph'}),'grass')});
+ test('Headwind shortens, tailwind lengthens the takeoff run',()=>{const r=w=>{Object.assign(W.S,{p_dep_elev:1000,p_dep_hdg:250,p_dep_len:3000,p_dep_surf:'asph',p_dep_slope:0,p_dep_flaps:'0',p_dep_poh:''});return W.perf('dep',{met:W.parseMetar('METAR EDDS 091020Z '+w+' 9999 FEW030 15/05 Q1013')},1100).req};
+  ok(r('25010KT')<r('25000KT'),'headwind');ok(r('07005KT')>r('25000KT'),'tailwind')});
+ test('Fuel: longer flights need more, more fuel on board gives more endurance, short of minimum is always no-go',()=>{
+  const req=[20,62,120,250].map(d=>{W.S.f_dist=d;return W.fuel().req});ok(req.every((v,i)=>!i||v>req[i-1]),'distance '+req);
+  W.S.f_dist=62;const end=[60,100,150].map(f=>{W.S.f_fob=f;return W.fuel().end});ok(end.every((v,i)=>!i||v>end[i-1]),'endurance '+end);
+  [20,40,60].forEach(f=>{W.S.f_fob=f;const F=W.fuel();if(F.fob<F.req)eq(F.lvl,2)})});
+ test('Mass and balance: added baggage adds exactly its mass and moves the CG aft',()=>{const F=W.fuel();W.S.w_bag=0;const a=W.wb(F);W.S.w_bag=40;const b=W.wb(F);near(b.T.m-a.T.m,40,1e-9);ok(b.T.cg>a.T.cg,'cg')});
+ test('Logbook totals are additive over the entries',()=>{
+  const L=[{kind:'flight',date:'2026-12-01',tot:60,mode:'SE',fn:'PIC',ldgD:1,night:10,ifr:0},{kind:'flight',date:'2026-12-02',tot:95,mode:'MP',fn:'COP',ldgD:0,ldgN:1,ifr:95},{kind:'fstd',date:'2026-12-03',fstdMin:240}];
+  const all=W.lgTotals(L),sum=L.map(e=>W.lgTotals([e])).reduce((t,x)=>{Object.keys(x).forEach(k=>t[k]=(t[k]||0)+x[k]);return t},{});Object.keys(all).forEach(k=>near(all[k],sum[k],1e-9))});
+ test('Passenger recency never drops when a landing is added',()=>{const now=Date.UTC(2026,11,14,12);let L=[];for(let i=0;i<5;i++){const n0=W.recency(L,now).n;L=L.concat([{kind:'flight',date:'2026-12-'+String(10-i).padStart(2,'0'),cls:'SEP',mode:'SE',tot:30,fn:'PIC',ldgD:1,ldgN:0}]);ok(W.recency(L,now).n>=n0,'dropped')}});
+ test('Sun elevation stays between −90° and +90°',()=>{for(let h=0;h<48;h++){const e=W.sunEl(Date.UTC(2026,5,21,h/2),48.7,9.2);ok(e>=-90&&e<=90,e)}});
+});
+
 describe('Runway drawing',()=>{
  test('Length label sits at the runway end with threshold marks after it; the centreline stops before the label',()=>{
   W.S.p_dep_len=12345;W.render();const r=FD.querySelector('#pr_dep .rwy');ok(r,'runway missing');
