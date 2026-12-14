@@ -414,6 +414,14 @@ describe('Briefing open items',()=>{
   const all=W.openItems(W.LAST).flatMap(g=>g.ms.map(m=>m[1])).join('\n');ok(!/Open: /.test(all),all);
   W.S.f_fob='20';W.render();const F=W.openItems(W.LAST).find(g=>g.k=='F');ok(F&&F.ms.some(m=>m[0]==2),'fuel warning missing');W.S.chk={};W.S.f_fob='150';W.render()});
 });
+describe('Briefing as PDF',()=>{
+ test('Print button prints the briefing sheet alone in A4 portrait, named after the route; afterwards everything is restored',()=>{
+  const win=FD.defaultView;win.print=()=>{};const t0=FD.title;
+  ok(FD.getElementById('printBrf'),'button missing');W.S.dep='EDDS';W.S.dst='EDNY';
+  W.printBrf();const A=FD.getElementById('brfPrintArea');has(A.textContent,'Pre-flight briefing');has(A.textContent,'Open items');
+  ok(FD.body.classList.contains('printbrf'),'print class');has(FD.getElementById('pgCss').textContent,'A4 portrait');ok(/^Briefing EDDS-EDNY \d{4}-\d{2}-\d{2}$/.test(FD.title),FD.title);
+  W.printDone();ok(!FD.body.classList.contains('printbrf'),'class left');eq([FD.title,FD.getElementById('pgCss').textContent,A.innerHTML],[t0,'',''])});
+});
 describe('Account gate',()=>{
  test('The sign-in is required only where the account server accepts the page',()=>{eq(['timmsch.github.io','localhost','127.0.0.1','abc.claudeusercontent.com','claude.ai',''].map(W.accHost),[true,true,true,false,false,false])});
  test('Without an account only the sign-in page is open; the navigation shows just the account icon',()=>{
