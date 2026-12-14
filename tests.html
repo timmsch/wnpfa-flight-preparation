@@ -570,6 +570,10 @@ describe('Logbook (EASA FCL.050)',()=>{
  test('Print: pages with page total, total from previous pages (incl. brought forward) and total time',()=>{W.LOG.list=[F({date:day(3)}),F({date:day(2)}),F({date:day(1)})];W.LOG.meta.bf={tot:'10:00'};
   const h=W.lgPrintHtml(2),d=document.createElement('div');d.innerHTML=h;eq(d.querySelectorAll('.pg').length,2);
   const last=[...d.querySelectorAll('.pg')[1].querySelectorAll('tr.sum')].map(r=>r.children[4].textContent);eq(last,['1:00','12:00','13:00'])});
+ test('Brought forward totals sit in Import / Export, not in Flights; entering them still counts in the totals',()=>{
+  const pane=t=>FD.querySelector('.lgpane[data-tab="'+t+'"]');ok(pane('io').contains(FD.getElementById('lb_tot')),'not in Import / Export');ok(!pane('flights').contains(FD.getElementById('lb_tot')),'still in Flights');
+  W.LOG.list=[];W.LOG.meta.bf={};const el=FD.getElementById('lb_tot');el.value='12:30';el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));
+  eq(W.LOG.meta.bf.tot,'12:30');has(FD.getElementById('lgStat').textContent,'12:30');W.LOG.meta.bf={}});
  test('Logbook menu: Import / Export and Print are own sections, the flights section has no import, export, print or planned-flight buttons',()=>{
   const tabs=[...FD.querySelectorAll('#lgTabs a')].map(a=>a.textContent);eq(tabs.slice(-2),['Import / Export','Print']);
   const pane=t=>FD.querySelector('.lgpane[data-tab="'+t+'"]');
