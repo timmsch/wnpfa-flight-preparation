@@ -52,6 +52,9 @@ Everything lives in `index.html`: open it in a browser, no build step.
   settings appear once signed in. The account sits behind the account icon in the header.
   Copies that cannot reach the account server (a Claude artifact, a local file) stay open
   without an account and keep the data in the browser.
+- Pilot profile in the account: name and a signature (drawn on the screen or uploaded as an
+  image). Both go at the end of the briefing with the UTC date and time it was generated; the
+  signature only when the PIC is the profile pilot.
 - User accounts (invite-only) that sync settings, the current flight, saved flights,
   the logbook and the live-data connection across devices; see [worker/README.md](worker/README.md).
 

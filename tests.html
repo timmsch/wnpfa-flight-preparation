@@ -383,6 +383,23 @@ describe('Aircraft section',()=>{
 describe('Aircraft checklist',()=>{
  test('No Mode S / ELT item in the airworthiness checklist, so it is never an open item',()=>{W.render();const A=FD.getElementById('chkA').textContent;ok(!/Mode S|ELT/.test(A),A);ok(!W.pilotCheck().ms.some(m=>/Mode S|ELT/.test(m[1])),'not open');has(A,'ARC valid')});
 });
+describe('Pilot profile and sign-off',()=>{
+ const SIG='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+ test('Name from the profile and the signature go at the end of the briefing, with the generation time in UTC',()=>{
+  W.S.pic='';W.LOG.meta.self='Tim Pilot';W.LOG.meta.sig=SIG;W.render();
+  const sg=FD.querySelector('#sheet .sign');has(sg.textContent,'Tim Pilot');ok(sg.querySelector('img')&&sg.querySelector('img').src.startsWith('data:image/png'),'signature image');
+  ok(/\d{4}-\d{2}-\d{2} \d{2}:\d{2}Z/.test(sg.textContent),sg.textContent);eq(W.genTime(new Date(Date.UTC(2026,11,14,9,5))),'2026-12-14 09:05Z');
+  ok(!W.pilotCheck().ms.some(m=>/pilot in command missing/.test(m[1])),'profile name counts as PIC name');
+  const tx=W.sheetText();has(tx,'PIC: Tim Pilot');has(tx,'signed (image in the briefing)')});
+ test('The signature is used only when the PIC is the profile pilot; the flight name wins over the profile name',()=>{
+  W.LOG.meta.self='Tim Pilot';W.LOG.meta.sig=SIG;W.S.pic='tim pilot';W.render();ok(FD.querySelector('#sheet .sign img'),'same name, other case');
+  W.S.pic='Anna Other';W.render();const sg=FD.querySelector('#sheet .sign');ok(!sg.querySelector('img'),'no signature for another pilot');has(sg.textContent,'Anna Other');
+  W.S.pic='';W.LOG.meta.self='SELF';W.LOG.meta.sig='';eq([W.picName(),W.profName()],['','']);W.render();has(W.pilotCheck().ms.map(m=>m[1]).join(),'pilot in command missing')});
+ test('Profile card: name field writes the logbook name; shown when signed in',()=>{
+  W.LOG.meta.self='SELF';W.ACCT={email:'a@b.de',token:'T',key:'k'};W.renderAcc();const n=FD.getElementById('pf_name');ok(!FD.getElementById('accProf').hidden,'visible');
+  n.value='Tim Pilot';n.dispatchEvent(new FD.defaultView.Event('input',{bubbles:true}));eq(W.LOG.meta.self,'Tim Pilot');
+  W.ACCT=null;W.renderAcc();ok(FD.getElementById('accProf').hidden,'hidden when signed out on the web version')});
+});
 describe('Account gate',()=>{
  test('The sign-in is required only where the account server accepts the page',()=>{eq(['timmsch.github.io','localhost','127.0.0.1','abc.claudeusercontent.com','claude.ai',''].map(W.accHost),[true,true,true,false,false,false])});
  test('Without an account only the sign-in page is open; the navigation shows just the account icon',()=>{
