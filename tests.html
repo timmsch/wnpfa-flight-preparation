@@ -377,6 +377,42 @@ describe('Logbook sections',()=>{
    ok(FD.querySelector('#lgTabs a[data-tab="limits"]').classList.contains('on'),'tab marked');FW.location.hash='#logbook/nonsense';await tick();eq(W.LGTAB,'flights')}
   finally{FW.history.replaceState(null,'',FW.location.pathname+FW.location.search);FW.dispatchEvent(new FW.PopStateEvent('popstate'))}});
 });
+describe('Instructor and professional pilot',()=>{
+ const NOW=Date.UTC(2026,11,14,12,0),day=n=>new Date(NOW-n*864e5).toISOString().slice(0,10);
+ const F=o=>Object.assign({kind:'flight',date:day(1),dep:'EDDF',arr:'EDDM',off:'10:00',on:'11:00',type:'A320',reg:'D-AIZZ',cls:'TYPE',mode:'MP',fn:'COP',pic:'Capt. Weber',crew:'',tot:60,ldgD:1,ldgN:0,night:0,ifr:60},o);
+ test('FCL.060 per type: flights and FFS sessions of the same type count, other types and classes do not',()=>{
+  const L=[F({date:day(10)}),F({date:day(20),ldgD:0}),{kind:'fstd',date:day(30),fstdType:'A320 FFS',fstdMin:240,fstdAc:'A320',fstdLdg:2},{kind:'fstd',date:day(5),fstdType:'B737 FFS',fstdMin:240,fstdAc:'B737',fstdLdg:5},F({date:day(3),cls:'SEP',type:'PA-28-181',mode:'SE',fn:'PIC'})];
+  let r=W.recency(L,NOW,'TYPE:A320');eq([r.n,r.ok],[3,true]);eq(W.recency(L,NOW,'SEP').n,1);eq(W.recency(L,NOW,'TYPE:B737').n,5);
+  W.LOG.list=L;const t=W.limitsData(NOW).filter(x=>x.ref=='FCL.060(b)(1)').map(x=>x.title).sort();eq(t,['Carrying passengers · A320','Carrying passengers · B737','Carrying passengers · SEP'])});
+ test('PICUS is logged in the PIC column and shown separately in the totals',()=>{const L=[F({fn:'PICUS',tot:95}),F({fn:'COP',tot:60}),F({fn:'INSTR',cls:'SEP',mode:'SE',tot:50})];
+  const T=W.lgTotals(L),A=W.lgAgg(L);eq([T.pic,T.cop,A.pic,A.picus,A.instr],[145,60,145,95,50]);W.LOG.list=L;W.renderLog();has(FD.getElementById('lgTable').textContent,'PICUS')});
+ test('ORO.FTL.210: 28 days, 12 calendar months and calendar year; level rises near and at the limit',()=>{
+  const L=[F({date:day(2),tot:3000}),F({date:day(20),tot:2600}),F({date:day(40),tot:600}),F({date:'2026-01-05',tot:600}),F({date:'2025-12-20',tot:600}),F({date:'2025-11-30',tot:600}),{kind:'fstd',date:day(1),fstdMin:600}];
+  eq(W.ftl(L,NOW),{d28:5600,m12:6800,cy:6800});eq(W.ftl(L,Date.UTC(2026,5,14,12)).m12-W.ftl(L,Date.UTC(2026,5,14,12)).cy,1200);W.LOG.list=L;W.LOG.quals=[{id:'q',cat:'Licence',name:'ATPL(A)'}];let x=W.limitsData(NOW).find(x=>x.ref=='ORO.FTL.210(b)');eq([x.l,x.pill],[1,'Close to a limit']);
+  W.LOG.list.push(F({date:day(4),tot:500}));x=W.limitsData(NOW).find(x=>x.ref=='ORO.FTL.210(b)');eq(x.l,2);
+  W.LOG.quals=[];W.LOG.list=[F({cls:'SEP',mode:'SE'})];ok(!W.limitsData(NOW).some(x=>x.ref=='ORO.FTL.210(b)'),'no FTL for a private pilot')});
+ test('FCL.940.FI: 2 of 3 (50 h instruction, refresher seminar, assessment of competence in the last 12 months)',()=>{
+  const M={expFI:'2027-06-30',fiSem:'2025-03-10',fiAoc:'2026-01-15'},L=[...Array(10)].map((_,i)=>F({date:'2026-0'+(i%9+1)+'-10',fn:'INSTR',cls:'SEP',mode:'SE',tot:300}));
+  let r=W.fiReval(L,M,NOW);eq([r.instr,r.c1,r.c2,r.c3,r.n,r.ok],[3000,true,true,false,2,true]);
+  r=W.fiReval(L.slice(0,9),Object.assign({},M,{fiAoc:'2026-08-01'}),NOW);eq([r.c1,r.c2,r.c3,r.ok],[false,true,true,true]);
+  r=W.fiReval(L.slice(0,9),Object.assign({},M,{fiSem:'2024-01-01'}),NOW);eq([r.c2,r.n,r.ok],[false,0,false]);eq(W.fiReval(L,{expFI:''},NOW),null)});
+ test('FCL.740.A(a) multi-pilot type rating: route sectors in the validity period and the proficiency check window',()=>{
+  const q={id:'t',cat:'Class or type rating',name:'Type rating A320',exp:'2027-03-31'},L=[...Array(11)].map((_,i)=>F({date:day(10+i*20)})).concat([F({date:day(500)}),F({type:'B737',date:day(5)})]);
+  const r=W.typeReval(L,q,NOW);eq([r.sectors,new Date(r.pcFrom).toISOString().slice(0,10)],[11,'2026-12-31']);
+  W.LOG.list=L;W.LOG.quals=[q];const x=W.limitsData(NOW).find(x=>x.title=='Type rating A320');eq([x.ref,x.rows[0][1]],['FCL.740.A(a)',11])});
+ test('Briefing pilot check: medical class 1 covers an expired class 2; an expired IR matters only for IFR',()=>{
+  W.LOG.list=[];Object.assign(W.LOG.meta,{expMED:'2026-01-01',expMED1:'2027-05-01',expIR:'2026-12-01',expSEP:'2027-06-30',expLPC:'2030-01-01'});W.S.rules='VFR';
+  let m=W.pilotCheck().ms.map(x=>x[1]).join(' | ');ok(!/Medical/.test(m),m);ok(!/Instrument rating/.test(m),m);
+  W.S.rules='IFR';m=W.pilotCheck().ms.map(x=>x[1]).join(' | ');has(m,'Instrument rating expired');W.S.rules='VFR'});
+ test('Limits show medical class 1 for professional pilots and the IR with its expiry',()=>{W.LOG.quals=[{id:'q',cat:'Licence',name:'ATPL(A)'}];Object.assign(W.LOG.meta,{expMED1:'2027-01-10',expIR:'2027-09-30'});
+  const L=W.limitsData(NOW),by=t=>L.find(x=>x.title==t);eq([by('Medical class 1').l,by('Instrument rating').l,!!by('Medical class 2')],[1,0,true])});
+ test('Import reads the pilot function and the crew or student; pilots taken over with their roles',()=>{
+  const P=W.impParse('Date,From,To,Type,Registration,Total time,PIC name,Function,Crew / student\n2026-12-01,EDDS,EDDS,PA-28-181,D-ELPA,1:00,SELF,INSTR,Anna Schüler\n2026-12-02,EDDF,EDDM,A320,D-AIZZ,0:55,Capt. Weber,PICUS,\n');
+  const R=W.impBuild(P);eq(R.ok.map(e=>[e.fn,e.crew,e.pic]),[['INSTR','Anna Schüler','SELF'],['PICUS','','Capt. Weber']]);
+  W.LOG.list=R.ok;W.LOG.pilots=[];eq(W.regFromLog('pilots'),2);eq(W.LOG.pilots.map(p=>p.name+':'+p.role).sort(),['Anna Schüler:Student','Capt. Weber:Captain'])});
+ test('FSTD session form stores the type represented and its landings',()=>{W.lgOpen({kind:'fstd'});const v=(k,x)=>FD.getElementById('lg_'+k).value=x;v('date','2026-12-10');v('fstdType','A320 FFS DE-123');v('fstdTime','4:00');v('fstdAc','A320');v('fstdLdg','3');
+  const e=W.lgRead();eq([e.fstdAc,e.fstdLdg,e.fstdMin],['A320',3,240]);FD.getElementById('lgCancel').click()});
+});
 describe('Logbook import and backup',()=>{
  test('CSV parser: quotes, BOM, CRLF and the delimiter (comma, semicolon, tab)',()=>{
   eq(W.csvRows('﻿a;b;c\r\n1;"x;y";"say ""hi"""\r\n').rows,[['a','b','c'],['1','x;y','say "hi"']]);eq(W.csvRows('a\tb\n1\t2').delim,'tab');eq(W.csvRows('a,b\n"1\n2",3').rows[1],['1\n2','3'])});
@@ -393,11 +429,11 @@ describe('Logbook import and backup',()=>{
   const P=W.impParse('ForeFlight Logbook Import,,\nAircraft Table,,\nAircraftID,TypeCode,Year\nD-ELPA,P28A,1995\n,,\nFlights Table,,\nDate,AircraftID,From,To,TimeOut,TimeIn,TotalTime,PIC,DualReceived,Night,AllLandings,NightLandingsFullStop,PilotComments\n2026-11-20,D-ELPA,EDNY,EDDS,1545,1640,0.9,0.9,,0.4,2,1,"Night, calm"');
   eq(P.src,'ForeFlight');const e=W.impBuild(P).ok[0];eq([e.type,e.off,e.on,e.tot,e.night,e.ldgD,e.ldgN,e.fn,e.rmk],['P28A','15:45','16:40',54,24,1,1,'PIC','Night, calm'])});
  test('Own CSV export imports back unchanged (round trip), duplicates are skipped',()=>{
-  const F=o=>Object.assign({kind:'flight',date:'2026-10-03',dep:'EDDS',off:'09:10',arr:'EDNY',on:'09:58',type:'PA-28-181',reg:'D-ELPA',cls:'SEP',mode:'SE',tot:48,pic:'SELF',fn:'PIC',ldgD:1,ldgN:0,night:0,ifr:0,trn:false,rmk:'a, b'},o);
-  W.LOG.list=[F({id:'x1'}),F({id:'x2',date:'2026-12-05',fn:'DUAL',pic:'FI Meier',trn:true,rmk:'',tot:65,off:'10:00',on:'11:05',arr:'EDDS'}),{id:'x3',kind:'fstd',date:'2026-11-01',fstdType:'FNPT II',fstdMin:90,rmk:''}];
+  const F=o=>Object.assign({kind:'flight',date:'2026-10-03',dep:'EDDS',off:'09:10',arr:'EDNY',on:'09:58',type:'PA-28-181',reg:'D-ELPA',cls:'SEP',mode:'SE',tot:48,pic:'SELF',fn:'PIC',ldgD:1,ldgN:0,night:0,ifr:0,trn:false,rmk:'a, b',crew:''},o);
+  W.LOG.list=[F({id:'x1'}),F({id:'x2',date:'2026-12-05',fn:'DUAL',pic:'FI Meier',trn:true,rmk:'',tot:65,off:'10:00',on:'11:05',arr:'EDDS'}),F({id:'x4',date:'2026-12-07',type:'A320',reg:'D-AIZZ',cls:'TYPE',mode:'MP',fn:'PICUS',pic:'Capt. Weber',crew:'F/O Lang',tot:95,off:'06:00',on:'07:35'}),{id:'x3',kind:'fstd',date:'2026-11-01',fstdType:'A320 FFS',fstdMin:240,fstdAc:'A320',fstdLdg:6,rmk:''}];
   const csv=W.lgCsv(),orig=JSON.parse(JSON.stringify(W.LOG.list));let P=W.impParse(csv);eq(P.src,'WNPFA');
-  eq(W.impBuild(P).dup.length,3);W.LOG.list=[];const R=W.impBuild(P);eq([R.ok.length,R.bad.length],[3,0]);
-  const strip=l=>l.map(e=>{const c=Object.assign({},e);delete c.id;return c}).sort((a,b)=>a.date<b.date?-1:1);eq(strip(R.ok),strip(orig))});
+  eq(W.impBuild(P).dup.length,4);W.LOG.list=[];const R=W.impBuild(P);eq([R.ok.length,R.bad.length],[4,0]);
+  const strip=l=>l.map(e=>{const c={};Object.keys(e).sort().forEach(k=>{if(k!='id')c[k]=e[k]});return c}).sort((a,b)=>a.date<b.date?-1:1);eq(strip(R.ok),strip(orig))});
  test('Rows without date or time are reported, not imported; simulator rows become FSTD sessions',()=>{
   const P=W.impParse('Date,From,To,Total Time,Simulator,Sim Type\n,EDDS,EDNY,1:00,,\n2026-10-03,EDDS,EDNY,,,\n2026-10-04,,,1:30,yes,ALX\n');
   const R=W.impBuild(P);eq(R.bad.map(b=>[b.line,b.err]),[[2,'no valid date'],[3,'no flight time']]);eq([R.ok[0].kind,R.ok[0].fstdMin,R.ok[0].fstdType],['fstd',90,'ALX'])});

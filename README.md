@@ -32,6 +32,14 @@ Everything lives in `index.html`: open it in a browser, no build step.
   (licences, ratings, certificates with expiry); limits per Part-FCL/Part-MED (FCL.060,
   FCL.740.A, FCL.140.A, MED.A.045, FCL.055) with your summed times; pilots, aircraft (a known
   registration fills in the flight form) and airfields (search, visited airfields, own airfields).
+- Professional and instructor use: PICUS (logged as PIC), other crew or student per flight,
+  FFS sessions with the type represented and their take-offs and landings (count for FCL.060
+  per type), recency per class and type, multi-pilot type rating revalidation (FCL.740.A(a):
+  route sectors and proficiency-check window), FI certificate revalidation (FCL.940.FI, 2 of 3),
+  medical class 1 and 2 (MED.A.045), IR expiry (FCL.625.A) and flight time limits
+  (ORO.FTL.210(b): 100 h / 28 days, 1000 h / 12 calendar months, 900 h / calendar year),
+  shown once a CPL, ATPL or MPL is entered. Pilots with roles (student, instructor, examiner,
+  captain, first officer) and the time flown together or instructed.
 - Logbook import from other apps' CSV exports (PILOTLOG/mccPILOTLOG, ForeFlight, LogTen,
   myFlightbook, …): columns recognised by name and adjustable, date and time formats detected,
   duplicates skipped. JSON backup and restore of the whole logbook.
