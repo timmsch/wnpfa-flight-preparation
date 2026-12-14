@@ -577,14 +577,14 @@ describe('Logbook filters and editing',()=>{
   W.LGS={q:'',reg:'',pilot:'',af:''};FD.defaultView.location.hash=''});
 });
 describe('Save confirmation and database idents',()=>{
- test('Saving shows a pop-up with a tick over a dimmed page; OK, a click outside and Escape close it',()=>{const N=FD.getElementById('ntf');W.notifyClose();
+ test('Saving shows a pop-up with a tick over a dimmed page, without a button; a click anywhere or Escape closes it',()=>{const N=FD.getElementById('ntf');W.notifyClose();
   FD.defaultView.location.hash='#logbook/aircraft';W.route();W.regFill('aircraft',null);FD.getElementById('rg_aircraft_reg').value='D-ETST';FD.querySelector('[data-rgsave="aircraft"]').click();
   ok(!N.hidden,'pop-up not shown');eq(FD.getElementById('ntfT').textContent,'Aircraft saved');eq(FD.getElementById('ntfS').textContent,'D-ETST');eq(FD.getElementById('rgM_aircraft').textContent,'');ok(N.querySelector('.ck svg'),'no tick');
   const cs=FD.defaultView.getComputedStyle(N);eq(cs.position,'fixed');ok(/rgba\(17, 20, 24, 0\.5\)/.test(cs.backgroundColor),'background not dimmed: '+cs.backgroundColor);
-  FD.getElementById('ntfOk').click();ok(N.hidden,'OK does not close');
-  W.notify('Test');N.dispatchEvent(new FD.defaultView.MouseEvent('click',{bubbles:true}));ok(N.hidden,'click outside does not close');
-  W.notify('Test');FD.defaultView.dispatchEvent(new FD.defaultView.KeyboardEvent('keydown',{key:'Escape'}));ok(N.hidden,'Escape does not close');
-  W.notify('Test');N.querySelector('.box').dispatchEvent(new FD.defaultView.MouseEvent('click',{bubbles:true}));ok(!N.hidden,'click in the box closes');W.notifyClose();FD.defaultView.location.hash=''});
+  ok(!N.querySelector('button'),'pop-up still has a button');
+  N.dispatchEvent(new FD.defaultView.MouseEvent('click',{bubbles:true}));ok(N.hidden,'click on the dimmed page does not close');
+  W.notify('Test');N.querySelector('.box').dispatchEvent(new FD.defaultView.MouseEvent('click',{bubbles:true}));ok(N.hidden,'click on the message does not close');
+  W.notify('Test');FD.defaultView.dispatchEvent(new FD.defaultView.KeyboardEvent('keydown',{key:'Escape'}));ok(N.hidden,'Escape does not close');FD.defaultView.location.hash=''});
  test('Errors stay in the form, without a pop-up',()=>{W.notifyClose();W.regFill('quals',null);FD.querySelector('[data-rgsave="quals"]').click();ok(FD.getElementById('ntf').hidden,'pop-up on error');has(FD.getElementById('rgM_quals').textContent,'Enter the name')});
  test('Assign accepts database idents with a hyphen (DE-0280) and confirms with a pop-up',()=>{W.notifyClose();
   W.afIndex([['DE-0280','Bad Marienberg Airfield',50.6611,8.0276,1792,'DE','s','Oberroßbach']],'');W.LOG.list=[{id:'1',kind:'flight',date:'2026-12-01',dep:'EDDS',arr:'XBM',reg:'D-ELPA',tot:60}];
