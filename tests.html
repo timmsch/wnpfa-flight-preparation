@@ -869,17 +869,75 @@ describe('Aircraft from autorouter and the route map',()=>{
   W.CONN.oaKey=c0});
  test('Opening the briefing loads the autorouter aircraft, at most once a minute, only with a login and proxy',async()=>{const c0=Object.assign({},W.CONN),f0=document.getElementById('app').contentWindow.fetch,calls=[];
   document.getElementById('app').contentWindow.fetch=async(u,o)=>{const b=JSON.parse(o.body);calls.push(b.action);return new Response(JSON.stringify(b.action=='list'?{rows:[{id:7,callsign:'DEABC',manufacturer:'Cessna',model:'172'}]}:{aircraft:AR}),{status:200,headers:{'content-type':'application/json'}})};
+  const la=JSON.stringify(W.LOG.aircraft||[]);
   try{Object.assign(W.CONN,{arUser:'',arPass:'',proxy:'https://p.example'});ok(!W.arAcAuto(true),'no login, no call');
    Object.assign(W.CONN,{arUser:'a@b.c',arPass:'x'});W.S.ac='ar:7';ok(W.arAcAuto(true),'called');await new Promise(r=>setTimeout(r,60));
-   eq(calls.join(),'list,get');eq(W.S.o_icao,'C172');ok([...document.getElementById('app').contentDocument.getElementById('ac').options].some(o=>o.value=='ar:7'),'aircraft in the list');
+   eq(calls[0],'list');ok(calls.slice(1).every(c=>c=='get'),calls.join());eq(W.S.o_icao,'C172');ok(W.LOG.aircraft.some(a=>a.reg=='D-EABC'&&a.type=='C172'),'added to the logbook aircraft');ok([...document.getElementById('app').contentDocument.getElementById('ac').options].some(o=>o.value=='ar:7'),'aircraft in the list');
    ok(!W.arAcAuto(true),'not again within a minute')}
-  finally{document.getElementById('app').contentWindow.fetch=f0;Object.keys(W.CONN).forEach(k=>delete W.CONN[k]);Object.assign(W.CONN,c0)}});
+  finally{document.getElementById('app').contentWindow.fetch=f0;W.LOG.aircraft=JSON.parse(la);Object.keys(W.CONN).forEach(k=>delete W.CONN[k]);Object.assign(W.CONN,c0)}});
  test('Route definition sits in the header below the aerodromes',()=>{const D=document.getElementById('app').contentDocument,h=D.querySelector('header .rtdef');ok(h,'route row');
   ['f_pa','fpl_route','rtFind','rtSrc'].forEach(id=>ok(h.contains(D.getElementById(id)),id));W.S.rules='IFR';W.render();eq(D.getElementById('rtLab').textContent,'IFR route (item 15)')});
  test('Map: route, alternate, avoided airspace and attribution',()=>{const R={pts:[{n:'EDDS',lat:48.69,lon:9.22},{n:'WP1',lat:48.3,lon:9.0},{n:'EDNY',lat:47.67,lon:9.51}],
    as:[{n:'ED-R 1',t:1,c:null,lo:{v:0,u:1,d:0},hi:{v:100,u:6,d:2},p:[[48.4,9.05],[48.4,9.3],[48.2,9.3],[48.2,9.05]]}]};const h=W.routeMap(R,W.fuel());
   has(h,'class="rmline"');has(h,'class="rmalt"');has(h,'class="rmas"');has(h,'>WP1<');has(h,'EDTY (alternate)');has(h,'OpenStreetMap');has(h,'GND – FL100');
   const V=W.mapView([[48.69,9.22],[47.67,9.51]],900,460),[x,y]=V.P(48.69,9.22);ok(x>0&&x<900&&y>0&&y<460,'inside the view');ok(V.z>=7&&V.z<=10,'zoom '+V.z)});
+});
+describe('Flight form: registration and aerodromes fill in by themselves',()=>{
+ const D=()=>document.getElementById('app').contentDocument,v=id=>D().getElementById(id),F=o=>Object.assign({kind:'flight',date:'2026-12-01',dep:'EDDS',arr:'EDNY',off:'09:00',tot:60},o);
+ const idx=()=>W.afIndex([['EDDS','Stuttgart Airport',48.69,9.22,1276,'DE','l','Stuttgart'],['EDNY','Bodensee Airport Friedrichshafen',47.67,9.51,1367,'DE','m','Friedrichshafen'],['EDTY','Adolf Würth Airport',49.12,9.78,1299,'DE','m','Schwäbisch Hall']],'',{STR:'EDDS',FDH:'EDNY'});
+ test('Registration: aircraft list, then the last flight, then D-ELPA; spelled without dash or in lower case',()=>{W.LOG.aircraft=[{reg:'D-EABC',type:'C172',cls:'SEP',mode:'SE'}];
+  W.LOG.list=[F({id:'1',reg:'HB-KXY',type:'DA40',cls:'SEP',mode:'SE',date:'2026-01-01'}),F({id:'2',reg:'HB-KXY',type:'DA42',cls:'MEP',mode:'SE',date:'2026-06-01'})];
+  eq(W.lgRegInfo('deabc').type,'C172');eq(W.lgRegInfo('hbkxy').type,'DA42','latest flight');eq(W.lgRegInfo('HB-KXY').cls,'MEP');eq(W.lgRegInfo('delpa').reg,'D-ELPA');eq(W.lgRegInfo('D-XXXX'),null);eq(W.lgRegInfo('D'),null)});
+ test('Typing a registration fills type, class and operation and writes the registration properly',()=>{W.LOG.aircraft=[{reg:'D-EABC',type:'C172',cls:'SEP',mode:'SE'}];W.LOG.list=[];W.lgOpen();
+  v('lg_type').value='';v('lg_reg').value='deabc';W.lgRegFill(true);eq(v('lg_reg').value,'D-EABC');eq(v('lg_type').value,'C172');eq(v('lg_cls').value,'SEP');has(v('lgh_reg').textContent,'your aircraft list');
+  v('lg_reg').value='D-QQQQ';W.lgRegFill(true);has(v('lgh_reg').textContent,'New aircraft');W.lgClose()});
+ test('Aerodromes: IATA becomes ICAO with the name, unknown codes are flagged',()=>{idx();W.LOG.list=[F({id:'1'})];W.lgOpen();
+  v('lg_dep').value='str';let r=W.lgAdCheck('dep',true);eq(r.code,'EDDS');eq(v('lg_dep').value,'EDDS');has(v('lgh_dep').textContent,'Stuttgart Airport');ok(!v('lgl_dep').classList.contains('newad'),'been there');
+  v('lg_arr').value='ZZZQ';eq(W.lgAdCheck('arr',true),null);ok(v('lgl_arr').classList.contains('badad'),'flagged');has(v('lgh_arr').textContent,'Unknown');W.lgClose();W.afIndex([],'')});
+ test('Aerodrome never visited before is coloured, a visited one is not; the edited flight does not count',()=>{idx();W.LOG.list=[F({id:'1',dep:'EDDS',arr:'EDNY'})];W.lgOpen();
+  v('lg_arr').value='EDTY';ok(W.lgAdCheck('arr',true).first,'first visit');ok(v('lgl_arr').classList.contains('newad'),'coloured');has(v('lgh_arr').textContent,'first visit');
+  v('lg_arr').value='FDH';ok(!W.lgAdCheck('arr',true).first,'visited');ok(!v('lgl_arr').classList.contains('newad'),'not coloured');W.lgClose();
+  W.lgOpen(W.LOG.list[0]);v('lg_arr').value='EDNY';ok(W.lgAdCheck('arr',true).first,'only this flight went there');W.lgClose();W.afIndex([],'')});
+});
+describe('Flight form: plausible times, night from the sun, crew swap',()=>{
+ const D=()=>document.getElementById('app').contentDocument,v=id=>D().getElementById(id),G=o=>k=>String(o[k]??''),base={date:'2026-12-10',off:'',on:'',tot:'',night:'',ifr:''};
+ test('Times must be real clock times, In after Out within 20 h, total and night not longer than the block',()=>{const E=o=>W.lgTimeErr(G(Object.assign({},base,o)),Date.UTC(2026,11,15));
+  eq(E({off:'09:30',on:'10:45'}),{});eq(E({off:'0930',on:'1045'}),{});eq(E({off:'23:10',on:'00:40'}),{},'over midnight');
+  ok(E({off:'25:00',on:'10:00'}).off,'hour 25');ok(E({off:'09:75',on:'10:00'}).off,'minute 75');ok(E({off:'9h',on:'10:00'}).off,'letters');
+  ok(E({off:'10:00',on:'10:00'}).on,'same time');ok(/not plausible/.test(E({off:'10:00',on:'09:00'}).on),'23 h block');
+  ok(E({off:'09:00',on:'10:00',tot:'1:30'}).tot,'total above block');eq(E({off:'09:00',on:'10:00',tot:'1:00'}),{});ok(E({tot:'25:00'}).tot,'25 h total');ok(E({tot:'1:75'}).tot,'1:75');
+  ok(E({off:'09:00',on:'10:00',tot:'1:00',night:'1:10'}).night,'night above total');ok(E({off:'09:00',on:'10:00',tot:'1:00',ifr:'2:00'}).ifr,'IFR above total');
+  ok(E({date:'2026-12-20'}).date,'future');ok(!E({off:'09:00'}).on,'no complaint while typing');ok(W.lgTimeErr(G(Object.assign({},base,{off:'09:00'})),Date.UTC(2026,11,15),true).on,'on save');
+  eq(W.fmtT('930'),'09:30');eq(W.fmtT('1045'),'10:45')});
+ test('Clock times show as HHMM without a colon in the form and the flight list, stored as HH:MM',()=>{const D=document.getElementById('app').contentDocument;
+  eq(W.t4('09:30'),'0930');eq(W.t4('930'),'0930');eq(W.t4('0005'),'0005');eq(W.t4(''),'');
+  W.lgOpen({date:'2026-01-10',dep:'EDDS',arr:'EDNY',off:'09:30',on:'10:45',type:'PA28',reg:'D-ELPA',tot:75});
+  eq(D.getElementById('lg_off').value,'0930');eq(D.getElementById('lg_on').value,'1045');
+  const el=D.getElementById('lg_off');el.value='09:15';el.dispatchEvent(new Event('input',{bubbles:true}));eq(el.value,'0915');
+  eq(D.getElementById('lg_off').getAttribute('placeholder'),'hhmm')});
+ test('Saving refuses implausible times and says why',()=>{W.LOG.list=[];W.lgOpen();v('lg_date').value='2026-12-10';v('lg_off').value='10:00';v('lg_on').value='26:00';v('lg_tot').value='';
+  let err='';try{W.lgRead()}catch(e){err=e.message}has(err,'In: not a time');v('lg_on').value='1120';W.lgAuto();eq(W.lgRead().on,'11:20');eq(W.lgRead().tot,80);W.lgClose()});
+ test('Night time comes from the sun without a switch, also when editing; typing night by hand stops it',()=>{
+  W.afIndex([['EDDS','Stuttgart Airport',48.69,9.22,1276,'DE','l','Stuttgart'],['EDNY','Bodensee Airport Friedrichshafen',47.67,9.51,1367,'DE','m','Friedrichshafen']],'');
+  W.LOG.list=[{id:'e1',kind:'flight',date:'2026-12-10',dep:'EDDS',arr:'EDNY',off:'15:30',on:'16:30',tot:60,night:0}];W.lgOpen(W.LOG.list[0]);ok(v('lg_auto').checked,'on when editing');
+  v('lg_on').value='17:00';W.lgAuto();ok(W.pMin(v('lg_night').value)>0,'night after sunset in December: '+v('lg_night').value);
+  v('lg_night').value='0:10';v('lg_night').dispatchEvent(new Event('input'));ok(!v('lg_auto').checked,'manual night');W.lgClose();W.afIndex([],'')});
+ test('Swap pilot 1 and 2: names change places and the function follows',()=>{W.lgOpen();v('lg_pic').value='SELF';v('lg_crew').value='MAX MUSTER';v('lg_fn').value='PIC';
+  eq(W.lgSwap(),'COP');eq([v('lg_pic').value,v('lg_crew').value],['MAX MUSTER','SELF']);eq(W.lgSwap(),'PIC');eq(v('lg_pic').value,'SELF');
+  v('lg_fn').value='INSTR';eq(W.lgSwap(),'DUAL');eq(W.lgSwap(),'INSTR');W.lgClose()});
+});
+describe('Flight form: function rows and autorouter aircraft',()=>{
+ test('The chosen function row shows the total time, the others stay empty',()=>{const D=document.getElementById('app').contentDocument;
+  W.lgOpen&&W.lgOpen();const set=(id,v)=>{const e=D.getElementById(id);e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}))};
+  set('lg_off','09:00');set('lg_on','10:30');D.querySelector('[data-lgfn="PIC"]').click();
+  const out=[...D.querySelectorAll('[data-lgfn]')].map(b=>[b.dataset.lgfn,b.querySelector('.fnt').textContent]);
+  const pic=out.find(x=>x[0]=='PIC');ok(pic[1]=='1:30','PIC row '+pic[1]);ok(out.filter(x=>x[0]!='PIC').every(x=>x[1]==''),'others empty')});
+ test('Aircraft from autorouter that the logbook lacks are added with their ICAO type',async()=>{const A=document.getElementById('app').contentWindow;
+  const L=W.LOG,C=W.CONN;const keep=JSON.stringify(L.aircraft||[]),kc=JSON.stringify(C);Object.assign(C,{arUser:'t',arPass:'t',proxy:C.proxy||'https://x.example'});L.aircraft=[{id:'x',reg:'D-ELPA',type:'P28A',cls:'SEP',mode:'SE'}];
+  const f0=A.fetch;A.fetch=async()=>new Response(JSON.stringify({aircraft:{icaotypename:'c172',propulsion:'piston'}}),{headers:{'Content-Type':'application/json'}});
+  try{const n=await W.arToLog([{id:1,callsign:'DELPA'},{id:2,callsign:'DEABC',manufacturer:'Cessna',model:'172'},{id:3,callsign:'D-EABC'}]);
+   eq(n,1);const a=L.aircraft.find(x=>x.reg=='D-EABC');ok(a,'added');eq(a.type,'C172');eq(a.mfr,'Cessna 172');eq(L.aircraft.length,2)}
+  finally{A.fetch=f0;L.aircraft=JSON.parse(keep);Object.keys(C).forEach(k=>delete C[k]);Object.assign(C,JSON.parse(kc))}});
 });
 describe('Account gate',()=>{
  test('The sign-in is required only where the account server accepts the page',()=>{eq(['timmsch.github.io','localhost','127.0.0.1','abc.claudeusercontent.com','claude.ai',''].map(W.accHost),[true,true,true,false,false,false])});
