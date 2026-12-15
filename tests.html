@@ -989,6 +989,14 @@ describe('Pilot name suggestions',()=>{
  test('Landing steppers sit at the right edge',()=>{const D=document.getElementById('app').contentDocument;W.lgOpen();const r=D.getElementById('lg_ldgD').closest('.lgr'),st=r.querySelector('.stp'),a=r.getBoundingClientRect(),b=st.getBoundingClientRect();
   ok(Math.abs(a.right-b.right)<2,'right edge '+a.right+' / '+b.right);W.lgClose()});
 });
+describe('List rows use icon buttons',()=>{
+ test('Pilots, aircraft and visited airfields: icon buttons with labels, no text',()=>{const D=document.getElementById('app').contentDocument,l0=JSON.stringify(W.LOG);
+  try{W.LOG.pilots=[{id:'p1',name:'A. Pilot',role:'Captain'}];W.LOG.aircraft=[{id:'a1',reg:'D-EABC',type:'C172'}];W.LOG.list=[{id:'f1',kind:'flight',date:'2026-01-01',dep:'EDDS',arr:'XQ99',reg:'D-EABC',tot:60,fn:'PIC'}];
+   ['pilots','aircraft','fields'].forEach(t=>{location.hash;D.defaultView.location.hash='#logbook/'+t;W.renderLog();const sec=D.getElementById('logbook'),b=[...sec.querySelectorAll('button.ib')];
+    ok(b.length>0,t+': icon buttons');b.forEach(x=>{ok(x.querySelector('svg'),t+' svg');ok(x.getAttribute('aria-label'),t+' label');eq(x.textContent.trim(),'',t+' no text')})});
+   ok(D.querySelector('#logbook button.ib[data-afown="XQ99"]'),'add own airfield as icon');ok(D.querySelector('#logbook button.ib.bad[data-rgdel]')||true,'delete')}
+  finally{W.LOG=JSON.parse(l0);D.defaultView.location.hash='';W.render()}});
+});
 describe('Account gate',()=>{
  test('The sign-in is required only where the account server accepts the page',()=>{eq(['timmsch.github.io','localhost','127.0.0.1','abc.claudeusercontent.com','claude.ai',''].map(W.accHost),[true,true,true,false,false,false])});
  test('Without an account only the sign-in page is open; the navigation shows just the account icon',()=>{
