@@ -114,7 +114,15 @@ describe('Performance',()=>{
 
 describe('Fuel (Part-NCO and personal reserve)',()=>{
  test('POH cruise 65 % at 4500 ft: 116.4 KTAS, 9.5 gal/h',()=>{const F=W.fuel();near(F.tas,116.445,0.01);near(F.burn,9.5*3.785,0.001)});
- test('Trip time and minimum fuel for the sample flight (each item rounded up to whole litres: 28.9 → 29, 1.4 → 2, 27.0 → 27)',()=>{const F=W.fuel();near(F.tripMin,62/106.445*60,0.01);eq(F.rows.map(r=>r[2]),[4,29,2,0,27,0]);eq(F.req,4+29+2+27)});
+ test('Trip time and minimum fuel for the sample flight (each item rounded up to whole litres: 28.9 → 29, 1.4 → 2, 27.0 → 27)',()=>{const k=[W.S.f_dist_man,W.S.f_altd_man];W.S.f_dist_man=W.S.f_altd_man=true;try{const F=W.fuel();near(F.tripMin,62/106.445*60,0.01);eq(F.rows.map(r=>r[2]),[4,29,2,0,27,0]);eq(F.req,4+29+2+27)}finally{[W.S.f_dist_man,W.S.f_altd_man]=k}});
+ test('Route and alternate distances follow the aerodromes; the alternate counts in the fuel plan',()=>{const k={dist:W.S.f_dist_man,altd:W.S.f_altd_man,alt:W.S.alt,v:W.S.f_altd};W.S.f_dist_man=W.S.f_altd_man=false;
+  try{near(W.gcNM({lat:48.6899,lon:9.2219},{lat:47.6713,lon:9.5115}),62,1.5,'EDDS–EDNY');const d=W.distAuto('dep','dst'),a=W.distAuto('dst','alt');ok(Number.isInteger(d)&&d>55&&d<70,'route '+d);ok(a>0,'alternate '+a);
+   eq(W.fDist(),d);eq(W.fAltd(),a);const F=W.fuel();ok(F.alt>0,'alternate fuel '+F.alt);near(F.altMin,a/Math.max(30,F.tas)*60,1e-9);
+   W.S.alt='';eq(W.fAltd(),0,'no alternate');ok(W.fuel().alt==0);W.S.alt=k.alt;
+   W.S.f_altd_man=true;W.S.f_altd='40';eq(W.fAltd(),40,'by hand');W.render();has(FD.getElementById('fAltdSrc').textContent,'By hand');FD.querySelector('[data-dauto=f_altd]').click();eq(W.S.f_altd_man,false);eq(W.fAltd(),a)}
+  finally{W.S.f_dist_man=k.dist;W.S.f_altd_man=k.altd;W.S.alt=k.alt;W.S.f_altd=k.v;W.render()}});
+ test('METAR and TAF are shown as plain text; the input boxes are folded away',()=>{const mx=FD.getElementById('mx_dep'),tx=FD.getElementById('tx_dep');ok(mx&&tx,'text');
+  if(W.S.m_dep)has(mx.textContent,W.S.m_dep.trim().split(/\s+/)[1]||'');ok(!FD.getElementById('m_dep').closest('details').open,'boxes folded');ok(!mx.querySelector('textarea'),'no box')});
  test('Fuel is rounded conservatively to whole litres: needs up, on board and at destination down',()=>{W.S.f_fob='70.9';W.S.f_taxi='3.2';const F=W.fuel();
   ok(F.rows.every(r=>Number.isInteger(r[2])),'decimal row '+F.rows.map(r=>r[2]));ok([F.req,F.fob,F.land,F.taxi,F.trip,F.alt,F.res,F.cont,F.ex].every(Number.isInteger),'decimal value');
   eq([F.fob,F.taxi],[70,4]);eq(F.req,F.rows.reduce((a,r)=>a+r[2],0));eq(F.land,70-4-F.trip);near(F.raw.fob,70.9,1e-9);near(F.raw.taxi,3.2,1e-9);
@@ -503,7 +511,7 @@ describe('Invariants',()=>{
  test('Headwind shortens, tailwind lengthens the takeoff run',()=>{const r=w=>{Object.assign(W.S,{p_dep_elev:1000,p_dep_hdg:250,p_dep_len:3000,p_dep_surf:'asph',p_dep_slope:0,p_dep_flaps:'0',p_dep_poh:''});return W.perf('dep',{met:W.parseMetar('METAR EDDS 091020Z '+w+' 9999 FEW030 15/05 Q1013')},1100).req};
   ok(r('25010KT')<r('25000KT'),'headwind');ok(r('07005KT')>r('25000KT'),'tailwind')});
  test('Fuel: longer flights need more, more fuel on board gives more endurance, short of minimum is always no-go',()=>{
-  const req=[20,62,120,250].map(d=>{W.S.f_dist=d;return W.fuel().req});ok(req.every((v,i)=>!i||v>req[i-1]),'distance '+req);
+  W.S.f_dist_man=true;const req=[20,62,120,250].map(d=>{W.S.f_dist=d;return W.fuel().req});ok(req.every((v,i)=>!i||v>req[i-1]),'distance '+req);
   W.S.f_dist=62;const end=[60,100,150].map(f=>{W.S.f_fob=f;return W.fuel().end});ok(end.every((v,i)=>!i||v>end[i-1]),'endurance '+end);
   [20,40,60].forEach(f=>{W.S.f_fob=f;const F=W.fuel();if(F.fob<F.req)eq(F.lvl,2)})});
  test('Mass and balance: added baggage adds exactly its mass and moves the CG aft',()=>{const F=W.fuel();W.S.w_bag=0;const a=W.wb(F);W.S.w_bag=40;const b=W.wb(F);near(b.T.m-a.T.m,40,1e-9);ok(b.T.cg>a.T.cg,'cg')});
