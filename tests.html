@@ -877,6 +877,23 @@ describe('Aircraft from autorouter and the route map',()=>{
   has(h,'class="rmline"');has(h,'class="rmalt"');has(h,'class="rmas"');has(h,'>WP1<');has(h,'EDTY (alternate)');has(h,'OpenStreetMap');has(h,'GND – FL100');
   const V=W.mapView([[48.69,9.22],[47.67,9.51]],900,460),[x,y]=V.P(48.69,9.22);ok(x>0&&x<900&&y>0&&y<460,'inside the view');ok(V.z>=7&&V.z<=10,'zoom '+V.z)});
 });
+describe('Flight form: registration and aerodromes fill in by themselves',()=>{
+ const D=()=>document.getElementById('app').contentDocument,v=id=>D().getElementById(id),F=o=>Object.assign({kind:'flight',date:'2026-12-01',dep:'EDDS',arr:'EDNY',off:'09:00',tot:60},o);
+ const idx=()=>W.afIndex([['EDDS','Stuttgart Airport',48.69,9.22,1276,'DE','l','Stuttgart'],['EDNY','Bodensee Airport Friedrichshafen',47.67,9.51,1367,'DE','m','Friedrichshafen'],['EDTY','Adolf Würth Airport',49.12,9.78,1299,'DE','m','Schwäbisch Hall']],'',{STR:'EDDS',FDH:'EDNY'});
+ test('Registration: aircraft list, then the last flight, then D-ELPA; spelled without dash or in lower case',()=>{W.LOG.aircraft=[{reg:'D-EABC',type:'C172',cls:'SEP',mode:'SE'}];
+  W.LOG.list=[F({id:'1',reg:'HB-KXY',type:'DA40',cls:'SEP',mode:'SE',date:'2026-01-01'}),F({id:'2',reg:'HB-KXY',type:'DA42',cls:'MEP',mode:'SE',date:'2026-06-01'})];
+  eq(W.lgRegInfo('deabc').type,'C172');eq(W.lgRegInfo('hbkxy').type,'DA42','latest flight');eq(W.lgRegInfo('HB-KXY').cls,'MEP');eq(W.lgRegInfo('delpa').reg,'D-ELPA');eq(W.lgRegInfo('D-XXXX'),null);eq(W.lgRegInfo('D'),null)});
+ test('Typing a registration fills type, class and operation and writes the registration properly',()=>{W.LOG.aircraft=[{reg:'D-EABC',type:'C172',cls:'SEP',mode:'SE'}];W.LOG.list=[];W.lgOpen();
+  v('lg_type').value='';v('lg_reg').value='deabc';W.lgRegFill(true);eq(v('lg_reg').value,'D-EABC');eq(v('lg_type').value,'C172');eq(v('lg_cls').value,'SEP');has(v('lgh_reg').textContent,'your aircraft list');
+  v('lg_reg').value='D-QQQQ';W.lgRegFill(true);has(v('lgh_reg').textContent,'New aircraft');W.lgClose()});
+ test('Aerodromes: IATA becomes ICAO with the name, unknown codes are flagged',()=>{idx();W.LOG.list=[F({id:'1'})];W.lgOpen();
+  v('lg_dep').value='str';let r=W.lgAdCheck('dep',true);eq(r.code,'EDDS');eq(v('lg_dep').value,'EDDS');has(v('lgh_dep').textContent,'Stuttgart Airport');ok(!v('lgl_dep').classList.contains('newad'),'been there');
+  v('lg_arr').value='ZZZQ';eq(W.lgAdCheck('arr',true),null);ok(v('lgl_arr').classList.contains('badad'),'flagged');has(v('lgh_arr').textContent,'Unknown');W.lgClose();W.afIndex([],'')});
+ test('Aerodrome never visited before is coloured, a visited one is not; the edited flight does not count',()=>{idx();W.LOG.list=[F({id:'1',dep:'EDDS',arr:'EDNY'})];W.lgOpen();
+  v('lg_arr').value='EDTY';ok(W.lgAdCheck('arr',true).first,'first visit');ok(v('lgl_arr').classList.contains('newad'),'coloured');has(v('lgh_arr').textContent,'first visit');
+  v('lg_arr').value='FDH';ok(!W.lgAdCheck('arr',true).first,'visited');ok(!v('lgl_arr').classList.contains('newad'),'not coloured');W.lgClose();
+  W.lgOpen(W.LOG.list[0]);v('lg_arr').value='EDNY';ok(W.lgAdCheck('arr',true).first,'only this flight went there');W.lgClose();W.afIndex([],'')});
+});
 describe('Account gate',()=>{
  test('The sign-in is required only where the account server accepts the page',()=>{eq(['timmsch.github.io','localhost','127.0.0.1','abc.claudeusercontent.com','claude.ai',''].map(W.accHost),[true,true,true,false,false,false])});
  test('Without an account only the sign-in page is open; the navigation shows just the account icon',()=>{
