@@ -293,7 +293,7 @@ describe('Accounts',()=>{
  const setup=()=>{W.CONN={proxy:'https://p.example',arUser:'me@ar.de',arPass:'s3cr3t-autorouter',arToken:'',arExp:0};localStorage.removeItem('wnpfa-at')};
  test('The live-data connection is encrypted with a key from the account password',async()=>{
   const k=await W.deriveKey('correct horse','a@b.de'),e=await W.encConn({proxy:'https://p',arUser:'me',arPass:'s3cr3t-autorouter'},k);
-  ok(!JSON.stringify(e).includes('s3cr3t'),'plaintext in ciphertext');eq(await W.decConn(e,k),{proxy:'https://p',arUser:'me',arPass:'s3cr3t-autorouter',windyKey:'',windyModel:'iconEu'});
+  ok(!JSON.stringify(e).includes('s3cr3t'),'plaintext in ciphertext');eq(await W.decConn(e,k),{proxy:'https://p',arUser:'me',arPass:'s3cr3t-autorouter',windyKey:'',windyModel:'iconEu',oaKey:'',arAc:''});
   let bad=false;try{await W.decConn(e,await W.deriveKey('other password','a@b.de'))}catch(x){bad=true}ok(bad,'wrong key decrypted')});
  test('Create account: invite sent, session kept without the password, local data uploaded encrypted',async()=>{setup();
   const m=server({'POST /auth/register':()=>({token:'T1',email:'a@b.de',expires:Date.now()+1e9}),'GET /data':()=>({settings:null,flight:null,conn:null,at:{},flights:[]}),'PUT /data':()=>({ok:true})});
@@ -761,6 +761,114 @@ describe('Add-flight sheet',()=>{
   ok($('lgSheet').hidden,'closed');const x=W.LOG.list.find(e=>e.date=='2026-12-11'&&e.dep=='EDDS');ok(x,'saved');eq(x.tot,65);W.LOG.list.splice(0,W.LOG.list.length,...JSON.parse(keep))});
  test('The plus button shows only in the logbook',()=>{const cs=()=>FD.defaultView.getComputedStyle($('lgFab')).display;const h=FD.defaultView.location.hash;
   FD.body.classList.add('lgb');eq(cs(),'flex');FD.body.classList.remove('lgb');eq(cs(),'none');if(/^#logbook/.test(h))FD.body.classList.add('lgb')});
+});
+describe('Route finding and weather along the route',()=>{
+ const A={lat:48.69,lon:9.22},B={lat:49.5,lon:11.08};
+ const box=(la0,lo0,la1,lo1)=>[[la0,lo0],[la0,lo1],[la1,lo1],[la1,lo0]];
+ test('Mode follows the flight rules button',()=>{eq(W.rMode(),'vfr');W.S.rules='IFR';eq(W.rMode(),'ifr');W.S.rules='VFR';eq(W.rMode(),'vfr')});
+ test('Route section comes first and switching the rules asks for a new route',()=>{const D=document.getElementById('app').contentDocument,secs=[...D.querySelectorAll('main > section.sec')].map(x=>x.id);eq(secs[0],'route');eq(secs[1],'weather');ok(!D.getElementById('route_mode'),'no route mode select');ok(D.getElementById('route').contains(D.getElementById('rtCard')));const k1=W.routeKey();W.S.rules='IFR';ok(W.routeKey()!=k1,'key changes with the rules')});
+ test('VFR path goes around a control zone on the direct line, 1.5 NM clear, and stays direct when the cruise is above it',()=>{
+  const as=[{name:'CTR X',type:4,cls:3,lo:{v:0,u:1,d:0},hi:{v:3500,u:1,d:1},poly:box(48.95,9.9,49.25,10.3)}];
+  const r=W.vfrPath(A,B,as,2500,0);ok(r.ok,'path');ok(r.pts.length>=1,'a turn point');eq(r.avoided,['CTR X']);
+  const all=[A].concat(r.pts,[B]),len=all.slice(1).reduce((a,p,i)=>a+W.gcNM(all[i],p),0);ok(len>W.gcNM(A,B),'longer than direct');ok(len<W.gcNM(A,B)*1.3,'not a big detour');
+  const ins=(q,pl)=>W.ptInPoly([q.lat,q.lon],pl);for(let i=1;i<all.length;i++)for(let f=0;f<=1;f+=0.02){const q={lat:all[i-1].lat+(all[i].lat-all[i-1].lat)*f,lon:all[i-1].lon+(all[i].lon-all[i-1].lon)*f};ok(!ins(q,as[0].poly),'route enters the CTR')}
+  const hi=W.vfrPath(A,B,as,4500,0);ok(hi.ok);eq(hi.pts.length,0,'above the CTR: direct');eq(hi.avoided,[])});
+ test('Airspace rules: class E TMA and RMZ are flown through, class D TMA and danger areas avoided; limits in ft, FL and metres; departure inside is skipped',()=>{
+  eq(W.asAvoid({type:7,cls:4,lo:{v:2500,u:1,d:1},hi:{v:100,u:6,d:2}},3000,0),false,'class E');eq(W.asAvoid({type:6,cls:6,lo:{v:0,u:1,d:0},hi:{v:5000,u:1,d:1}},3000,0),false,'RMZ');
+  eq(W.asAvoid({type:7,cls:3,lo:{v:2500,u:1,d:1},hi:{v:100,u:6,d:2}},3000,0),true,'class D TMA');eq(W.asAvoid({type:2,cls:8,lo:{v:0,u:1,d:0},hi:{v:1000,u:0,d:1}},3000,0),true,'danger area up to 1000 m');
+  eq(W.asAvoid({type:7,cls:3,lo:{v:3500,u:1,d:1},hi:{v:100,u:6,d:2}},3000,0),false,'TMA above');near(W.asFt({v:65,u:6,d:2},0),6500,1e-9);near(W.asFt({v:1000,u:1,d:0},1200),2200,1e-9,'GND datum');
+  const r=W.vfrPath(A,B,[{name:'Around dep',type:4,cls:3,lo:{v:0,u:1,d:0},hi:{v:4000,u:1,d:1},poly:box(48.6,9.1,48.8,9.35)}],2500,0);ok(r.ok);eq(r.pts.length,0);eq(r.skipped,['Around dep'])});
+ test('Geometry helpers: convex hull, growing, segment through a polygon',()=>{const h=W.hull([[0,0],[2,0],[2,2],[0,2],[1,1],[1,0]]);eq(h.length,4);
+  const g=W.grow(h,1);ok(g.every((q,i)=>Math.abs(q[0]-1)>1.9&&Math.abs(q[1]-1)>1.9),'corners moved out');ok(W.cuts([-1,1],[3,1],h),'through');ok(!W.cuts([-1,3],[3,3],h),'above');ok(!W.cuts([0,0],[2,0],W.grow(h,-0.1).map(x=>x)),'along the edge outside the shrunk hull');
+  ok(W.pIn([1,1],h)&&!W.pIn([3,1],h))});
+ test('Route state: stored route used while it fits; distance into the fuel plan; item 15 with coordinates',()=>{W.S.route=null;const d0=W.routeCur();ok(d0.direct&&d0.pending,'direct while pending');
+  W.S.route={key:W.routeKey(),mode:'vfr',pts:[{n:'EDDS',lat:48.69,lon:9.22},{n:'WP1',lat:49.05,lon:9.6},{n:'EDNY',lat:47.67,lon:9.51}],note:''};W.S.route.dist=W.routeLegs(W.S.route).reduce((a,l)=>a+l.d,0);
+  const R=W.routeCur();eq(R.pts.length,3);eq(W.fDist(),Math.ceil(R.dist-1e-6));eq(W.routeItem15(),'DCT 4903N00936E DCT');has(W.fplText(W.fuel()),'DCT 4903N00936E DCT');
+  W.S.fpl_route='DCT TEDGO DCT';has(W.fplText(W.fuel()),'DCT TEDGO DCT','typed route wins');W.S.fpl_route='DCT';
+  W.S.f_pa=8500;ok(W.routeCur().direct,'other cruise altitude: route no longer fits');eq(W.fplCoord(-33.95,-151.18),'3357S15111W')});
+ test('IFR route from the autorouter router: best solution without VFR legs, level and route into the flight plan',async()=>{W.S.rules='IFR';W.S.dep='EDDS';W.S.dst='EDDN';W.S.alt='';
+  W.CONN={proxy:'https://p.example',arUser:'me@ar.de',arPass:'pw',arToken:'',arExp:0};const fw=document.getElementById('app').contentWindow,o=fw.fetch,calls=[];let polls=0;
+  const R2=(j,ok2=true,st=200)=>Promise.resolve({ok:ok2,status:st,json:async()=>j});
+  fw.fetch=(u,i)=>{const b=i&&i.body?JSON.parse(i.body):{};calls.push(b);if(String(u).endsWith('/route')){if(b.action=='start')return R2({id:'EDDS-EDDN-1',token:'T',expires_in:3600});
+   if(b.action=='poll'){polls++;return R2({msgs:[{cmd:'solution',fpl:'(FPL-DELPA-IG -P28A/L -SDFGY/S -EDDS0900 -N0120F060 SUL DCT TEDGO -EDDN0050)',dist:90,pts:[{name:'EDDS',icao:'EDDS',lat:48.69,lon:9.22,rules:'vfr'},{name:'SUL',lat:49,lon:9.9,rules:'ifr'},{name:'EDDN',icao:'EDDN',lat:49.5,lon:11.08,rules:'ifr'}]},
+     {cmd:'solution',fpl:'(FPL-DELPA-IG -P28A/L -SDFGY/S -EDDS0900 -N0120F070 ROTWE7S ROTWE T123 TEDGO -EDDN0045)',dist:95,pts:[{name:'EDDS',icao:'EDDS',lat:48.69,lon:9.22,rules:'ifr'},{name:'ROTWE',lat:48.9,lon:9.6,rules:'ifr',via:'T123'},{name:'EDDN',icao:'EDDN',lat:49.5,lon:11.08,rules:'ifr'}]},
+     {cmd:'autoroute',status:'stopping',success:true}]})}if(b.action=='close')return R2({ok:true})}return R2({error:'x'},false,404)};
+  try{await W.findRoute(true)}finally{fw.fetch=o}
+  const st=calls.find(c=>c.action=='start');eq([st.departure,st.destination,st.minlevel,st.maxlevel],['EDDS','EDDN',30,65]);ok(calls.some(c=>c.action=='close'),'session closed');
+  const R=W.routeCur();ok(!R.direct,'route stored');eq(R.pts.map(p=>p.n),['EDDS','ROTWE','EDDN']);eq(R.item15,'ROTWE7S ROTWE T123 TEDGO');
+  const t=W.fplText(W.fuel());has(t,'F070 ROTWE7S ROTWE T123 TEDGO');eq(W.CONN.arToken,'T')});
+ test('IFR route without autorouter login: direct line with the reason',async()=>{W.S.rules='IFR';W.CONN={proxy:'https://p.example',arUser:'',arPass:'',arToken:'',arExp:0};await W.findRoute(true);
+  const R=W.routeCur();ok(R.err&&/autorouter login/.test(R.err));has(W.routeSrcTxt(R),'Direct line used');eq(R.pts.length,2)});
+ test('VFR route without openAIP key is the direct line, said so',async()=>{W.CONN={proxy:'',arUser:'',arPass:'',arToken:'',arExp:0};await W.findRoute(true);const R=W.routeCur();eq(R.pts.length,2);ok(!R.pending);has(R.note,'openAIP')});
+ test('Model by region: ICON-CH1 in the Alps, ICON-D2, AROME, ICON-2I, UKV, ICON-EU, GFS',()=>{eq(W.regionModel(47.45,8.55),'meteoswiss_icon_ch1');eq(W.regionModel(48.69,9.22),'icon_d2');eq(W.regionModel(48.85,2.35),'meteofrance_arome_france_hd');
+  eq(W.regionModel(41.9,12.5),'italia_meteo_arpae_icon_2i');eq(W.regionModel(51.5,-0.1),'ukmo_uk_deterministic_2km');eq(W.regionModel(40.4,-3.7),'icon_eu');eq(W.regionModel(40.7,-74),'gfs_seamless');eq(W.regionModel(50.9,6.9),'icon_d2','Cologne is not France')});
+ test('Points along the route: first and last aerodrome, even spacing, track of each leg',()=>{const R={pts:[{n:'A',lat:48,lon:9},{n:'W',lat:48.5,lon:9},{n:'B',lat:48.5,lon:10}]},S2=W.rSamples(R,10);
+  near(S2[0].d,0,1e-9);near(S2[S2.length-1].d,W.routeLegs(R).reduce((a,l)=>a+l.d,0),1e-6);near(S2[S2.length-1].lon,10,1e-6);near(S2[0].trk,0,1);near(S2[S2.length-1].trk,90,1);
+  ok(S2.length>=5&&S2.length<=12,'count '+S2.length)});
+ const OM=(models,val)=>{const H={time:['2026-12-09T09:00','2026-12-09T10:00','2026-12-09T11:00']};const put=(v,a)=>{models.forEach(m=>{H[models.length>1?v+'_'+m:v]=typeof a=='function'?a(m):a})};
+  put('temperature_2m',m=>m=='gfs_seamless'?[1,2,3]:[10,11,12]);put('dew_point_2m',[8,8,8]);put('cloud_cover_low',[70,70,70]);put('visibility',m=>m=='gfs_seamless'?[4000,4000,4000]:[null,null,null]);put('wind_speed_10m',[10,10,10]);put('wind_direction_10m',[240,240,240]);
+  put('weather_code',[3,3,3]);put('cape',[0,0,0]);put('freezing_level_height',[900,900,900]);
+  [1000,925,850,700,600,500].forEach((l,i)=>{put('wind_speed_'+l+'hPa',[20,20,20]);put('wind_direction_'+l+'hPa',[90,90,90]);put('temperature_'+l+'hPa',[10-i*6,10-i*6,10-i*6]);put('geopotential_height_'+l+'hPa',[[100,800,1500,3000,4200,5600][i]].concat([[100,800,1500,3000,4200,5600][i]],[[100,800,1500,3000,4200,5600][i]]))});
+  return Object.assign({hourly:H},val||{})};
+ test('Forecast parse: the chosen model first, missing values from the next model, nearest hour',()=>{const pts=[{d:0,lat:48.7,lon:9.2,t:Date.parse('2026-12-09T10:20Z'),trk:90,m:'icon_d2'}];
+  const W2=W.rwxParse([OM(['icon_d2','icon_eu','gfs_seamless'])],pts,['icon_d2','icon_eu','gfs_seamless'])[0];eq(W2.at,Date.parse('2026-12-09T10:00Z'));eq(W2.sfc.t,11,'ICON-D2 temperature');eq(W2.sfc.vis,4000,'visibility from GFS');eq(W2.m,'icon_d2');
+  eq(W.cbEst(W2.sfc),1200,'spread 3 °C → 1200 ft');const one=W.rwxParse(OM(['gfs_seamless']),[Object.assign({},pts[0],{m:'gfs_seamless'})],['gfs_seamless'])[0];eq(one.sfc.t,2,'single model without suffix')});
+ test('Wind at the cruise altitude between levels; headwind is negative in the fuel plan',()=>{const p={lv:[{p:850,gh:1500,ws:20,wd:270,t:0},{p:700,gh:3000,ws:40,wd:270,t:-10}],trk:270};
+  const w=W.rAt(p,(1500+750)*3.28084);near(w.ws,30,0.01);near(w.wd,270,0.01);near(w.t,-5,0.01);
+  W.S.f_pa=(1500+750)*3.28084;const c=W.rwxWind({pts:[Object.assign({m:'icon_d2'},p)]});near(c.comp,-30,0.01,'headwind');const t=W.rwxWind({pts:[Object.assign({m:'icon_d2'},p,{trk:90})]});near(t.comp,30,0.01,'tailwind')});
+ test('Hazards along the route are grouped with the stretch where they occur; terrain clearance',()=>{W.S.f_pa=4500;const P=(d,s,lv)=>({d,m:'icon_d2',trk:0,sfc:Object.assign({t:10,td:5,cl:[0,0,0],vis:null,ws:5,wd:200,gust:null,fz:2000,cape:0,pr:0,code:1},s),lv:lv||[]});
+  let ms=W.rwxHints({pts:[P(0,{}),P(20,{code:95}),P(40,{code:96}),P(60,{})],terr:[[0,1000],[60,1200]]},4500);eq(ms.length,1);eq(ms[0][0],2);has(ms[0][1],'NM 20–40: thunderstorms');
+  ms=W.rwxHints({pts:[P(0,{}),P(30,{})],terr:[[0,1000],[15,3800],[30,1000]]},4500);eq(ms.length,1);has(ms[0][1],'highest terrain');
+  const wet=[{p:850,gh:1400,t:-2,rh:95,cc:90,ws:10,wd:0}];ms=W.rwxHints({pts:[P(0,{},wet)],terr:[]},4500);ok(ms.some(m=>/cloud at the cruise altitude/.test(m[1]))&&ms.some(m=>/icing/.test(m[1])),'VFR in cloud and icing');
+  ms=W.rwxHints({pts:[P(0,{cl:[90,0,0],t:6,td:5})],terr:[]},4500);ok(ms.some(m=>/low cloud, base about 400 ft/.test(m[1])),'low cloud');eq(W.rwxHints(null,4500),[])});
+ test('Vertical section and table render with terrain, freezing level and the profile',()=>{W.S.route=null;const R=W.routeCur(),F=W.fuel(),pts=W.rSamples(R).map(p=>Object.assign(p,{t:Date.parse('2026-12-09T10:00Z'),m:'icon_d2'}));
+  const Wx={key:W.rwxKey(),at:Date.now(),pts:W.rwxParse(pts.map(()=>OM(['icon_d2','icon_eu','gfs_seamless'])),pts,['icon_d2','icon_eu','gfs_seamless']),terr:[[0,1276],[30,2500],[R.dist,1367]]};
+  const svg=W.rwxSvg(Wx,R,F);has(svg,'<svg class="vsec"');has(svg,'polygon');has(svg,'stroke-dasharray="6 4"');W.S.rwx=Wx;ok(W.rwxCur(),'current');const h=W.rwxHtml(Wx,R,F);has(h,'ICON-D2');has(h,'Cloud L/M/H %');
+  const wa=W.windAuto();ok(wa&&wa.route,'route wind in the fuel plan');W.render();has(document.getElementById('app').contentDocument.getElementById('rwx').innerHTML,'vsec')});
+ test('SIGMETs: only those valid during the flight, low enough and touching the route',()=>{W.S.route=null;const R=W.routeCur(),F=W.fuel(),t0=Date.parse('2026-12-09T10:00Z')/1000;
+  const sg=(o)=>Object.assign({fir:'EDGG',hazard:'TS',qual:'EMBD',from:t0-3600,to:t0+7200,base:0,top:30000,coords:[[48,9],[48,9.8],[48.4,9.8],[48.4,9]],raw:'EDGG SIGMET 1'},o);
+  W.S.sig={key:'x',at:Date.now(),list:[sg(),sg({from:t0+20000,to:t0+30000}),sg({base:12000}),sg({coords:[[52,9],[52,10],[53,10]]}),sg({hazard:'TURB',qual:'MOD',coords:[[46,8],[46,8.5],[46.5,8.5]]})]};
+  W.S.dst='EDNY';const H=W.sigHits(R,F);eq(H.length,1);eq(W.sigLvl(H[0]),2);has(W.sigTxt(H[0]),'EMBD thunderstorms SFC–30,000 ft');ok(W.ptInPoly([48.2,9.4],sg().coords)&&!W.ptInPoly([48.8,11],sg().coords))});
+ test('Runway wind for the time: METAR near ETD, TAF at the ETA with TEMPO gusts, else the model',()=>{W.S.etd=localInput(Date.UTC(2026,11,9,10,0));const F={tripMin:60};
+  W.S.m_dep='METAR EDDS 090950Z 24012KT 9999 FEW030 06/01 Q1015';W.S.t_dep='';eq(W.windFor('dep',F).src,'METAR');
+  W.S.m_dst='METAR EDNY 090650Z 18005KT 9999 FEW030 06/01 Q1015';W.S.t_dst='TAF EDNY 090500Z 0906/0918 18005KT 9999 FEW030 FM091030 25015KT 9999 SCT040 TEMPO 0910/0914 25018G30KT';
+  const w=W.windFor('dst',F);eq([w.ws,w.wd,w.gs],[15,250,30]);has(w.src,'TAF FM');has(w.src,'TEMPO up to 30 kt');
+  W.S.t_dst='';const pts=[{d:0,lat:48.7,lon:9.2,t:0,trk:0,m:'icon_d2',sfc:{ws:8,wd:233,gust:20},lv:[]},{d:60,lat:47.7,lon:9.5,t:0,trk:0,m:'icon_d2',sfc:{ws:12,wd:268,gust:14},lv:[]}];W.S.route=null;W.S.rwx={key:W.rwxKey(),at:Date.now(),pts,terr:[]};
+  const m=W.windFor('dst',F);eq([m.ws,m.wd,m.gs],[12,270,null]);has(m.src,'model ICON-D2');W.S.rwx=null;has(W.windFor('dst',F).src,'observed away from the ETA');
+  W.S.m_dst='';eq(W.windFor('dst',F),null);eq(W.metTime('METAR EDDS 090950Z',new Date(Date.UTC(2026,11,9))),Date.UTC(2026,11,9,9,50))});
+ test('Performance shows where the runway wind comes from',()=>{W.render();const d=document.getElementById('app').contentDocument;has(d.getElementById('pr_dep').textContent,'Wind from');has(d.getElementById('pr_dep').textContent,'METAR')});
+});
+describe('Aircraft from autorouter and the route map',()=>{
+ const AR={callsign:'DEABC',year:1976,icaotypename:'C172',manufacturername:'Cessna',modelname:'172',equipment:'SBDGRY',transponder:'S',pbn:'B2D2S1',com:'',nav:'',per:'A',rmk:'TEST',
+  colormarking:'white with blue',emergencyradio:'E',survival:'',lifejackets:'',dinghies:0,remarks:'',fuelunit:'usgal',fuelmass:6,defaultmaxfl:120,homebase:'EDDS',
+  cruise:[{name:'Normal',mass:2300,isaoffs:0,flags:'interpolate',points:[{pa:0,ff:10,tas:105},{pa:4000,ff:10,tas:109},{pa:8000,ff:9,tas:113}]},{name:'Normal',mass:2000,isaoffs:0,points:[{pa:0,ff:8,tas:100}]},{name:'Economy',mass:2300,isaoffs:0,points:[{pa:0,ff:8,tas:95},{pa:8000,ff:7,tas:100}]},{name:'Hold',flags:'hold',points:[{pa:0,ff:7,tas:80}]}],
+  wb:{mtom:2300,mlm:2300,armunitname:'in',massunitname:'lb',stations:[{name:'Basic Empty Mass',flags:'fixed',massmax:1500,arm:39},{name:'Front Row',flags:'seating',seats:2,massmax:400,arm:37},
+   {name:'Fuel',flags:'avgas',massmax:318,arm:[{mass:100,arm:46},{mass:318,arm:48}]},{name:'Back row',flags:'seating',seats:2,massmax:400,arm:73},{name:'Baggage',flags:'',massmax:120,arm:95}],
+   envelopes:[{name:'Normal',points:[{mass:1500,arm:35},{mass:1500,arm:47.3},{mass:2300,arm:47.3},{mass:2300,arm:41},{mass:1950,arm:35}]}]},
+  distances:{unitname:'ft',vrotate:55,takeoff:[{da:0,gnddist:865,obstdist:1525},{da:5000,gnddist:1310,obstdist:2440}],landing:[{da:0,gnddist:575,obstdist:1335},{da:8000,gnddist:700,obstdist:1600}]}};
+ test('Registration with the dash, by prefix',()=>{eq(W.arReg('DEABC'),'D-EABC');eq(W.arReg('hbxyz'),'HB-XYZ');eq(W.arReg('OE-KAB'),'OE-KAB');eq(W.arReg('N12345'),'N12345')});
+ test('Definition becomes the app aircraft: units, stations, envelope, fuel, distances',()=>{const o=W.arMap(AR);
+  eq(o.o_reg,'D-EABC');eq(o.o_icao,'C172');eq(o.o_eq,'SBDGRY/S');eq(o.o_type,'Cessna 172');eq(o.o_i18a,'PBN/B2D2S1');eq(o.o_i18b,'PER/A RMK/TEST');eq(o.o_i19,'R/E A/WHITE WITH BLUE');
+  eq(o.o_bew,680);near(o.o_bewArm,.991,.001);near(o.o_front,.94,.001);near(o.o_rear,1.854,.001);near(o.o_bag,2.413,.001);near(o.o_fuelArm,1.219,.001);
+  eq(o.o_mtow,1043);eq(o.o_mlw,1043);near(o.o_dens,.719,.001);near(o.o_cap,201,1);eq(o.o_env.split(';').length,5);ok(/^0\.889,680/.test(o.o_env),o.o_env);
+  eq(o.o_to,Math.round(1525*.3048));eq(o.o_ld,Math.round(1335*.3048));eq(o.o_vr,55)});
+ test('Cruise table: heaviest mass per power setting, litres per hour, no holding',()=>{const t=JSON.parse(W.arMap(AR).o_cruise);
+  eq(Object.keys(t).sort().join(),'Economy,Normal');eq(t.Normal.length,3);near(t.Normal[0][2],37.9,.1);eq(W.arMap(AR).o_crName,'Normal')});
+ test('Fuel plan uses the autorouter cruise table at the cruise altitude',()=>{Object.assign(W.S,W.arMap(AR),{ac:'ar:7',f_pa:6000});W.render();
+  const F=W.fuel();near(F.tas,111,.01);near(F.burn,9.5*3.78541,.2);W.S.o_crName='Economy';near(W.fuel().tas,98.75,.01);W.S.f_pa=12000;ok(W.fuel().ms.some(m=>/covers 0–8,000 ft/.test(m[1])),'note outside the table')});
+ test('Flight plan carries type, equipment, item 18 and item 19 from autorouter',()=>{Object.assign(W.S,W.arMap(AR),{ac:'ar:7',fpl_type:'',fpl_eq:'',fpl_id:''});const t=W.fplText(W.fuel());
+  has(t,'(FPL-DEABC-VG');has(t,'-C172/L-SBDGRY/S');has(t,'-PBN/B2D2S1 DOF/');has(t,'PER/A RMK/TEST');has(t,'R/E A/WHITE WITH BLUE)')});
+ test('Aircraft choice is kept for ar:<id>, otherwise back to D-ELPA',()=>{eq(W.clean(Object.assign(W.DEF(),{ac:'ar:12'})).ac,'ar:12');eq(W.clean(Object.assign(W.DEF(),{ac:'ar:x'})).ac,'delpa')});
+ test('Map: openAIP airspace layer on top of OpenStreetMap with the key, none without',()=>{const R={pts:[{n:'EDDS',lat:48.69,lon:9.22},{n:'EDNY',lat:47.67,lon:9.51}]},c0=W.CONN.oaKey;
+  W.CONN.oaKey='';let h=W.routeMap(R,W.fuel(),true);has(h,'tile.openstreetmap.org/');ok(!/openaip/.test(h),'no openAIP without key');
+  W.CONN.oaKey='k&1';h=W.routeMap(R,W.fuel(),true);has(h,'api.tiles.openaip.net/api/data/openaip/');has(h,'apiKey=k%261');ok(h.indexOf('tile.openstreetmap.org')<h.indexOf('api.tiles.openaip.net'),'airspace above the base map');ok(h.indexOf('api.tiles.openaip.net')<h.indexOf('class="rmline"'),'route on top');
+  W.CONN.oaKey=c0});
+ test('Route definition sits in the header below the aerodromes',()=>{const D=document.getElementById('app').contentDocument,h=D.querySelector('header .rtdef');ok(h,'route row');
+  ['f_pa','fpl_route','rtFind','rtSrc'].forEach(id=>ok(h.contains(D.getElementById(id)),id));W.S.rules='IFR';W.render();eq(D.getElementById('rtLab').textContent,'IFR route (item 15)')});
+ test('Map: route, alternate, avoided airspace and attribution',()=>{const R={pts:[{n:'EDDS',lat:48.69,lon:9.22},{n:'WP1',lat:48.3,lon:9.0},{n:'EDNY',lat:47.67,lon:9.51}],
+   as:[{n:'ED-R 1',t:1,c:null,lo:{v:0,u:1,d:0},hi:{v:100,u:6,d:2},p:[[48.4,9.05],[48.4,9.3],[48.2,9.3],[48.2,9.05]]}]};const h=W.routeMap(R,W.fuel());
+  has(h,'class="rmline"');has(h,'class="rmalt"');has(h,'class="rmas"');has(h,'>WP1<');has(h,'EDTY (alternate)');has(h,'OpenStreetMap');has(h,'GND – FL100');
+  const V=W.mapView([[48.69,9.22],[47.67,9.51]],900,460),[x,y]=V.P(48.69,9.22);ok(x>0&&x<900&&y>0&&y<460,'inside the view');ok(V.z>=7&&V.z<=10,'zoom '+V.z)});
 });
 describe('Account gate',()=>{
  test('The sign-in is required only where the account server accepts the page',()=>{eq(['timmsch.github.io','localhost','127.0.0.1','abc.claudeusercontent.com','claude.ai',''].map(W.accHost),[true,true,true,false,false,false])});
