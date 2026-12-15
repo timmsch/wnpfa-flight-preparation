@@ -1079,7 +1079,7 @@ describe('Logbook plausibility check',()=>{
  const ks=L=>W.lgCheck(L,Date.parse('2026-12-15T12:00:00Z')).map(x=>x.k).sort().join(',');
  test('A clean flight gives no findings',()=>{eq(ks([E({})]),'')});
  test('Total that does not match out and in, zero time, night or IFR over the total',()=>{eq(ks([E({tot:30})]),'time');eq(ks([E({tot:0,off:'',on:''})]),'zero');eq(ks([E({night:90})]),'over');eq(ks([E({ifr:90})]),'over')});
- test('PIC flight without landing; multi-pilot and dual flights are fine',()=>{eq(ks([E({ldgD:0})]),'noldg');eq(ks([E({ldgD:0,mode:'MP',cls:'TYPE'})]),'');eq(ks([E({ldgD:0,fn:'DUAL'})]),'')});
+ test('PIC flight without landing; multi-pilot and dual flights are fine',()=>{eq(ks([E({ldgD:0})]),'noldg');eq(ks([E({ldgD:0,mode:'MP',cls:'MET'})]),'');eq(ks([E({ldgD:0,fn:'DUAL'})]),'')});
  test('Night landing without night time, date in the future',()=>{eq(ks([E({ldgD:0,ldgN:1})]),'nldg');eq(ks([E({date:'2027-01-02'})]),'future')});
  test('Overlap with another flight, entered twice, chain of one aircraft',()=>{
   eq(ks([E({}),E({reg:'D-EKDM',dep:'EDLP',arr:'EDLP',off:'10:30',on:'11:30'})]),'overlap');
@@ -1089,6 +1089,11 @@ describe('Logbook plausibility check',()=>{
   const D=document.getElementById('app').contentDocument;has(W.lgCheckHtml(Date.now()),'Total does not match out and in');eq(D.getElementById('lgCkN').textContent.trim(),'1');
   W.LOG.meta.ckIgn={'ck1|time':1};const h=W.lgCheckHtml(Date.now());ok(!/does not match/.test(h),'ignored');has(h,'1 finding ignored');
   W.LOG.list=L;W.LOG.meta.ckIgn=M});
+});
+describe('Class MET',()=>{
+ test('TYPE becomes MET in stored flights and aircraft; the form offers MET',()=>{const L=W.normLog({list:[{id:'f',kind:'flight',date:'2026-01-01',cls:'TYPE',mode:'MP',fn:'COP',tot:60}],aircraft:[{id:'a',reg:'CS-CHB',type:'CL35',cls:'TYPE',mode:'MP',mfr:'BOMBARDIER'}]});
+  eq(L.list[0].cls,'MET');eq(L.aircraft[0].cls,'MET');const D=document.getElementById('app').contentDocument;
+  eq([...D.querySelectorAll('#lg_cls option')].map(o=>o.value).join(','),'SEP,MEP,TMG,MET');ok(!D.querySelector('#lg_cls option[value=TYPE]'),'no TYPE option')});
 });
 describe('Account gate',()=>{
  test('The sign-in is required only where the account server accepts the page',()=>{eq(['timmsch.github.io','localhost','127.0.0.1','abc.claudeusercontent.com','claude.ai',''].map(W.accHost),[true,true,true,false,false,false])});
@@ -1105,7 +1110,7 @@ describe('Account gate',()=>{
 });
 describe('Instructor and professional pilot',()=>{
  const NOW=Date.UTC(2026,11,14,12,0),day=n=>new Date(NOW-n*864e5).toISOString().slice(0,10);
- const F=o=>Object.assign({kind:'flight',date:day(1),dep:'EDDF',arr:'EDDM',off:'10:00',on:'11:00',type:'A320',reg:'D-AIZZ',cls:'TYPE',mode:'MP',fn:'COP',pic:'Capt. Weber',crew:'',tot:60,ldgD:1,ldgN:0,night:0,ifr:60},o);
+ const F=o=>Object.assign({kind:'flight',date:day(1),dep:'EDDF',arr:'EDDM',off:'10:00',on:'11:00',type:'A320',reg:'D-AIZZ',cls:'MET',mode:'MP',fn:'COP',pic:'Capt. Weber',crew:'',tot:60,ldgD:1,ldgN:0,night:0,ifr:60},o);
  test('FCL.060 per type: flights and FFS sessions of the same type count, other types and classes do not',()=>{
   const L=[F({date:day(10)}),F({date:day(20),ldgD:0}),{kind:'fstd',date:day(30),fstdType:'A320 FFS',fstdMin:240,fstdAc:'A320',fstdLdg:2},{kind:'fstd',date:day(5),fstdType:'B737 FFS',fstdMin:240,fstdAc:'B737',fstdLdg:5},F({date:day(3),cls:'SEP',type:'PA-28-181',mode:'SE',fn:'PIC'})];
   let r=W.recency(L,NOW,'TYPE:A320');eq([r.n,r.ok],[3,true]);eq(W.recency(L,NOW,'SEP').n,1);eq(W.recency(L,NOW,'TYPE:B737').n,5);
@@ -1185,10 +1190,10 @@ describe('Logbook import and backup',()=>{
    '2026-10-03,LGW,LGW,15:00,19:00,04:00,00:00,04:00,00:00,00:00,00:00,00:00,00:00,04:00,00:00,Captain A,SELF,0,0,,sim,CL30,EU-DK1175B,CL30,me - jet/fan,true'];
   W.LOG.list=[];const P=W.impParse(H+rows.join('\n'));eq([P.src,P.dfmt,P.tfmt],['mccPILOTLOG / PILOTLOG','ymd','hm']);
   const R=W.impBuild(P);eq([R.ok.length,R.bad.length,R.dup.length],[8,0,0]);const [jet,sep,tmg,spj,mep,picus,s1,s2]=R.ok;
-  eq([jet.dep,jet.arr,jet.reg,jet.cls,jet.mode,jet.fn,jet.pic,jet.crew],['LSZH','EDDS','CS-ABC','TYPE','MP','COP','Captain A','SELF']);
+  eq([jet.dep,jet.arr,jet.reg,jet.cls,jet.mode,jet.fn,jet.pic,jet.crew],['LSZH','EDDS','CS-ABC','MET','MP','COP','Captain A','SELF']);
   eq([sep.reg,sep.cls,sep.mode,sep.fn,!!sep.fi,sep.crew],['D-ELPA','SEP','SE','PIC',true,'Student B']);
-  eq([tmg.cls,tmg.mode],['TMG','SE']);eq([spj.cls,spj.mode,spj.fn],['TYPE','ME','PIC']);eq([mep.cls,mep.mode],['MEP','ME']);
-  eq([picus.fn,picus.cls,picus.mode],['PICUS','TYPE','MP']);
+  eq([tmg.cls,tmg.mode],['TMG','SE']);eq([spj.cls,spj.mode,spj.fn],['MET','ME','PIC']);eq([mep.cls,mep.mode],['MEP','ME']);
+  eq([picus.fn,picus.cls,picus.mode],['PICUS','MET','MP']);
   eq([s1.kind,s1.fstdType,s1.fstdAc,s1.fstdMin,s1.off,s2.off],['fstd','EU-DK1175B','CL30',240,'10:00','15:00']);
   W.afIndex([],'')});
  test('Aerodromes always as ICAO: IATA codes in the flight form, own airfields, stored flights and the search become ICAO',()=>{
@@ -1207,7 +1212,7 @@ describe('Logbook import and backup',()=>{
    '2026-11-21,EDNY,EDDS,10:10,10:58,00:48,00:48,00:00,00:48,SELF,,,Student B,,+49 2,1,PIPER,P28A,DELPA,se - piston';
   const R=W.impBuild(W.impParse(csv));eq(R.ok.length,3);const r=W.impApply(R.ok);eq([r.n,r.ac,r.pi],[3,1,1]);
   ok(W.LOG.list.every(e=>!('_x' in e)),'import details stored on the flights');
-  const ac=Object.fromEntries(W.LOG.aircraft.map(a=>[a.reg,a]));eq([ac['CS-ABC'].type,ac['CS-ABC'].mfr,ac['CS-ABC'].cls,ac['CS-ABC'].mode],['CL35','Bombardier','TYPE','MP']);eq(ac['D-ELPA'].mfr,'Piper');
+  const ac=Object.fromEntries(W.LOG.aircraft.map(a=>[a.reg,a]));eq([ac['CS-ABC'].type,ac['CS-ABC'].mfr,ac['CS-ABC'].cls,ac['CS-ABC'].mode],['CL35','Bombardier','MET','MP']);eq(ac['D-ELPA'].mfr,'Piper');
   const pl=Object.fromEntries(W.LOG.pilots.map(p=>[p.name,p]));eq(Object.keys(pl).sort(),['Captain A','Student B']);
   eq([pl['Captain A'].email,pl['Captain A'].phone,pl['Captain A'].rmk],['a@example.org','+49 1','own note']);eq([pl['Student B'].role,pl['Student B'].email,pl['Student B'].phone],['Student','b@example.org','+49 2']);
   W.LOG.list=[];W.LOG.pilots=[];W.LOG.aircraft=[]});
@@ -1218,7 +1223,7 @@ describe('Logbook import and backup',()=>{
   eq(P.src,'ForeFlight');const e=W.impBuild(P).ok[0];eq([e.type,e.off,e.on,e.tot,e.night,e.ldgD,e.ldgN,e.fn,e.rmk],['P28A','15:45','16:40',54,24,1,1,'PIC','Night, calm'])});
  test('Own CSV export imports back unchanged (round trip), duplicates are skipped',()=>{
   const F=o=>Object.assign({kind:'flight',date:'2026-10-03',dep:'EDDS',off:'09:10',arr:'EDNY',on:'09:58',type:'PA-28-181',reg:'D-ELPA',cls:'SEP',mode:'SE',tot:48,pic:'SELF',fn:'PIC',ldgD:1,ldgN:0,night:0,ifr:0,trn:false,rmk:'a, b',crew:''},o);
-  W.LOG.list=[F({id:'x1'}),F({id:'x2',date:'2026-12-05',fn:'DUAL',pic:'FI Meier',trn:true,rmk:'',tot:65,off:'10:00',on:'11:05',arr:'EDDS'}),F({id:'x4',date:'2026-12-07',type:'A320',reg:'D-AIZZ',cls:'TYPE',mode:'MP',fn:'PICUS',pic:'Capt. Weber',crew:'F/O Lang',tot:95,off:'06:00',on:'07:35'}),{id:'x3',kind:'fstd',date:'2026-11-01',fstdType:'A320 FFS',fstdMin:240,fstdAc:'A320',fstdLdg:6,rmk:''}];
+  W.LOG.list=[F({id:'x1'}),F({id:'x2',date:'2026-12-05',fn:'DUAL',pic:'FI Meier',trn:true,rmk:'',tot:65,off:'10:00',on:'11:05',arr:'EDDS'}),F({id:'x4',date:'2026-12-07',type:'A320',reg:'D-AIZZ',cls:'MET',mode:'MP',fn:'PICUS',pic:'Capt. Weber',crew:'F/O Lang',tot:95,off:'06:00',on:'07:35'}),{id:'x3',kind:'fstd',date:'2026-11-01',fstdType:'A320 FFS',fstdMin:240,fstdAc:'A320',fstdLdg:6,rmk:''}];
   const csv=W.lgCsv(),orig=JSON.parse(JSON.stringify(W.LOG.list));let P=W.impParse(csv);eq(P.src,'WNPFA');
   eq(W.impBuild(P).dup.length,4);W.LOG.list=[];const R=W.impBuild(P);eq([R.ok.length,R.bad.length],[4,0]);
   const strip=l=>l.map(e=>{const c={};Object.keys(e).sort().forEach(k=>{if(k!='id')c[k]=e[k]});return c}).sort((a,b)=>a.date<b.date?-1:1);eq(strip(R.ok),strip(orig))});
