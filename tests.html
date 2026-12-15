@@ -1047,6 +1047,12 @@ describe('List rows use icon buttons',()=>{
    ok(D.querySelector('#logbook button.ib[data-afown="XQ99"]'),'add own airfield as icon');ok(D.querySelector('#logbook button.ib.bad[data-rgdel]')||true,'delete')}
   finally{W.LOG=JSON.parse(l0);D.defaultView.location.hash='';W.render()}});
 });
+describe('Pilots list',()=>{
+ test('No licence, e-mail or phone columns; the data stays with the pilot',()=>{const old=W.LOG.pilots;W.LOG.pilots=[{id:'p1',name:'Anna Test',role:'Instructor',lic:'DE.FCL.123',email:'a@example.org',phone:'0123',rmk:''}];
+  const h=W.regTableHtml('pilots',new Date());const d=document.createElement('div');d.innerHTML=h;const th=[...d.querySelectorAll('th')].map(x=>x.textContent);
+  ok(!th.includes('Licence')&&!th.includes('E-mail')&&!th.includes('Phone'),'columns gone: '+th.join(','));ok(th.includes('Flights together'),'stats kept');
+  ok(!/DE\.FCL\.123|a@example\.org|0123/.test(d.textContent),'values not shown');eq(W.LOG.pilots[0].email,'a@example.org');W.LOG.pilots=old});
+});
 describe('Account gate',()=>{
  test('The sign-in is required only where the account server accepts the page',()=>{eq(['timmsch.github.io','localhost','127.0.0.1','abc.claudeusercontent.com','claude.ai',''].map(W.accHost),[true,true,true,false,false,false])});
  test('Without an account only the sign-in page is open; the navigation shows just the account icon',()=>{
