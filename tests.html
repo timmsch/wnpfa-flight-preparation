@@ -748,8 +748,12 @@ describe('Add-flight sheet',()=>{
  const $=id=>FD.getElementById(id),v=(k,x)=>{$('lg_'+k).value=x;$('lg_'+k).dispatchEvent(new FD.defaultView.Event('input',{bubbles:true}))};
  test('The plus button opens the sheet as an overlay and Cancel closes it',()=>{W.lgOpen();ok(!$('lgSheet').hidden,'open');ok(FD.body.classList.contains('modal'),'page locked');eq($('lgFormT').textContent,'Add flight');
   $('lgCancel').click();ok($('lgSheet').hidden,'closed');ok(!FD.body.classList.contains('modal'),'page free')});
- test('Pilot function toggles are exclusive and set the function',()=>{W.lgOpen();FD.querySelector('[data-lgfn=INSTR]').click();eq($('lg_fn').value,'INSTR');
-  eq([...FD.querySelectorAll('[data-lgfn]')].filter(b=>b.getAttribute('aria-pressed')=='true').map(b=>b.dataset.lgfn),['INSTR']);$('lgCancel').click()});
+ test('Pilot function toggles are exclusive; instructor and examiner add to PIC; no cruise relief',()=>{W.lgOpen();FD.querySelector('[data-lgfn=COP]').click();eq($('lg_fn').value,'COP');
+  eq([...FD.querySelectorAll('[data-lgfn]')].filter(b=>b.getAttribute('aria-pressed')=='true').map(b=>b.dataset.lgfn),['COP']);ok(!FD.querySelector('[data-lgfn=CRCP]'),'no cruise relief row');
+  FD.querySelector('[data-lgadd=fi]').click();FD.querySelector('[data-lgadd=fe]').click();eq($('lg_fn').value,'PIC','instructor makes you PIC');ok($('lg_fi').checked&&$('lg_fe').checked,'both at once');
+  eq([...FD.querySelectorAll('[aria-pressed=true]')].filter(b=>b.matches('[data-lgfn],[data-lgadd]')).map(b=>b.dataset.lgfn||b.dataset.lgadd),['PIC','fi','fe']);
+  $('lg_tot').value='1:00';$('lg_off').value='';$('lg_on').value='';const e=W.lgFnNorm(W.lgRead());eq([e.fn,e.fi,e.fe],['PIC',true,true]);
+  FD.querySelector('[data-lgfn=DUAL]').click();ok(!$('lg_fi').checked&&!$('lg_fe').checked,'dual clears instructor and examiner');$('lgCancel').click()});
  test('IFR and night toggles take the whole block time and follow a changed block time',()=>{W.lgOpen();$('lg_auto').checked=false;v('date','2026-12-10');v('off','10:00');v('on','11:20');eq($('lg_tot').value,'1:20');
   FD.querySelector('[data-lgtg=ifr]').click();eq($('lg_ifr').value,'1:20');eq(FD.querySelector('[data-lgtg=ifr]').getAttribute('aria-pressed'),'true');
   v('on','11:50');eq($('lg_ifr').value,'1:50','follows');FD.querySelector('[data-lgtg=ifr]').click();eq($('lg_ifr').value,'');
@@ -924,7 +928,7 @@ describe('Flight form: plausible times, night from the sun, crew swap',()=>{
   v('lg_night').value='0:10';v('lg_night').dispatchEvent(new Event('input'));ok(!v('lg_auto').checked,'manual night');W.lgClose();W.afIndex([],'')});
  test('Swap pilot 1 and 2: names change places and the function follows',()=>{W.lgOpen();v('lg_pic').value='SELF';v('lg_crew').value='MAX MUSTER';v('lg_fn').value='PIC';
   eq(W.lgSwap(),'COP');eq([v('lg_pic').value,v('lg_crew').value],['MAX MUSTER','SELF']);eq(W.lgSwap(),'PIC');eq(v('lg_pic').value,'SELF');
-  v('lg_fn').value='INSTR';eq(W.lgSwap(),'DUAL');eq(W.lgSwap(),'INSTR');W.lgClose()});
+  v('lg_fn').value='PIC';v('lg_fi').checked=true;eq(W.lgSwap(),'DUAL');ok(!v('lg_fi').checked,'dual');eq(W.lgSwap(),'PIC');ok(v('lg_fi').checked,'back to PIC as instructor');W.lgClose()});
 });
 describe('Flight form: function rows and autorouter aircraft',()=>{
  test('The chosen function row shows the total time, the others stay empty',()=>{const D=document.getElementById('app').contentDocument;
@@ -989,7 +993,7 @@ describe('Instructor and professional pilot',()=>{
   const L=W.limitsData(NOW),by=t=>L.find(x=>x.title==t);eq([by('Medical class 1').l,by('Instrument rating').l,!!by('Medical class 2')],[1,0,true])});
  test('Import reads the pilot function and the crew or student; pilots taken over with their roles',()=>{
   const P=W.impParse('Date,From,To,Type,Registration,Total time,PIC name,Function,Crew / student\n2026-12-01,EDDS,EDDS,PA-28-181,D-ELPA,1:00,SELF,INSTR,Anna Schüler\n2026-12-02,EDDF,EDDM,A320,D-AIZZ,0:55,Capt. Weber,PICUS,\n');
-  const R=W.impBuild(P);eq(R.ok.map(e=>[e.fn,e.crew,e.pic]),[['INSTR','Anna Schüler','SELF'],['PICUS','','Capt. Weber']]);
+  const R=W.impBuild(P);eq(R.ok.map(e=>[e.fn,!!e.fi,e.crew,e.pic]),[['PIC',true,'Anna Schüler','SELF'],['PICUS',false,'','Capt. Weber']]);
   W.LOG.list=R.ok;W.LOG.pilots=[];eq(W.regFromLog('pilots'),2);eq(W.LOG.pilots.map(p=>p.name+':'+p.role).sort(),['Anna Schüler:Student','Capt. Weber:Captain'])});
  test('FCL.740.A(b)(1): no refresher training needed after a proficiency check or assessment of competence in the same 12 months',()=>{
   const L=[...Array(12)].map((_,i)=>F({date:day(20+i*10),cls:'SEP',type:'PA-28-181',mode:'SE',fn:'PIC',tot:60,ldgD:1}));
@@ -1004,11 +1008,14 @@ describe('Instructor and professional pilot',()=>{
   W.S.pob=2;W.S.light='night';has(W.pilotCheck().ms.map(m=>m[1]).join(),'no night take-off');
   W.LOG.meta.expIR='2027-09-30';N=W.limitsData(NOW).filter(x=>x.ref.startsWith('FCL.060(b)(2)'));ok(N.every(x=>x.l==0&&x.pill=='Not required · valid IR'),'IR held');
   ok(!/night take-off/.test(W.pilotCheck().ms.map(m=>m[1]).join()),'no night warning with IR');W.S.light='day';W.S.pob=1});
- test('AMC1 FCL.050: examiner time in the PIC column and towards the FI hours, cruise relief co-pilot in the co-pilot column',()=>{
-  const L=[F({fn:'EXAM',cls:'SEP',mode:'SE',tot:90,date:'2026-10-01'}),F({fn:'CRCP',tot:300}),F({fn:'INSTR',cls:'SEP',mode:'SE',tot:120,ifr:60,date:'2026-11-01'})];
-  const T=W.lgTotals(L);eq([T.pic,T.cop],[210,300]);eq(W.lgAgg(L).instr,120);
-  const r=W.fiReval(L,{expFI:'2027-06-30'},NOW);eq([r.instr,r.ir],[210,60]);
-  W.LOG.list=L;W.renderLog();const t=FD.getElementById('lgTable').textContent;has(t,'Examiner');has(t,'Cruise relief co-pilot')});
+ test('AMC1 FCL.050: examiner and instructor time as PIC (also both at once), towards the FI hours; old INSTR/EXAM/CRCP entries are converted',()=>{
+  const L=[F({fn:'PIC',fe:true,cls:'SEP',mode:'SE',tot:90,date:'2026-10-01'}),F({fn:'COP',tot:300}),F({fn:'PIC',fi:true,cls:'SEP',mode:'SE',tot:120,ifr:60,date:'2026-11-01'}),F({fn:'PIC',fi:true,fe:true,cls:'SEP',mode:'SE',tot:30,ifr:0,date:'2026-11-05'})];
+  const T=W.lgTotals(L);eq([T.pic,T.cop,T.instr],[240,300,150]);eq(W.lgAgg(L).instr,150);
+  const r=W.fiReval(L,{expFI:'2027-06-30'},NOW);eq([r.instr,r.ir],[240,60]);
+  W.LOG.list=L;W.renderLog();const t=FD.getElementById('lgTable').textContent;has(t,'Examiner');ok(!/Cruise relief/.test(t),'no cruise relief');
+  const o=[{fn:'INSTR'},{fn:'EXAM'},{fn:'CRCP'},{fn:'DUAL',fi:true}].map(x=>W.lgFnNorm(x));eq(o.map(x=>[x.fn,!!x.fi,!!x.fe]),[['PIC',true,false],['PIC',false,true],['COP',false,false],['DUAL',false,false]]);
+  eq(W.fnLabel({fn:'PIC',fi:true,fe:true}),'PIC · Instructor · Examiner');
+  eq(W.normLog({list:[{id:'a',fn:'INSTR',date:'2026-01-01'}]}).list[0].fn,'PIC')});
  test('FSTD session form stores the type represented and its landings',()=>{W.lgOpen({kind:'fstd'});const v=(k,x)=>FD.getElementById('lg_'+k).value=x;v('date','2026-12-10');v('fstdType','A320 FFS DE-123');v('fstdTime','4:00');v('fstdAc','A320');v('fstdLdg','3');
   const e=W.lgRead();eq([e.fstdAc,e.fstdLdg,e.fstdMin],['A320',3,240]);FD.getElementById('lgCancel').click()});
 });
@@ -1038,7 +1045,7 @@ describe('Logbook import and backup',()=>{
   W.LOG.list=[];const P=W.impParse(H+rows.join('\n'));eq([P.src,P.dfmt,P.tfmt],['mccPILOTLOG / PILOTLOG','ymd','hm']);
   const R=W.impBuild(P);eq([R.ok.length,R.bad.length,R.dup.length],[8,0,0]);const [jet,sep,tmg,spj,mep,picus,s1,s2]=R.ok;
   eq([jet.dep,jet.arr,jet.reg,jet.cls,jet.mode,jet.fn,jet.pic,jet.crew],['LSZH','EDDS','CS-ABC','TYPE','MP','COP','Captain A','SELF']);
-  eq([sep.reg,sep.cls,sep.mode,sep.fn,sep.crew],['D-ELPA','SEP','SE','INSTR','Student B']);
+  eq([sep.reg,sep.cls,sep.mode,sep.fn,!!sep.fi,sep.crew],['D-ELPA','SEP','SE','PIC',true,'Student B']);
   eq([tmg.cls,tmg.mode],['TMG','SE']);eq([spj.cls,spj.mode,spj.fn],['TYPE','ME','PIC']);eq([mep.cls,mep.mode],['MEP','ME']);
   eq([picus.fn,picus.cls,picus.mode],['PICUS','TYPE','MP']);
   eq([s1.kind,s1.fstdType,s1.fstdAc,s1.fstdMin,s1.off,s2.off],['fstd','EU-DK1175B','CL30',240,'10:00','15:00']);
