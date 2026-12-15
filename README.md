@@ -10,6 +10,8 @@ Everything lives in `index.html`: open it in a browser, no build step.
 
 - METAR/TAF loaded from aviationweather.gov (or pasted) and decoded, flight category (VFR, MVFR, IFR, LIFR) and approach category
   (CAT I, II, IIIA–C), checked against personal minima in a ±1 h window around ETD/ETA.
+- D-ATIS where the airport publishes one: read directly from the free FAA D-ATIS mirror atis.info
+  (US airports only, separate arrival and departure ATIS kept). Airports without D-ATIS show nothing.
 - NOTAMs loaded for departure, destination, alternate and the en-route FIRs: from autorouter
   (Eurocontrol EAD) with your login from Settings, otherwise from the FAA. Sorted into
   departure, destination, alternate and en route by field A); NOTAMs not valid at flight time
