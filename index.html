@@ -1347,14 +1347,18 @@ const asTxt=a=>{const f=(l,g)=>!l?'?':l.d==0&&l.v==0?'GND':l.u==6?'FL'+l.v:fm(l.
 /* ---------- Accounts: sign-in on the data proxy, sync of settings, flight, connection and saved flights ---------- */
 /* tests.html loads the app with ?test: no automatic sync, so test data never reaches a real account */
 const TESTMODE=/[?&]test\b/.test(location.search);
-const AKEY='wnpfa-acct',ATKEY='wnpfa-at';let ACCT=null,FLIGHTS=[],SYNC={dirty:{},timer:0,txt:''};
+const AKEY='wnpfa-acct',ATKEY='wnpfa-at',PKEY='wnpfa-pend';let ACCT=null,FLIGHTS=[],SYNC={dirty:{},timer:0,txt:''};
 try{const a=JSON.parse(localStorage.getItem(AKEY)||'null');if(a&&a.token&&a.key)ACCT=a}catch(e){}
 const saveA=()=>{try{if(ACCT)localStorage.setItem(AKEY,JSON.stringify(ACCT));else localStorage.removeItem(AKEY)}catch(e){}};
 const lat=()=>{try{return JSON.parse(localStorage.getItem(ATKEY)||'{}')||{}}catch(e){return{}}};
 const setLat=(k,t)=>{const o=lat();o[k]=t;try{localStorage.setItem(ATKEY,JSON.stringify(o))}catch(e){}};
-/* a change while signed in: remember when, and send it to the account a moment later.
-   Changes made while signed out do not count, so signing in brings the account's data. */
-function markLocal(k){if(!ACCT||SHARED)return;setLat(k,Date.now());SYNC.dirty[k]=true;clearTimeout(SYNC.timer);if(!TESTMODE)SYNC.timer=setTimeout(flushSync,2500)}
+/* Sync state per part (settings, flight, conn, logbook):
+   wnpfa-at   = the account's time of the version this device last sent or received (server clock),
+   wnpfa-pend = when this device changed the part and has not sent it yet (kept across reloads).
+   A change while signed in is marked pending and sent a moment later. Changes made while signed out do not count. */
+const pend=()=>{try{return JSON.parse(localStorage.getItem(PKEY)||'{}')||{}}catch(e){return{}}};
+const setPend=(k,t)=>{const o=pend();if(t)o[k]=t;else delete o[k];try{localStorage.setItem(PKEY,JSON.stringify(o))}catch(e){}};
+function markLocal(k){if(!ACCT||SHARED)return;setPend(k,Date.now());SYNC.dirty[k]=true;clearTimeout(SYNC.timer);if(!TESTMODE)SYNC.timer=setTimeout(flushSync,2500)}
 const u8=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)),bs=a=>btoa(String.fromCharCode(...new Uint8Array(a)));
 /* key for the live-data connection, derived from the account password in the browser: the server never sees it */
 async function deriveKey(pw,email){const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveBits']);
@@ -1371,19 +1375,26 @@ async function api(path,method='GET',body){const u=proxyUrl();if(!/^(https:\/\/[
 async function signIn(email,pw,invite){email=(email||'').trim().toLowerCase();
  const j=await api(invite!=null?'/auth/register':'/auth/login','POST',invite!=null?{email,password:pw,invite}:{email,password:pw});
  ACCT={email:j.email,token:j.token,exp:j.expires,key:await deriveKey(pw,j.email)};saveA();
- if(invite!=null){['settings','flight','conn','logbook'].forEach(k=>setLat(k,Date.now()))}
+ if(invite!=null){['settings','flight','conn','logbook'].forEach(k=>setPend(k,Date.now()))}
  await pull();return ACCT}
-/* newer wins, per part: the account's copy or this device's */
-async function pull(){if(!ACCT)return;const d=await api('/data'),L=lat(),at=d.at||{};FLIGHTS=d.flights||[];let ch=false;
- if(d.settings&&(at.settings||0)>(L.settings||0)){PS=Object.assign({},SDEF,d.settings);try{localStorage.setItem(SKEY,JSON.stringify(PS))}catch(e){}setLat('settings',at.settings);ch=true}else if(L.settings)SYNC.dirty.settings=true;
- if(d.flight&&(at.flight||0)>(L.flight||0)&&!SHARED){S=clean(Object.assign(DEF(),d.flight));try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}setLat('flight',at.flight);ch=true}else if(L.flight)SYNC.dirty.flight=true;
- if(d.logbook&&(at.logbook||0)>(L.logbook||0)){LOG=normLog(d.logbook);try{localStorage.setItem(LKEY,JSON.stringify(LOG))}catch(e){}setLat('logbook',at.logbook);ch=true}else if(L.logbook)SYNC.dirty.logbook=true;
- if(d.conn&&(at.conn||0)>(L.conn||0)){try{const c=await decConn(d.conn,ACCT.key);Object.assign(CONN,c);CONN.arToken='';CONN.arExp=0;saveC(false);setLat('conn',at.conn);ch=true}catch(e){SYNC.txt='The saved connection could not be decrypted.'}}else if(L.conn)SYNC.dirty.conn=true;
+/* per part: the account's copy is taken when it changed since this device last synced, unless this device has a
+   newer change that is not sent yet; that one is sent. Nothing is sent when nothing changed here. */
+const syncPick=(k,d,at,L,P)=>{const acc=d[k]!=null&&at[k]&&at[k]!==L[k],mine=!!P[k];return mine&&(!acc||P[k]>at[k])?'send':acc?'take':''};
+async function pull(){if(!ACCT)return;const d=await api('/data'),L=lat(),P=pend(),at=d.at||{};FLIGHTS=d.flights||[];let ch=false;
+ /* first run after the update: a part this device kept as newer under the old rule counts as not sent yet */
+ if(localStorage.getItem(PKEY)==null){['settings','flight','logbook','conn'].forEach(k=>{if(L[k]&&L[k]>=(at[k]||0))P[k]=L[k]});try{localStorage.setItem(PKEY,JSON.stringify(P))}catch(e){}}
+ const take={settings:()=>{PS=Object.assign({},SDEF,d.settings);try{localStorage.setItem(SKEY,JSON.stringify(PS))}catch(e){}},
+  flight:()=>{if(SHARED)return false;S=clean(Object.assign(DEF(),d.flight));try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}},
+  logbook:()=>{LOG=normLog(d.logbook);try{localStorage.setItem(LKEY,JSON.stringify(LOG))}catch(e){}},
+  conn:async()=>{const c=await decConn(d.conn,ACCT.key);Object.assign(CONN,c);CONN.arToken='';CONN.arExp=0;saveC(false)}};
+ for(const k of['settings','flight','logbook','conn']){const w=syncPick(k,d,at,L,P);
+  if(w=='send')SYNC.dirty[k]=true;
+  else if(w=='take'){try{if(await take[k]()===false)continue;setLat(k,at[k]);setPend(k,0);delete SYNC.dirty[k];ch=true}catch(e){if(k=='conn')SYNC.txt='The saved connection could not be decrypted.'}}}
  if(ch){sync();render();renderLog()}await flushSync();if(!SYNC.txt||/^Synced|^Up to date/.test(SYNC.txt))SYNC.txt='Up to date · '+utz(new Date());renderAcc()}
-async function flushSync(){clearTimeout(SYNC.timer);if(!ACCT||SHARED)return;const ks=Object.keys(SYNC.dirty);if(!ks.length)return;SYNC.dirty={};const b={};
+async function flushSync(){clearTimeout(SYNC.timer);if(!ACCT||SHARED)return;const P0=pend(),ks=[...new Set(Object.keys(SYNC.dirty).concat(Object.keys(P0)))];if(!ks.length)return;SYNC.dirty={};const b={};
  if(ks.includes('settings'))b.settings=PS;if(ks.includes('logbook'))b.logbook=LOG;if(ks.includes('flight'))b.flight=S;if(ks.includes('conn'))b.conn=await encConn(CONN,ACCT.key);
- try{await api('/data','PUT',b);SYNC.txt='Synced · '+utz(new Date())}catch(e){ks.forEach(k=>SYNC.dirty[k]=true);SYNC.txt='Not synced: '+String(e.message).replace(/\.+$/,'')+'.'}renderAcc()}
-async function signOut(){try{await api('/auth/logout','POST',{})}catch(e){}ACCT=null;FLIGHTS=[];SYNC={dirty:{},timer:0,txt:''};saveA();renderAcc()}
+ try{const r=await api('/data','PUT',b),P1=pend();ks.forEach(k=>{if(r&&r.at&&r.at[k])setLat(k,r.at[k]);if(P1[k]===P0[k])setPend(k,0)});SYNC.txt='Synced · '+utz(new Date())}catch(e){ks.forEach(k=>SYNC.dirty[k]=true);SYNC.txt='Not synced: '+String(e.message).replace(/\.+$/,'')+'.'}renderAcc()}
+async function signOut(){try{await api('/auth/logout','POST',{})}catch(e){}ACCT=null;FLIGHTS=[];SYNC={dirty:{},timer:0,txt:''};try{localStorage.removeItem(ATKEY);localStorage.removeItem(PKEY)}catch(e){}saveA();renderAcc()}
 const flName=()=>[S.dep,S.dst].filter(Boolean).join('–')+(S.etd?' '+S.etd.slice(0,10):'');
 async function saveFlightAs(name){name=(name||'').trim()||flName();const ex=FLIGHTS.find(f=>f.name==name),id=ex?ex.id:Array.from(crypto.getRandomValues(new Uint8Array(9)),b=>'abcdefghijklmnopqrstuvwxyz0123456789'[b%36]).join('');
  const j=await api('/data/flights/'+id,'PUT',{name,flight:S});FLIGHTS=j.flights||FLIGHTS;renderAcc();return id}
@@ -2403,6 +2414,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-n]');if(!b
 $('wxLoad').addEventListener('click',loadWx);$('nLoad').addEventListener('click',loadNotams);$('alLoad').addEventListener('click',loadAloft);/* back to the top of the briefing: the button shows once the page is scrolled */
 {const sc=()=>document.body.classList.toggle('scr',(window.scrollY||document.documentElement.scrollTop)>400);window.addEventListener('scroll',sc,{passive:true});sc();
  $('topBtn').addEventListener('click',()=>{window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});$('topBtn').blur()})}
+/* send pending changes when the app goes to the background or is closed (iPhone: switching apps) */
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState=='hidden'&&!TESTMODE)flushSync()});window.addEventListener('pagehide',()=>{if(!TESTMODE)flushSync()});
 $('rtFind').addEventListener('click',()=>{if(userRouteTxt()){S.fpl_route='';$('fpl_route').value='';save();render()}findRoute(true)});$('rwxLoad').addEventListener('click',loadRouteWx);
 $('connTest').addEventListener('click',async()=>{const m=$('connMsg');m.textContent='Testing…';try{const j=await px('/');m.textContent='Proxy OK · NOTAMs from '+(CONN.arUser&&CONN.arPass?'autorouter':'the FAA')+(j.faa?' · FAA key set':' · no FAA key in the worker')+'.'}catch(e){m.textContent='Proxy not reachable: '+String(e.message).replace(/\.+$/,'')+'.'}});
 $('connForget').addEventListener('click',()=>{CONN.arUser='';CONN.arPass='';CONN.arToken='';CONN.arExp=0;saveC();sync();$('connMsg').textContent='Login removed from this browser.'});
@@ -2497,7 +2510,7 @@ twoStep($('a_del'),'Delete account',accRun('pwMsg',async()=>{if(!$('a_pw0').valu
 /* Test hook for tests.html: read access to state and the calculation functions */
 window.__wnpfa={get S(){return S},set S(v){S=v},get PS(){return PS},set PS(v){PS=v},get AP(){return AP},
  DEF,SDEF,DELPA,CH,CR,chartFull,esc,num,fm,hm,hmz,fold,isPIC,isCOP,irValid,paHpa,hpaFt,yBefore,daysTo,ymd,tafTime,nTime,visTxt,windTxt,expTxt,lgTime,lgSorted,regStats,impDateFmt,impDurFmt,impYes,fplId,fplType,etdD,etaD,parseMetar,parseTaf,catOf,apCat,evalWx,minima,fuel,wb,inPoly,perf,sunEl,nightInfo,
- fplText,fplNeed,pilotCheck,acoaGen,splitN,catN,nGroups,firAuto,firList,qPos,nWhy,segNM,applyWx,applyNotams,loadNotams,loadWx,lvlFor,brg,aloftUrl,aloftParse,aloftWind,loadAloft,get CONN(){return CONN},set CONN(v){CONN=v},get ACCT(){return ACCT},set ACCT(v){ACCT=v;saveA()},get GATEOFF(){return GATEOFF},set GATEOFF(v){GATEOFF=v},route,locked,accHost,picName,profName,sigFor,genTime,sheetText,renderProf,get FLIGHTS(){return FLIGHTS},get LOG(){return LOG},set LOG(v){LOG=normLog(v)},pMin,blockMin,utcAt,nightCalc,lgTotals,recency,reval,expState,lgCsv,normLog,ftl,fiReval,typeReval,recMatch,afIndex,afGet,afSearch,afVisits,lgPeriod,lgFilter,lgAgg,lgGroup,lgTotalsData,lapl,limitsData,regRead,regSave,regDelete,regFill,regFromLog,lgRegFill,get LGF(){return LGF},set LGF(v){LGF=v},get LGTAB(){return LGTAB},csvRows,impParse,impReg,impSim,adIcao,afReplace,afVisitedHtml,lgAuto,arToLog,t4,routeCountries,isFI,isFE,lgFnNorm,fnLabel,lgTimeErr,lgSwap,hhmmOk,fmtT,lgRegInfo,lgRegFill,lgAdCheck,lgVisited,regK,arMap,arReg,arAcAuto,crTab,crAt,acOpts,isAr,routeMap,mapView,mapViewOf,mapViewZ,mapZoomAt,mapPan,mapKey,mapRender,MAPV,thinLL,asTxt,arAcTxt,rMode,routeKey,routeCur,apPt,parseRoute,userRoute,navIndex,rtCoord,rtDest,userRouteTxt,routeLegs,decodeRoute,decKey,routeItem15,fplCoord,fplRoute,hull,thin,grow,cuts,pIn,asAvoid,asFt,vfrPath,findRoute,regionModel,rSamples,rwxUrl,rwxParse,rwxKey,rwxCur,rAt,rwxWind,rwxHints,rwxSvg,rwxHtml,cbEst,terrAt,sigHits,sigTxt,sigLvl,ptInPoly,metTime,windFor,routeSrcTxt,fWind,gcNM,distAuto,fDist,fAltd,wxKey,windyParse,windyBody,windyFetch,fzLevel,windyHints,windyHtml,windyInto,windAuto,aloftKey,autoRun,AUTO,fplBlock,fplFlat,fplArTxt,fplDo,arFpl,get WMODELS(){return WMODELS},lgClose,lgSync,lgStep,pilotNames,pilotSug,sugShow,lgCopyLast,apGet,apFromAf,acFind,fplPlace,get LGSHOW(){return LGSHOW},set LGSHOW(v){LGSHOW=v},lgChartData,drawLgChart,niceStep,get LGCH(){return LGCH},set LGCH(v){LGCH=v},ckAuto,ckDone,picIsMe,notify,notifyClose,isLP,lpLevel,lpList,lpDate,lgMatch,lgFltHtml,lgShow,regMatch,get LGS(){return LGS},set LGS(v){LGS=v},RGQ,regTableHtml,lgTableHtml,lgStatHtml,openItems,openCount,brfTitle,printBrf,printDone,ckList,ckOpen,get LAST(){return LAST},lgIcaoFix,afSearch,impDate,impClock,impDur,impRow,impBuild,impApply,lgKey,lgBackup,lgRestore,impLoad,get IMP(){return IMP},lgPrintHtml,lgOpen,lgRead,lgSave,lgDelete,renderLog,pilotCheck,clearSync(){clearTimeout(SYNC.timer);SYNC.dirty={}},deriveKey,encConn,decConn,signIn,pull,flushSync,markLocal,signOut,saveFlightAs,openFlight,deleteFlight,changePw,deleteAccount,renderAcc,rwyEnds,autoRwy,clean,acFind,render,sheetText};
+ fplText,fplNeed,pilotCheck,acoaGen,splitN,catN,nGroups,firAuto,firList,qPos,nWhy,segNM,applyWx,applyNotams,loadNotams,loadWx,lvlFor,brg,aloftUrl,aloftParse,aloftWind,loadAloft,get CONN(){return CONN},set CONN(v){CONN=v},get ACCT(){return ACCT},set ACCT(v){ACCT=v;saveA()},get GATEOFF(){return GATEOFF},set GATEOFF(v){GATEOFF=v},route,locked,accHost,picName,profName,sigFor,genTime,sheetText,renderProf,get FLIGHTS(){return FLIGHTS},get LOG(){return LOG},set LOG(v){LOG=normLog(v)},pMin,blockMin,utcAt,nightCalc,lgTotals,recency,reval,expState,lgCsv,normLog,ftl,fiReval,typeReval,recMatch,afIndex,afGet,afSearch,afVisits,lgPeriod,lgFilter,lgAgg,lgGroup,lgTotalsData,lapl,limitsData,regRead,regSave,regDelete,regFill,regFromLog,lgRegFill,get LGF(){return LGF},set LGF(v){LGF=v},get LGTAB(){return LGTAB},csvRows,impParse,impReg,impSim,adIcao,afReplace,afVisitedHtml,lgAuto,arToLog,t4,routeCountries,isFI,isFE,lgFnNorm,fnLabel,lgTimeErr,lgSwap,hhmmOk,fmtT,lgRegInfo,lgRegFill,lgAdCheck,lgVisited,regK,arMap,arReg,arAcAuto,crTab,crAt,acOpts,isAr,routeMap,mapView,mapViewOf,mapViewZ,mapZoomAt,mapPan,mapKey,mapRender,MAPV,thinLL,asTxt,arAcTxt,rMode,routeKey,routeCur,apPt,parseRoute,userRoute,navIndex,rtCoord,rtDest,userRouteTxt,routeLegs,decodeRoute,decKey,routeItem15,fplCoord,fplRoute,hull,thin,grow,cuts,pIn,asAvoid,asFt,vfrPath,findRoute,regionModel,rSamples,rwxUrl,rwxParse,rwxKey,rwxCur,rAt,rwxWind,rwxHints,rwxSvg,rwxHtml,cbEst,terrAt,sigHits,sigTxt,sigLvl,ptInPoly,metTime,windFor,routeSrcTxt,fWind,gcNM,distAuto,fDist,fAltd,wxKey,windyParse,windyBody,windyFetch,fzLevel,windyHints,windyHtml,windyInto,windAuto,aloftKey,autoRun,AUTO,fplBlock,fplFlat,fplArTxt,fplDo,arFpl,get WMODELS(){return WMODELS},lgClose,lgSync,lgStep,pilotNames,pilotSug,sugShow,lgCopyLast,apGet,apFromAf,acFind,fplPlace,get LGSHOW(){return LGSHOW},set LGSHOW(v){LGSHOW=v},lgChartData,drawLgChart,niceStep,get LGCH(){return LGCH},set LGCH(v){LGCH=v},ckAuto,ckDone,picIsMe,notify,notifyClose,isLP,lpLevel,lpList,lpDate,lgMatch,lgFltHtml,lgShow,regMatch,get LGS(){return LGS},set LGS(v){LGS=v},RGQ,regTableHtml,lgTableHtml,lgStatHtml,openItems,openCount,brfTitle,printBrf,printDone,ckList,ckOpen,get LAST(){return LAST},lgIcaoFix,afSearch,impDate,impClock,impDur,impRow,impBuild,impApply,lgKey,lgBackup,lgRestore,impLoad,get IMP(){return IMP},lgPrintHtml,lgOpen,lgRead,lgSave,lgDelete,renderLog,pilotCheck,clearSync(){clearTimeout(SYNC.timer);SYNC.dirty={}},deriveKey,encConn,decConn,signIn,pull,flushSync,markLocal,signOut,syncPick,pend,saveFlightAs,openFlight,deleteFlight,changePw,deleteAccount,renderAcc,rwyEnds,autoRwy,clean,acFind,render,sheetText};
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
 }
 </script>
