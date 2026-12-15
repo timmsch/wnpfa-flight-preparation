@@ -952,7 +952,7 @@ describe('Flight form: function rows and autorouter aircraft',()=>{
   const L=W.LOG,C=W.CONN;const keep=JSON.stringify(L.aircraft||[]),kc=JSON.stringify(C);Object.assign(C,{arUser:'t',arPass:'t',proxy:C.proxy||'https://x.example'});L.aircraft=[{id:'x',reg:'D-ELPA',type:'P28A',cls:'SEP',mode:'SE'}];
   const f0=A.fetch;A.fetch=async()=>new Response(JSON.stringify({aircraft:{icaotypename:'c172',propulsion:'piston'}}),{headers:{'Content-Type':'application/json'}});
   try{const n=await W.arToLog([{id:1,callsign:'DELPA'},{id:2,callsign:'DEABC',manufacturer:'Cessna',model:'172'},{id:3,callsign:'D-EABC'}]);
-   eq(n,1);const a=L.aircraft.find(x=>x.reg=='D-EABC');ok(a,'added');eq(a.type,'C172');eq(a.mfr,'Cessna 172');eq(L.aircraft.length,2)}
+   eq(n,1);const a=L.aircraft.find(x=>x.reg=='D-EABC');ok(a,'added');eq(a.type,'C172');eq(a.mfr,'Cessna');eq(L.aircraft.length,2)}
   finally{A.fetch=f0;L.aircraft=JSON.parse(keep);Object.keys(C).forEach(k=>delete C[k]);Object.assign(C,JSON.parse(kc))}});
 });
 describe('Design: badges in the briefing summary and open items',()=>{
@@ -1064,6 +1064,15 @@ describe('D-ATIS',()=>{
   ok(!D.getElementById('ax_dep').hidden,'card line shown');has(D.getElementById('ax_dep').textContent,'D-ATIS info P');ok(D.getElementById('ax_dst').hidden,'no line for the destination');
   has(D.getElementById('sheet').textContent,'D-ATIS info P: JFK ATIS INFO P 1851Z');
   S.dep=old.dep;S.atis=old.atis;W.render();ok(D.getElementById('ax_dep').hidden,'hidden again')});
+});
+describe('Aircraft manufacturer',()=>{
+ test('Only the manufacturer is kept, the model is dropped',()=>{const f=W.mfrOnly;
+  eq(f('Piper Aircraft P28A','P28A'),'Piper');eq(f('Diamond Aircraft DIMO','DIMO'),'Diamond');eq(f('Cessna Aircraft C172','C172'),'Cessna');eq(f('Cessna','C172'),'Cessna');eq(f('Piper PA-28-181 Archer','PA-28-181'),'Piper');
+  eq(f('Piper PA-28-181 Archer',''),'Piper');eq(f('Hawker Beechcraft PRM1',''),'Hawker Beechcraft');eq(f('Diamond Aircraft DIMO',''),'Diamond');eq(f('EMBRAER E550',''),'Embraer');eq(f('ATR 72',''),'ATR');eq(f('Extra Aircraft',''),'Extra');eq(f('Aircraft',''),'Aircraft');
+  eq(f('BOMBARDIER CL35',''),'Bombardier');eq(f('ELITE',''),'Elite');eq(f('Cessna Reims','C172'),'Cessna Reims');eq(f('',''),'')});
+ test('Stored aircraft are cleaned when the logbook loads; the list says Manufacturer',()=>{const L=W.normLog({aircraft:[{id:'a',reg:'D-EABC',type:'C172',mfr:'Cessna Aircraft C172'},{id:'b',reg:'D-ELPA',type:'PA-28-181',mfr:'Piper PA-28-181 Archer'}]});
+  eq(L.aircraft.map(a=>a.mfr),['Cessna','Piper']);const old=W.LOG.aircraft;W.LOG.aircraft=L.aircraft;const d=document.createElement('div');d.innerHTML=W.regTableHtml('aircraft',new Date());
+  ok([...d.querySelectorAll('th')].some(x=>x.textContent=='Manufacturer'),'header');ok(!/Manufacturer and model/.test(d.innerHTML),'old header gone');W.LOG.aircraft=old});
 });
 describe('Account gate',()=>{
  test('The sign-in is required only where the account server accepts the page',()=>{eq(['timmsch.github.io','localhost','127.0.0.1','abc.claudeusercontent.com','claude.ai',''].map(W.accHost),[true,true,true,false,false,false])});
@@ -1182,7 +1191,7 @@ describe('Logbook import and backup',()=>{
    '2026-11-21,EDNY,EDDS,10:10,10:58,00:48,00:48,00:00,00:48,SELF,,,Student B,,+49 2,1,PIPER,P28A,DELPA,se - piston';
   const R=W.impBuild(W.impParse(csv));eq(R.ok.length,3);const r=W.impApply(R.ok);eq([r.n,r.ac,r.pi],[3,1,1]);
   ok(W.LOG.list.every(e=>!('_x' in e)),'import details stored on the flights');
-  const ac=Object.fromEntries(W.LOG.aircraft.map(a=>[a.reg,a]));eq([ac['CS-ABC'].type,ac['CS-ABC'].mfr,ac['CS-ABC'].cls,ac['CS-ABC'].mode],['CL35','BOMBARDIER CL35','TYPE','MP']);eq(ac['D-ELPA'].mfr,'PIPER P28A');
+  const ac=Object.fromEntries(W.LOG.aircraft.map(a=>[a.reg,a]));eq([ac['CS-ABC'].type,ac['CS-ABC'].mfr,ac['CS-ABC'].cls,ac['CS-ABC'].mode],['CL35','Bombardier','TYPE','MP']);eq(ac['D-ELPA'].mfr,'Piper');
   const pl=Object.fromEntries(W.LOG.pilots.map(p=>[p.name,p]));eq(Object.keys(pl).sort(),['Captain A','Student B']);
   eq([pl['Captain A'].email,pl['Captain A'].phone,pl['Captain A'].rmk],['a@example.org','+49 1','own note']);eq([pl['Student B'].role,pl['Student B'].email,pl['Student B'].phone],['Student','b@example.org','+49 2']);
   W.LOG.list=[];W.LOG.pilots=[];W.LOG.aircraft=[]});
