@@ -905,6 +905,12 @@ describe('Flight form: plausible times, night from the sun, crew swap',()=>{
   ok(E({off:'09:00',on:'10:00',tot:'1:00',night:'1:10'}).night,'night above total');ok(E({off:'09:00',on:'10:00',tot:'1:00',ifr:'2:00'}).ifr,'IFR above total');
   ok(E({date:'2026-12-20'}).date,'future');ok(!E({off:'09:00'}).on,'no complaint while typing');ok(W.lgTimeErr(G(Object.assign({},base,{off:'09:00'})),Date.UTC(2026,11,15),true).on,'on save');
   eq(W.fmtT('930'),'09:30');eq(W.fmtT('1045'),'10:45')});
+ test('Clock times show as HHMM without a colon in the form and the flight list, stored as HH:MM',()=>{const D=document.getElementById('app').contentDocument;
+  eq(W.t4('09:30'),'0930');eq(W.t4('930'),'0930');eq(W.t4('0005'),'0005');eq(W.t4(''),'');
+  W.lgOpen({date:'2026-01-10',dep:'EDDS',arr:'EDNY',off:'09:30',on:'10:45',type:'PA28',reg:'D-ELPA',tot:75});
+  eq(D.getElementById('lg_off').value,'0930');eq(D.getElementById('lg_on').value,'1045');
+  const el=D.getElementById('lg_off');el.value='09:15';el.dispatchEvent(new Event('input',{bubbles:true}));eq(el.value,'0915');
+  eq(D.getElementById('lg_off').getAttribute('placeholder'),'hhmm')});
  test('Saving refuses implausible times and says why',()=>{W.LOG.list=[];W.lgOpen();v('lg_date').value='2026-12-10';v('lg_off').value='10:00';v('lg_on').value='26:00';v('lg_tot').value='';
   let err='';try{W.lgRead()}catch(e){err=e.message}has(err,'In: not a time');v('lg_on').value='1120';W.lgAuto();eq(W.lgRead().on,'11:20');eq(W.lgRead().tot,80);W.lgClose()});
  test('Night time comes from the sun without a switch, also when editing; typing night by hand stops it',()=>{
