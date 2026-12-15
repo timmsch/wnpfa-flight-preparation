@@ -207,7 +207,11 @@ describe('Alternative course of action',()=>{
 });
 
 describe('Briefing',()=>{
- test('Renders and exports text with all sections',()=>{W.render();const t=W.sheetText();['PRE-FLIGHT BRIEFING','1 PILOT IN COMMAND','WEATHER','NOTAMS','PERFORMANCE','FUEL','MASS & BALANCE','2 ATS FLIGHT PLAN','3 ALTERNATIVE COURSE OF ACTION'].forEach(s=>has(t,s))});
+ test('Flight plan and alternative course of action have their own icons, not numbers',()=>{W.render();const D=document.getElementById('app').contentDocument,hs=[...D.querySelectorAll('#sheet h3')];
+  const f=hs.find(h=>/ATS flight plan/.test(h.textContent)),a=hs.find(h=>/Alternative course of action/.test(h.textContent));ok(f&&a,'headings');
+  [f,a].forEach(h=>{const i=h.querySelector('.lt');ok(i.querySelector('svg'),'svg icon');eq(i.textContent.trim(),'')});ok(f.querySelector('svg').innerHTML!=a.querySelector('svg').innerHTML,'different icons');
+  const t=W.sheetText();has(t,'ATS FLIGHT PLAN: ');has(t,'ALTERNATIVE COURSE OF ACTION');ok(!/\n2 ATS|\n3 ALT/.test(t),'no numbers in the text')});
+ test('Renders and exports text with all sections',()=>{W.render();const t=W.sheetText();['PRE-FLIGHT BRIEFING','1 PILOT IN COMMAND','WEATHER','NOTAMS','PERFORMANCE','FUEL','MASS & BALANCE','ATS FLIGHT PLAN','ALTERNATIVE COURSE OF ACTION'].forEach(s=>has(t,s))});
  test('User text is escaped (no HTML injection)',()=>{W.S.pic='<img src=x id=xss>';W.S.acoa_auto=false;W.S.acoa='<b id=xss2>x</b>';W.render();
   const d=FD;ok(!d.querySelector('#sheet img')&&!d.getElementById('xss2'),'HTML from user input was rendered');has(d.getElementById('sheet').textContent,'<img src=x id=xss>')});
 });
