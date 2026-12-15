@@ -1112,6 +1112,20 @@ describe('Night time in the flight form',()=>{
   eq($('lg_night').value,'1:00');$('lg_night').value='0:30';$('lg_night').dispatchEvent(new Event('input'));$('lg_on').value='2330';$('lg_on').dispatchEvent(new Event('change'));
   eq($('lg_night').value,'0:30','typed value kept');W.lgClose();W.LOG.fields=F});
 });
+describe('Flight form: iPad layout, closing, aircraft type and IFR',()=>{
+ const D=()=>document.getElementById('app').contentDocument,$=id=>D().getElementById(id);
+ test('Landing steppers: the value field has a fixed width (no 55 % basis)',()=>{W.lgOpen();const cs=D().defaultView.getComputedStyle($('lg_ldgD'));ok(cs.flexBasis!='55%','basis '+cs.flexBasis);eq(cs.flexGrow,'0');W.lgClose()});
+ test('A tap outside the sheet closes it, a tap inside does not',()=>{W.lgOpen();const sh=$('lgSheet');
+  $('lgsBody').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));$('lgsBody').click();ok(!sh.hidden,'still open');
+  sh.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));sh.click();ok(sh.hidden,'closed')});
+ test('A known registration locks the aircraft type; a new one unlocks it',()=>{const A=W.LOG.aircraft;W.LOG.aircraft=[{id:'a',reg:'D-EXYZ',type:'C172',cls:'SEP',mode:'SE',mfr:'Cessna'}];W.lgOpen();
+  $('lg_reg').value='D-EXYZ';$('lg_reg').dispatchEvent(new Event('change'));eq($('lg_type').value,'C172');ok($('lg_type').readOnly,'locked');
+  $('lg_reg').value='D-ENEW';$('lg_reg').dispatchEvent(new Event('change'));ok(!$('lg_type').readOnly,'unlocked');W.lgClose();
+  W.lgOpen({id:'z',kind:'flight',date:'2026-01-01',reg:'D-EXYZ',type:'C172',tot:60});ok($('lg_type').readOnly,'locked when editing');W.lgClose();W.LOG.aircraft=A});
+ test('Tapping IFR takes the total flight time; night does not',()=>{W.lgOpen();$('lg_date').value='2026-06-15';$('lg_off').value='1000';$('lg_on').value='1130';$('lg_on').dispatchEvent(new Event('change'));
+  $('lg_night').value='';$('lg_ifr').value='';$('lg_ifr').closest('.lgr').click();eq($('lg_ifr').value,'1:30');$('lg_night').closest('.lgr').click();eq($('lg_night').value,'');
+  $('lg_ifr').value='0:45';$('lg_ifr').closest('.lgr').click();eq($('lg_ifr').value,'0:45','a typed IFR time stays');W.lgClose()});
+});
 describe('Account gate',()=>{
  test('The sign-in is required only where the account server accepts the page',()=>{eq(['timmsch.github.io','localhost','127.0.0.1','abc.claudeusercontent.com','claude.ai',''].map(W.accHost),[true,true,true,false,false,false])});
  test('Without an account only the sign-in page is open; the navigation shows just the account icon',()=>{
