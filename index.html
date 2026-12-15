@@ -1434,11 +1434,14 @@ function renderAcc(){$('accNA').hidden=ACCHOST;renderProf();const on=!!ACCT,na=$
 /* ---------- Logbook (EASA FCL.050 / AMC1 FCL.050), recency FCL.060, SEP revalidation FCL.740.A ---------- */
 const LKEY='wnpfa-log';const LDEF=()=>({v:1,list:[],quals:[],pilots:[],aircraft:[{id:'ac-delpa',reg:'D-ELPA',type:'PA-28-181',mfr:'Piper',cls:'SEP',mode:'SE',rmk:''}],fields:[],meta:{self:'SELF',expSEP:'',expMED:'',expMED1:'',expLPC:'',expIR:'',expFI:'',fiSem:'',fiAoc:'',lastPC:'',sig:'',bf:{}}});
 /* fill in what older logbooks (or the test suite) do not have yet */
-/* manufacturer only: drop the model (type code, or the first word with a digit or an all-caps code after the name) */
+/* manufacturer only: drop the model (type code, or the first word with a digit or an all-caps code after the name),
+   drop company words such as Aircraft, and write all-caps names with only the first letter capital (acronyms up to 3 letters stay) */
 function mfrOnly(m,type){let t=String(m||'').replace(/\s+/g,' ').trim();if(!t)return'';const ty=String(type||'').trim();
  if(ty){const i=t.toUpperCase().indexOf(' '+ty.toUpperCase());if(i>0)t=t.slice(0,i).trim()}
  const w=t.split(' '),caps=w[0]==w[0].toUpperCase();let k=w.findIndex((x,i)=>i>0&&(/\d/.test(x)||(!caps&&/^[A-Z]{3,4}$/.test(x))));
- return(k>0?w.slice(0,k):w).join(' ')}
+ let o=(k>0?w.slice(0,k):w).map(x=>x.length>3&&x==x.toUpperCase()&&/[A-Z]/.test(x)?x[0]+x.slice(1).toLowerCase():x);
+ while(o.length>1&&/^(aircraft|airplanes?|aeroplanes?|aviation|industries|company|co\.?|corp\.?|corporation|inc\.?|ltd\.?|gmbh|ag|s\.?a\.?)$/i.test(o[o.length-1].replace(/,$/,'')))o.pop();
+ return o.join(' ').replace(/,$/,'')}
 function normLog(l){const d=LDEF();l=Object.assign(d,l||{});l.meta=Object.assign(LDEF().meta,l.meta||{});['list','quals','pilots','fields'].forEach(k=>{if(!Array.isArray(l[k]))l[k]=[]});if(!Array.isArray(l.aircraft))l.aircraft=LDEF().aircraft;l.list.forEach(lgFnNorm);l.aircraft.forEach(a=>{if(a&&a.mfr)a.mfr=mfrOnly(a.mfr,a.type)});return l}
 let LOG=LDEF(),LGEDIT=null;
 try{const l=JSON.parse(localStorage.getItem(LKEY)||'null');if(l&&Array.isArray(l.list))LOG=normLog(l)}catch(e){}
