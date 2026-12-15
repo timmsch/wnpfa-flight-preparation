@@ -14,8 +14,18 @@ Everything lives in `index.html`: open it in a browser, no build step.
   (Eurocontrol EAD) with your login from Settings, otherwise from the FAA. Sorted into
   departure, destination, alternate and en route by field A); NOTAMs not valid at flight time
   or outside the route corridor are set aside; others can be hidden as not relevant.
-- Winds aloft from the ICON-D2, ICON-EU, ECMWF and GFS models (Open-Meteo) at departure,
-  midpoint and destination, with the mean wind component for the fuel plan.
+- Live data load by themselves, with no button: METAR/TAF and NOTAMs through the proxy, and the
+  model forecast for departure, midpoint and destination at the times of the flight; again when
+  the aerodromes, ETD or cruise altitude change or the data are old.
+- Winds aloft from Windy (with your own Point Forecast API key, Settings → Live data) and the
+  ICON-D2, ICON-EU, ECMWF and GFS models (Open-Meteo). The mean wind component along the track
+  goes straight into the fuel plan (trip time, trip fuel, endurance).
+- Route forecast from Windy: surface wind and gusts, temperature and dew point, low, mid and high
+  cloud, cloud base, visibility, precipitation and type, CAPE, freezing level, and wind and
+  temperature at 925, 850, 700 and 500 hPa, with hints for thunderstorms, freezing rain, icing,
+  gusts, visibility and low cloud in the weather section, the briefing and the open items.
+- Flight plan filing with autorouter: the ICAO flight plan is shown in the flight plan card and can
+  be validated (IFPS), filed, checked and cancelled with your autorouter login, through the proxy.
 - Takeoff and landing distances for D-ELPA (Piper PA-28-181) from the POH charts,
   with surface, slope and safety factors.
 - Fuel plan with legal (Part-NCO) and personal reserves.

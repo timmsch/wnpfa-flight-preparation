@@ -155,5 +155,41 @@ await T('Accounts: clear error when KV is not bound; CORS allows Authorization',
   const p = await call('/data', { method: 'OPTIONS' }); assert.match(p.headers.get('access-control-allow-headers'), /authorization/); assert.match(p.headers.get('access-control-allow-methods'), /PUT/);
 });
 
+const FPL = '(FPL-DELPA-VG -P28A/L -SDFGY/S -EDDS1200 -N0110VFR DCT -EDNY0050 EDTY -DOF/261220 -E/0430 P/2 R/V S/M J/L A/WHITE BLUE C/PILOT)';
+await T('Flight plan: file stores an external route, then files it with that route ID', async () => {
+  const eobt = Math.round(Date.now() / 1000) + 7200;
+  mock((u, init) => {
+    if (u.endsWith('oauth2/token')) return J({ access_token: 'tok', expires_in: 3600 });
+    if (u.endsWith('/router') && init.method == 'POST') return J('EDDS-EDNY-abc123');
+    if (/\/router\/EDDS-EDNY-abc123$/.test(u) && init.method == 'PUT') return J({ status: 'success' });
+    if (/flightplan\/file\/EDDS-EDNY-abc123$/.test(u)) return J({ flightid: 2763, trackingkey: 'L5ZS', queued: false });
+    return J({ error: 'unexpected ' + u }, 500);
+  });
+  const r = await call('/fpl', { method: 'POST', body: JSON.stringify({ action: 'file', autorouter: { user: 'u@x.de', pass: 'p' }, fpl: FPL, departure: 'EDDS', eobt }) });
+  const j = await r.json(); assert.equal(r.status, 200, JSON.stringify(j));
+  assert.deepEqual([j.flightid, j.trackingkey, j.queued, j.routeid, j.token], [2763, 'L5ZS', false, 'EDDS-EDNY-abc123', 'tok']);
+  const rb = JSON.parse(calls.find(c => c.u.endsWith('/router')).init.body); assert.equal(rb.fpl, FPL); assert.equal(rb.departuretime, eobt); assert.equal(rb.aircraftid, 0);
+  const fb = JSON.parse(calls.find(c => /flightplan\/file\//.test(c.u)).init.body); assert.equal(fb.fpl, FPL); assert.equal(fb.force, false);
+  assert.equal(calls.find(c => /flightplan\/file\//.test(c.u)).init.headers.authorization, 'Bearer tok');
+});
+await T('Flight plan: validate returns the IFPS answer; errors from autorouter are passed on', async () => {
+  mock(u => u.includes('flightplan/validate') ? J({ validation: 'NO ERRORS' }) : J({ access_token: 't2' }));
+  let j = await (await call('/fpl', { method: 'POST', body: JSON.stringify({ action: 'validate', autorouter: { user: 'u', pass: 'p' }, fpl: FPL }) })).json();
+  assert.equal(j.validation, 'NO ERRORS'); assert.match(calls.find(c => c.u.includes('validate')).u, /fpl=(\(|%28)FPL-DELPA-VG/);
+  mock(u => u.includes('flightplan/file') ? J({ error: 'ROUTE52: THE DCT SEGMENT IS NOT AVAILABLE' }) : u.endsWith('/router') ? J({ routeid: 'R1' }) : J({ access_token: 't3' }));
+  const r = await call('/fpl', { method: 'POST', body: JSON.stringify({ action: 'file', autorouter: { user: 'u', pass: 'p' }, fpl: FPL, departure: 'EDDS', eobt: Date.now() / 1000 + 3600 }) });
+  assert.equal(r.status, 400); assert.match((await r.json()).error, /ROUTE52/);
+});
+await T('Flight plan: refuses without login, with a malformed plan or a past EOBT; cancel posts the reason', async () => {
+  mock(() => J({}));
+  assert.equal((await call('/fpl', { method: 'POST', body: JSON.stringify({ action: 'file', fpl: FPL }) })).status, 400);
+  assert.equal((await call('/fpl', { method: 'POST', body: JSON.stringify({ action: 'validate', autorouter: { user: 'u', pass: 'p' }, fpl: 'hello' }) })).status, 400);
+  assert.equal((await call('/fpl', { method: 'POST', body: JSON.stringify({ action: 'file', autorouter: { user: 'u', pass: 'p' }, fpl: FPL, departure: 'EDDS', eobt: 1000 }) })).status, 400);
+  assert.equal(calls.length, 0, 'nothing sent to autorouter');
+  mock(u => u.includes('/cancel') ? J({ status: 'success' }) : J({ access_token: 't4' }));
+  const j = await (await call('/fpl', { method: 'POST', body: JSON.stringify({ action: 'cancel', autorouter: { user: 'u', pass: 'p' }, id: 2763, reason: 'Weather' }) })).json();
+  assert.equal(j.status, 'success'); const c = calls.find(x => x.u.includes('/cancel')); assert.match(c.u, /flightplan\/file\/2763\/cancel$/); assert.equal(String(c.init.body), 'reason=Weather');
+});
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

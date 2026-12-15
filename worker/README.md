@@ -64,6 +64,10 @@ API access. Then enter your autorouter e-mail and password in Settings → Live 
   most 20 valid tokens per account.
 - If the login fails, the worker falls back to the FAA (if its key is set) and the app
   shows why.
+- The same login files flight plans: the app sends its ICAO flight plan to `POST /fpl`; the
+  worker stores it as an external route in autorouter (no routing) and files it with that route
+  ID. Validate, status and cancel go the same way. autorouter forwards the plan to Eurocontrol
+  IFPS or, for VFR flights, to the AIS of the countries concerned.
 
 ## Routes
 
@@ -72,6 +76,7 @@ API access. Then enter your autorouter e-mail and password in Settings → Live 
 | `GET /` | Check: `{ok:true, faa:true/false, accounts:true/false}` |
 | `GET /wx?ids=EDDS,EDNY` | Latest METAR and TAF per station from aviationweather.gov |
 | `POST /notams` | Body `{locations:[...], autorouter?:{user,pass,token}}` → NOTAMs as ICAO text |
+| `POST /fpl` | Body `{action, autorouter:{user,pass,token}, fpl?, departure?, eobt?, id?, reason?}`; action `validate` → `{validation}`, `file` → `{flightid, trackingkey, queued}`, `list` → `{rows}`, `cancel` → `{status}` |
 | `POST /auth/register`, `/auth/login`, `/auth/logout`, `/auth/password`, `/auth/delete` | Accounts |
 | `GET`/`PUT /data`, `GET`/`PUT`/`DELETE /data/flights/<id>` | Synced data (settings, flight, logbook, connection) and saved flights (signed in) |
 

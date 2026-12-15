@@ -13,6 +13,9 @@
  *   GET  /wx?ids=EDDS,EDNY      → {metar:{EDDS:'METAR …'}, taf:{EDDS:'TAF …'}}
  *   POST /notams                 body {locations:['EDDS','EDGG'], autorouter?:{user,pass,token}}
  *                                → {source, notams:[{id, ad, txt}], token?, expires_in?, warning?}
+ *   POST /fpl                    body {action, autorouter:{user,pass,token}, fpl?, eobt?, departure?, id?, reason?}
+ *                                action validate → {validation} · file → {flightid, trackingkey, queued, routeid}
+ *                                list → {rows:[{id, ifplid, eobt, departure, destination, callsign, status}]} · cancel → {status}
  *   GET  /                       → {ok:true, faa:boolean, accounts:boolean}
  *   Accounts (Authorization: Bearer <session token> unless noted):
  *   POST /auth/register {email,password,invite} · POST /auth/login {email,password} → {token,email,expires}
@@ -121,6 +124,53 @@ export async function fromFaa(locs, env) {
 }
 const dedupe = ns => { const s = new Set(); return ns.filter(n => { const k = n.id + '|' + n.ad; if (s.has(k)) return false; s.add(k); return true; }); };
 
+/* flight plans through autorouter (autorouter.aero/wiki/api/flightplan and /routes): the ICAO plan from the
+   app is stored as an external route (no routing), then filed with that route ID; validate asks IFPS */
+const FPL_RE = /^\(FPL-[A-Z0-9]{2,7}-[IVYZ][GSNMX]\s?-[\s\S]{8,3000}\)$/;
+async function arReq(a, st, method, path, payload, form) {
+  if (!st.token) { st.fresh = await arToken(a.user, a.pass); st.token = st.fresh.token; }
+  const go = () => fetch(AR + path, { method, headers: { authorization: 'Bearer ' + st.token, accept: 'application/json',
+    ...(payload ? { 'content-type': form ? 'application/x-www-form-urlencoded' : 'application/json' } : {}) },
+    body: payload ? (form ? new URLSearchParams(payload) : JSON.stringify(payload)) : undefined });
+  let r = await go();
+  if (r.status == 401 && !st.fresh && a.pass) { st.fresh = await arToken(a.user, a.pass); st.token = st.fresh.token; r = await go(); }
+  const txt = await r.text(); let j; try { j = JSON.parse(txt); } catch (e) { j = txt.trim(); }
+  const err = j && typeof j == 'object' && !Array.isArray(j) ? j.error : null;
+  if (!r.ok || err) throw new HttpError(r.ok ? 400 : r.status >= 500 ? 502 : r.status == 401 ? 401 : 400,
+    'autorouter: ' + (Array.isArray(err) ? err.join('; ') : err || (typeof j == 'string' && j ? j.slice(0, 300) : 'HTTP ' + r.status)));
+  return j;
+}
+export async function fpl(body) {
+  const a = body.autorouter || {}, act = String(body.action || '');
+  if (!a.user || !(a.pass || a.token)) throw new HttpError(400, 'Enter your autorouter login in Settings to file flight plans.');
+  const st = { token: a.token || '', fresh: null }, out = {};
+  const f = String(body.fpl || '').replace(/\s+/g, ' ').trim().toUpperCase();
+  if ((act == 'validate' || act == 'file') && !FPL_RE.test(f)) throw new HttpError(400, 'Not an ICAO flight plan message (FPL-…).');
+  if (act == 'validate') {
+    const j = await arReq(a, st, 'GET', 'flightplan/validate?fpl=' + encodeURIComponent(f));
+    out.validation = typeof j == 'string' ? j : String(j.validation ?? '');
+  } else if (act == 'file') {
+    const dep = String(body.departure || '').toUpperCase(), eobt = Math.round(+body.eobt || 0);
+    if (!/^[A-Z0-9]{4}$/.test(dep)) throw new HttpError(400, 'Departure aerodrome missing.');
+    if (!(eobt > Date.now() / 1000 - 1800)) throw new HttpError(400, 'The off-block time is in the past.');
+    const r = await arReq(a, st, 'POST', 'router', { departure: dep, departuretime: eobt, aircraftid: 0, fpl: f });
+    const rid = typeof r == 'string' ? r.replace(/^"|"$/g, '') : r.routeid || r.id || '';
+    if (!rid) throw new HttpError(502, 'autorouter did not return a route ID.');
+    try { await arReq(a, st, 'PUT', 'router/' + encodeURIComponent(rid), { fpl: f, departuretime: eobt }); } catch (e) { /* stored as solution already */ }
+    const j = await arReq(a, st, 'POST', 'flightplan/file/' + encodeURIComponent(rid), { fpl: f, briefing: { requested: [] }, gfs: true, force: false });
+    if (!j || !j.flightid) throw new HttpError(502, 'autorouter did not confirm the filing.');
+    Object.assign(out, { flightid: j.flightid, trackingkey: j.trackingkey || '', queued: !!j.queued, routeid: rid });
+  } else if (act == 'list') {
+    const j = await arReq(a, st, 'GET', 'flightplan/file?offset=0&limit=10&sidx=eobt&order=desc');
+    out.rows = (j.rows || []).map(x => ({ id: x.flightplanid, ifplid: x.ifplid || '', eobt: x.eobt, departure: x.departure, destination: x.destination, callsign: x.callsign, status: x.status }));
+  } else if (act == 'cancel') {
+    const id = parseInt(body.id, 10); if (!(id > 0)) throw new HttpError(400, 'Flight plan ID missing.');
+    const j = await arReq(a, st, 'POST', 'flightplan/file/' + id + '/cancel', { reason: String(body.reason || 'Cancelled by the pilot').slice(0, 200) }, true);
+    out.status = j.status || 'success';
+  } else throw new HttpError(400, 'Unknown flight plan action.');
+  if (st.fresh) { out.token = st.fresh.token; out.expires_in = st.fresh.expires_in; }
+  return out;
+}
 export async function notams(body, env) {
   const locs = [...new Set((body.locations || []).map(x => String(x).toUpperCase().trim()))].filter(x => ID.test(x)).slice(0, MAX_LOC);
   if (!locs.length) throw new HttpError(400, 'No valid ICAO locations.');
@@ -270,6 +320,10 @@ export default {
       if (url.pathname == '/notams' && req.method == 'POST') {
         const body = await req.json().catch(() => { throw new HttpError(400, 'Body must be JSON.'); });
         return json(await notams(body, env), 200, c.h);
+      }
+      if (url.pathname == '/fpl' && req.method == 'POST') {
+        const body = await req.json().catch(() => { throw new HttpError(400, 'Body must be JSON.'); });
+        return json(await fpl(body), 200, c.h);
       }
       if (url.pathname.startsWith('/auth/') || url.pathname == '/data' || url.pathname.startsWith('/data/')) return json(await accounts(req, env, url.pathname), 200, c.h);
       return json({ error: 'Not found' }, 404, c.h);
