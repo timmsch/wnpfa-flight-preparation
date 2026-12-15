@@ -59,7 +59,7 @@ Everything lives in `index.html`: open it in a browser, no build step.
   flight time, night or IFR over the total, overlapping flights, entries entered twice, PIC
   flights without a landing, night landings without night time, unknown aerodromes, speeds too
   high for the distance, dates in the future, and an aircraft departing elsewhere than it landed.
-  Tap an entry to edit it, or ignore a finding; the tab shows the number of open errors.
+  Tap an entry to edit it, or tick a finding that is correct; the tab shows the number of open errors.
 - Professional and instructor use: PICUS (logged as PIC), other crew or student per flight,
   FFS sessions with the type represented and their take-offs and landings (count for FCL.060
   per type), recency per class and type, multi-pilot type rating revalidation (FCL.740.A(a):
