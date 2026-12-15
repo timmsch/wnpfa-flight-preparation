@@ -224,15 +224,28 @@ await T('IFR route: refuses without login or ICAO codes; SIGMETs are reduced to 
   assert.match(calls[0].u, /isigmet\?format=json/);
 });
 
-await T('Airspace: openAIP polygons with limits, the key goes in the header; refuses without key or with a huge box', async () => {
+await T('Tiles: openAIP tile with the server key, only for allowed pages (Referer), cached for a day', async () => {
+  mock(() => new Response(new Uint8Array([137, 80, 78, 71]), { status: 200, headers: { 'content-type': 'image/png' } }));
+  const env = { OPENAIP_KEY: 'k&1' }, get = (p, ref) => worker.fetch(new Request('https://proxy.example' + p, { headers: ref ? { referer: ref } : {} }), env);
+  let r = await get('/tiles/8/134/88.png', 'https://timmsch.github.io/wnpfa-flight-preparation/');
+  assert.equal(r.status, 200); assert.equal(r.headers.get('content-type'), 'image/png'); assert.match(r.headers.get('cache-control'), /max-age=86400/);
+  assert.equal(calls[0].u, 'https://api.tiles.openaip.net/api/data/openaip/8/134/88.png?apiKey=k%261');
+  assert.equal((await get('/tiles/8/134/88.png', 'https://evil.example/')).status, 403);
+  assert.equal((await get('/tiles/8/134/88.png')).status, 403);
+  assert.equal((await get('/tiles/3/9/1.png', 'https://timmsch.github.io/')).status, 404);
+  assert.equal(calls.length, 1);
+});
+await T('Airspace: openAIP polygons with limits, the key goes in the header; key from the server secret OPENAIP_KEY; refuses without it or with a huge box', async () => {
   mock((u, init) => J({ totalPages: 1, items: [{ name: 'STUTTGART CTR', type: 4, icaoClass: 3, lowerLimit: { value: 0, unit: 1, referenceDatum: 0 }, upperLimit: { value: 3500, unit: 1, referenceDatum: 1 },
     geometry: { type: 'Polygon', coordinates: [[[9.1, 48.6], [9.3, 48.6], [9.3, 48.8], [9.1, 48.6]]] } }, { name: 'X', type: 1, geometry: { type: 'Point', coordinates: [1, 2] } }] }));
-  const j = await (await call('/airspace', { method: 'POST', body: JSON.stringify({ key: 'k1', bbox: [8, 48, 11, 50] }) })).json();
+  const j = await (await call('/airspace', { method: 'POST', body: JSON.stringify({ key: 'ignored', bbox: [8, 48, 11, 50], countries: ['de', 'DE', 'xx1'] }) }, { OPENAIP_KEY: 'k1' })).json();
   assert.equal(j.airspaces.length, 1); assert.deepEqual(j.airspaces[0].poly[1], [48.6, 9.3]); assert.deepEqual(j.airspaces[0].hi, { v: 3500, u: 1, d: 1 });
-  assert.equal(calls[0].init.headers['x-openaip-api-key'], 'k1'); assert.match(calls[0].u, /bbox=8\.0000,48\.0000,11\.0000,50\.0000/);
+  assert.equal(calls[0].init.headers['x-openaip-api-key'], 'k1'); assert.match(calls[0].u, /country=DE$/); assert.equal(calls.length, 1);
+  const far = await (await call('/airspace', { method: 'POST', body: JSON.stringify({ bbox: [0, 40, 2, 42], countries: ['DE'] }) }, { OPENAIP_KEY: 'k1' })).json(); assert.equal(far.airspaces.length, 0);
+  assert.equal((await call('/airspace', { method: 'POST', body: JSON.stringify({ bbox: [8, 48, 11, 50] }) }, { OPENAIP_KEY: 'k1' })).status, 400);
   mock(() => J({}));
-  assert.equal((await call('/airspace', { method: 'POST', body: JSON.stringify({ bbox: [8, 48, 11, 50] }) })).status, 400);
-  assert.equal((await call('/airspace', { method: 'POST', body: JSON.stringify({ key: 'k', bbox: [0, 30, 40, 70] }) })).status, 400);
+  assert.equal((await call('/airspace', { method: 'POST', body: JSON.stringify({ key: 'k', bbox: [8, 48, 11, 50], countries: ['DE'] }) })).status, 503);
+  assert.equal((await call('/airspace', { method: 'POST', body: JSON.stringify({ bbox: [0, 30, 40, 70], countries: ['DE'] }) }, { OPENAIP_KEY: 'k1' })).status, 400);
   assert.equal(calls.length, 0);
 });
 

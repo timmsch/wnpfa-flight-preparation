@@ -297,7 +297,7 @@ describe('Accounts',()=>{
  const setup=()=>{W.CONN={proxy:'https://p.example',arUser:'me@ar.de',arPass:'s3cr3t-autorouter',arToken:'',arExp:0};localStorage.removeItem('wnpfa-at')};
  test('The live-data connection is encrypted with a key from the account password',async()=>{
   const k=await W.deriveKey('correct horse','a@b.de'),e=await W.encConn({proxy:'https://p',arUser:'me',arPass:'s3cr3t-autorouter'},k);
-  ok(!JSON.stringify(e).includes('s3cr3t'),'plaintext in ciphertext');eq(await W.decConn(e,k),{proxy:'https://p',arUser:'me',arPass:'s3cr3t-autorouter',windyKey:'',windyModel:'iconEu',oaKey:'',arAc:''});
+  ok(!JSON.stringify(e).includes('s3cr3t'),'plaintext in ciphertext');eq(await W.decConn(e,k),{proxy:'https://p',arUser:'me',arPass:'s3cr3t-autorouter',windyKey:'',windyModel:'iconEu',arAc:''});
   let bad=false;try{await W.decConn(e,await W.deriveKey('other password','a@b.de'))}catch(x){bad=true}ok(bad,'wrong key decrypted')});
  test('Create account: invite sent, session kept without the password, local data uploaded encrypted',async()=>{setup();
   const m=server({'POST /auth/register':()=>({token:'T1',email:'a@b.de',expires:Date.now()+1e9}),'GET /data':()=>({settings:null,flight:null,conn:null,at:{},flights:[]}),'PUT /data':()=>({ok:true})});
@@ -807,7 +807,7 @@ describe('Route finding and weather along the route',()=>{
   const t=W.fplText(W.fuel());has(t,'F070 ROTWE7S ROTWE T123 TEDGO');eq(W.CONN.arToken,'T')});
  test('IFR route without autorouter login: direct line with the reason',async()=>{W.S.rules='IFR';W.CONN={proxy:'https://p.example',arUser:'',arPass:'',arToken:'',arExp:0};await W.findRoute(true);
   const R=W.routeCur();ok(R.err&&/autorouter login/.test(R.err));has(W.routeSrcTxt(R),'Direct line used');eq(R.pts.length,2)});
- test('VFR route without openAIP key is the direct line, said so',async()=>{W.CONN={proxy:'',arUser:'',arPass:'',arToken:'',arExp:0};await W.findRoute(true);const R=W.routeCur();eq(R.pts.length,2);ok(!R.pending);has(R.note,'openAIP')});
+ test('VFR route without the data proxy is the direct line, said so',async()=>{W.CONN={proxy:'',arUser:'',arPass:'',arToken:'',arExp:0};await W.findRoute(true);const R=W.routeCur();eq(R.pts.length,2);ok(!R.pending);has(R.note,'data proxy')});
  test('Model by region: ICON-CH1 in the Alps, ICON-D2, AROME, ICON-2I, UKV, ICON-EU, GFS',()=>{eq(W.regionModel(47.45,8.55),'meteoswiss_icon_ch1');eq(W.regionModel(48.69,9.22),'icon_d2');eq(W.regionModel(48.85,2.35),'meteofrance_arome_france_hd');
   eq(W.regionModel(41.9,12.5),'italia_meteo_arpae_icon_2i');eq(W.regionModel(51.5,-0.1),'ukmo_uk_deterministic_2km');eq(W.regionModel(40.4,-3.7),'icon_eu');eq(W.regionModel(40.7,-74),'gfs_seamless');eq(W.regionModel(50.9,6.9),'icon_d2','Cologne is not France')});
  test('Points along the route: first and last aerodrome, even spacing, track of each leg',()=>{const R={pts:[{n:'A',lat:48,lon:9},{n:'W',lat:48.5,lon:9},{n:'B',lat:48.5,lon:10}]},S2=W.rSamples(R,10);
@@ -867,10 +867,11 @@ describe('Aircraft from autorouter and the route map',()=>{
  test('Flight plan carries type, equipment, item 18 and item 19 from autorouter',()=>{Object.assign(W.S,W.arMap(AR),{ac:'ar:7',fpl_type:'',fpl_eq:'',fpl_id:''});const t=W.fplText(W.fuel());
   has(t,'(FPL-DEABC-VG');has(t,'-C172/L-SBDGRY/S');has(t,'-PBN/B2D2S1 DOF/');has(t,'PER/A RMK/TEST');has(t,'R/E A/WHITE WITH BLUE)')});
  test('Aircraft choice is kept for ar:<id>, otherwise back to D-ELPA',()=>{eq(W.clean(Object.assign(W.DEF(),{ac:'ar:12'})).ac,'ar:12');eq(W.clean(Object.assign(W.DEF(),{ac:'ar:x'})).ac,'delpa')});
- test('Map: openAIP airspace layer on top of OpenStreetMap with the key, none without',()=>{const R={pts:[{n:'EDDS',lat:48.69,lon:9.22},{n:'EDNY',lat:47.67,lon:9.51}]},c0=W.CONN.oaKey;
-  W.CONN.oaKey='';let h=W.routeMap(R,W.fuel(),true);has(h,'tile.openstreetmap.org/');ok(!/openaip/.test(h),'no openAIP without key');
-  W.CONN.oaKey='k&1';h=W.routeMap(R,W.fuel(),true);has(h,'api.tiles.openaip.net/api/data/openaip/');has(h,'apiKey=k%261');ok(h.indexOf('tile.openstreetmap.org')<h.indexOf('api.tiles.openaip.net'),'airspace above the base map');ok(h.indexOf('api.tiles.openaip.net')<h.indexOf('class="rmline"'),'route on top');
-  W.CONN.oaKey=c0});
+ test('Map: openAIP airspace layer through the data proxy (server key), none without proxy; no openAIP key in Settings',()=>{const R={pts:[{n:'EDDS',lat:48.69,lon:9.22},{n:'EDNY',lat:47.67,lon:9.51}]},c0=W.CONN.proxy;
+  W.CONN.proxy='';let h=W.routeMap(R,W.fuel(),true);has(h,'tile.openstreetmap.org/');ok(!/\/tiles\//.test(h),'no openAIP without proxy');
+  W.CONN.proxy='https://p.example';h=W.routeMap(R,W.fuel(),true);has(h,'https://p.example/tiles/');ok(!/apiKey|openaip\.net/.test(h),'no key in the page');
+  ok(h.indexOf('tile.openstreetmap.org')<h.indexOf('p.example/tiles/'),'airspace above the base map');ok(h.indexOf('p.example/tiles/')<h.indexOf('class="rmline"'),'route on top');
+  ok(!document.getElementById('app').contentDocument.getElementById('c_oaKey'),'no openAIP field in Settings');W.CONN.proxy=c0});
  test('Opening the briefing loads the autorouter aircraft, at most once a minute, only with a login and proxy',async()=>{const c0=Object.assign({},W.CONN),f0=document.getElementById('app').contentWindow.fetch,calls=[];
   document.getElementById('app').contentWindow.fetch=async(u,o)=>{const b=JSON.parse(o.body);calls.push(b.action);return new Response(JSON.stringify(b.action=='list'?{rows:[{id:7,callsign:'DEABC',manufacturer:'Cessna',model:'172'}]}:{aircraft:AR}),{status:200,headers:{'content-type':'application/json'}})};
   const la=JSON.stringify(W.LOG.aircraft||[]);
@@ -949,6 +950,11 @@ describe('Design: badges in the briefing summary and open items',()=>{
   const rows=[...sh.querySelectorAll('table.t tr')].filter(r=>r.querySelector('.lt.sm'));ok(rows.length>=6,'rows with badges '+rows.length);
   ok(rows[0].querySelector('.lt.sm svg'),'pilot row has the pilot icon');ok(!/^\s*1\s/.test(rows[0].textContent),'no bare 1');
   const g=[...sh.querySelectorAll('.oig')];ok(g.length>=1,'open item groups');ok(g.every(x=>x.querySelector('.lt.sm')),'every group has a badge')});
+});
+describe('openAIP through the data proxy',()=>{
+ test('Countries along the route go with the airspace request (EDDS–LSZH: DE and CH)',()=>{const f=c=>W.AP[c];const a=f('EDDS'),b=f('LSZH');
+  const k0=[W.S.dep,W.S.dst];W.S.dep='EDDS';W.S.dst='LSZH';const c=W.routeCountries({lat:a[2],lon:a[3]},{lat:b[2],lon:b[3]});W.S.dep=k0[0];W.S.dst=k0[1];
+  ok(c.includes('DE')&&c.includes('CH'),c.join());ok(c.length<=8,'at most 8')});
 });
 describe('Account gate',()=>{
  test('The sign-in is required only where the account server accepts the page',()=>{eq(['timmsch.github.io','localhost','127.0.0.1','abc.claudeusercontent.com','claude.ai',''].map(W.accHost),[true,true,true,false,false,false])});

@@ -6,6 +6,7 @@
  * Settings (Workers → your worker → Settings → Variables and Secrets):
  *   FAA_CLIENT_ID, FAA_CLIENT_SECRET  secrets from api.faa.gov, used when no autorouter login is sent
  *   ALLOWED_ORIGINS                   optional, comma-separated; default https://timmsch.github.io
+ *   OPENAIP_KEY                       secret: openAIP API key for airspace data and map tiles (used for every user)
  *   ACCOUNTS                          KV namespace binding for user accounts (optional)
  *   INVITE_CODE                       secret; needed to create an account (invite-only)
  *
@@ -18,7 +19,8 @@
  *                                list → {rows:[{id, ifplid, eobt, departure, destination, callsign, status}]} · cancel → {status}
  *   POST /route                  body {action:'start'|'poll'|'stop'|'close', autorouter, departure?, destination?, alternate?, departuretime?, minlevel?, maxlevel?, id?}
  *                                start → {id} · poll → {msgs:[{cmd, status, error, fpl?, dist?, time?, pts?:[{name,icao,lat,lon,alt,rules,via}]}]}
- *   POST /airspace               body {key, bbox:[minLon,minLat,maxLon,maxLat]} → {airspaces:[{name, type, cls, lo, hi, poly:[[lat,lon]]}]}  (openAIP)
+ *   POST /airspace               body {bbox:[minLon,minLat,maxLon,maxLat], countries:['DE',…]} → {airspaces:[{name, type, cls, lo, hi, poly:[[lat,lon]]}]}  (openAIP, key OPENAIP_KEY)
+ *   GET  /tiles/z/x/y.png        openAIP map tile (airspace, airports, navaids) with OPENAIP_KEY; only for pages from ALLOWED_ORIGINS (Referer)
  *   POST /aircraft               {action:'list'|'get', autorouter, id?} → {rows} | {aircraft}  (the user's autorouter aircraft)
  *   GET  /sigmet                 → {sigmets:[{fir, hazard, qual, from, to, base, top, coords:[[lat,lon]], raw}]}  (Aviation Weather Center)
  *   GET  /                       → {ok:true, faa:boolean, accounts:boolean}
@@ -234,21 +236,27 @@ export async function aircraft(body) {
   if (st.fresh) { out.token = st.fresh.token; out.expires_in = st.fresh.expires_in; }
   return out;
 }
-/* airspaces for VFR route finding from openAIP (the user's own API key), reduced to polygons with limits */
+/* airspaces for VFR route finding from openAIP (the server key OPENAIP_KEY), reduced to polygons with limits */
 const OAIP = 'https://api.core.openaip.net/api/airspaces';
 const lim = l => l ? { v: +l.value || 0, u: +l.unit || 0, d: +l.referenceDatum || 0 } : null;
-export async function airspace(body) {
-  const key = String(body.key || '').trim(), b = (body.bbox || []).map(Number);
-  if (!key) throw new HttpError(400, 'Enter your openAIP API key in Settings for airspace data.');
+/* openAIP answers airspace queries by country (area queries are refused for third-party keys): the countries along the route are
+   loaded, cached for a day at Cloudflare, and cut down to the airspaces that touch the bounding box */
+export async function airspace(body, env = {}) {
+  const key = String(env.OPENAIP_KEY || '').trim(), b = (body.bbox || []).map(Number);
+  const cc = [...new Set((Array.isArray(body.countries) ? body.countries : []).map(x => String(x).toUpperCase()).filter(x => /^[A-Z]{2}$/.test(x)))].slice(0, 8);
+  if (!key) throw new HttpError(503, 'The data proxy has no openAIP key (secret OPENAIP_KEY).');
   if (b.length != 4 || b.some(x => !isFinite(x)) || b[2] - b[0] > 20 || b[3] - b[1] > 15) throw new HttpError(400, 'Bounding box missing or too large.');
+  if (!cc.length) throw new HttpError(400, 'Countries along the route missing.');
   const out = [];
-  for (let page = 1; page <= 6; page++) {
-    const r = await fetch(OAIP + '?page=' + page + '&limit=1000&bbox=' + b.map(x => x.toFixed(4)).join(','), { headers: { accept: 'application/json', 'x-openaip-api-key': key } });
-    if (r.status == 401 || r.status == 403) throw new HttpError(401, 'openAIP refused the API key.');
+  for (const c of cc) for (let page = 1; page <= 10; page++) {
+    const r = await fetch(OAIP + '?page=' + page + '&limit=1000&country=' + c, { headers: { accept: 'application/json', 'x-openaip-api-key': key, 'user-agent': 'FlightPreparation/1.0 (data proxy)' }, cf: { cacheEverything: true, cacheTtl: 86400 } });
+    if (r.status == 401 || r.status == 403) throw new HttpError(401, 'openAIP refused the request (HTTP ' + r.status + ').');
     if (!r.ok) throw new HttpError(502, 'openAIP failed: HTTP ' + r.status);
     const j = await r.json();
     (j.items || []).forEach(x => { const g = x.geometry || {}; if (g.type != 'Polygon' || !Array.isArray(g.coordinates) || !g.coordinates[0]) return;
-      out.push({ name: String(x.name || ''), type: +x.type, cls: x.icaoClass ?? null, lo: lim(x.lowerLimit), hi: lim(x.upperLimit), poly: g.coordinates[0].map(c => [+c[1], +c[0]]) }); });
+      const poly = g.coordinates[0].map(p => [+p[1], +p[0]]), la = poly.map(p => p[0]), lo = poly.map(p => p[1]);
+      if (Math.max(...lo) < b[0] || Math.min(...lo) > b[2] || Math.max(...la) < b[1] || Math.min(...la) > b[3]) return;
+      out.push({ name: String(x.name || ''), type: +x.type, cls: x.icaoClass ?? null, lo: lim(x.lowerLimit), hi: lim(x.upperLimit), poly }); });
     if (!(j.totalPages > page)) break;
   }
   return { airspaces: out };
@@ -393,6 +401,17 @@ export async function accounts(req, env, path) {
   throw new HttpError(404, 'Not found');
 }
 
+/* openAIP map tiles through the proxy, so the key stays on the server; images send no Origin, so the Referer must be an allowed page */
+async function tile(req, env, m) {
+  const allowed = String(env.ALLOWED_ORIGINS || 'https://timmsch.github.io').split(',').map(s => s.trim()).filter(Boolean);
+  let ref = ''; try { ref = new URL(req.headers.get('referer') || '').origin; } catch (e) {}
+  if (!allowed.includes(ref)) return new Response('Forbidden', { status: 403 });
+  const [z, x, y] = m.slice(1).map(Number);
+  if (z > 14 || x >= 2 ** z || y >= 2 ** z || !env.OPENAIP_KEY) return new Response('Not found', { status: 404 });
+  const r = await fetch('https://api.tiles.openaip.net/api/data/openaip/' + z + '/' + x + '/' + y + '.png?apiKey=' + encodeURIComponent(env.OPENAIP_KEY), { cf: { cacheEverything: true, cacheTtl: 86400 } });
+  if (!r.ok) return new Response('Tile not available', { status: r.status == 404 ? 404 : 502 });
+  return new Response(r.body, { status: 200, headers: { 'content-type': r.headers.get('content-type') || 'image/png', 'cache-control': 'public, max-age=86400' } });
+}
 function cors(req, env) {
   const allowed = String(env.ALLOWED_ORIGINS || 'https://timmsch.github.io').split(',').map(s => s.trim()).filter(Boolean);
   const o = req.headers.get('origin') || '';
@@ -402,18 +421,20 @@ const json = (data, status, h) => new Response(JSON.stringify(data), { status, h
 
 export default {
   async fetch(req, env) {
+    const tm = req.method == 'GET' && new URL(req.url).pathname.match(/^\/tiles\/(\d{1,2})\/(\d{1,6})\/(\d{1,6})\.png$/);
+    if (tm) return tile(req, env, tm);
     const c = cors(req, env);
     if (!c.ok) return json({ error: 'Origin not allowed. Add it to ALLOWED_ORIGINS.' }, 403, {});
     if (req.method == 'OPTIONS') return new Response(null, { status: 204, headers: c.h });
     const url = new URL(req.url);
     try {
-      if (url.pathname == '/' && req.method == 'GET') return json({ ok: true, faa: !!(env.FAA_CLIENT_ID && env.FAA_CLIENT_SECRET), accounts: !!env.ACCOUNTS }, 200, c.h);
+      if (url.pathname == '/' && req.method == 'GET') return json({ ok: true, faa: !!(env.FAA_CLIENT_ID && env.FAA_CLIENT_SECRET), accounts: !!env.ACCOUNTS, openaip: !!env.OPENAIP_KEY }, 200, c.h);
       if (url.pathname == '/wx' && req.method == 'GET') return json(await wx(url.searchParams.get('ids')), 200, c.h);
       if (url.pathname == '/notams' && req.method == 'POST') {
         const body = await req.json().catch(() => { throw new HttpError(400, 'Body must be JSON.'); });
         return json(await notams(body, env), 200, c.h);
       }
-      if (url.pathname == '/airspace' && req.method == 'POST') return json(await airspace(await req.json().catch(() => ({}))), 200, c.h);
+      if (url.pathname == '/airspace' && req.method == 'POST') return json(await airspace(await req.json().catch(() => ({})), env), 200, c.h);
       if (url.pathname == '/sigmet' && req.method == 'GET') return json(await sigmets(), 200, c.h);
       if (url.pathname == '/aircraft' && req.method == 'POST') return json(await aircraft(await req.json().catch(() => ({}))), 200, c.h);
       if (url.pathname == '/route' && req.method == 'POST') return json(await route(await req.json().catch(() => ({}))), 200, c.h);
