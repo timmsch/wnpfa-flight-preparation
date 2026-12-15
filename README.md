@@ -94,7 +94,8 @@ Everything lives in `index.html`: open it in a browser, no build step.
   IFR routes come from the autorouter router (IFPS-validated). The route length goes into the
   fuel plan and the route into item 15.
 - Route definition at the top, below the aerodromes: cruise altitude, item 15 route (found automatically,
-  type to override) and a route map on OpenStreetMap with the avoided airspace, SIGMETs and the alternate.
+  type to override) and a route map on OpenStreetMap with the openAIP airspace layer (your openAIP key), the
+  airspace the VFR route goes around, SIGMETs and the alternate.
 - Aircraft from autorouter: with an autorouter login the aircraft stored in your autorouter account appear in
   the aircraft list; choosing one loads registration, ICAO type, equipment, PBN and item 18/19 entries, masses,
   arms, CG envelope, fuel capacity and density, the cruise table (TAS and fuel flow by altitude and power setting)

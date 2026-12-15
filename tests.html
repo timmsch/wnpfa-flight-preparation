@@ -859,6 +859,10 @@ describe('Aircraft from autorouter and the route map',()=>{
  test('Flight plan carries type, equipment, item 18 and item 19 from autorouter',()=>{Object.assign(W.S,W.arMap(AR),{ac:'ar:7',fpl_type:'',fpl_eq:'',fpl_id:''});const t=W.fplText(W.fuel());
   has(t,'(FPL-DEABC-VG');has(t,'-C172/L-SBDGRY/S');has(t,'-PBN/B2D2S1 DOF/');has(t,'PER/A RMK/TEST');has(t,'R/E A/WHITE WITH BLUE)')});
  test('Aircraft choice is kept for ar:<id>, otherwise back to D-ELPA',()=>{eq(W.clean(Object.assign(W.DEF(),{ac:'ar:12'})).ac,'ar:12');eq(W.clean(Object.assign(W.DEF(),{ac:'ar:x'})).ac,'delpa')});
+ test('Map: openAIP airspace layer on top of OpenStreetMap with the key, none without',()=>{const R={pts:[{n:'EDDS',lat:48.69,lon:9.22},{n:'EDNY',lat:47.67,lon:9.51}]},c0=W.CONN.oaKey;
+  W.CONN.oaKey='';let h=W.routeMap(R,W.fuel(),true);has(h,'tile.openstreetmap.org/');ok(!/openaip/.test(h),'no openAIP without key');
+  W.CONN.oaKey='k&1';h=W.routeMap(R,W.fuel(),true);has(h,'api.tiles.openaip.net/api/data/openaip/');has(h,'apiKey=k%261');ok(h.indexOf('tile.openstreetmap.org')<h.indexOf('api.tiles.openaip.net'),'airspace above the base map');ok(h.indexOf('api.tiles.openaip.net')<h.indexOf('class="rmline"'),'route on top');
+  W.CONN.oaKey=c0});
  test('Route definition sits in the header below the aerodromes',()=>{const D=document.getElementById('app').contentDocument,h=D.querySelector('header .rtdef');ok(h,'route row');
   ['f_pa','fpl_route','rtFind','rtSrc'].forEach(id=>ok(h.contains(D.getElementById(id)),id));W.S.rules='IFR';W.render();eq(D.getElementById('rtLab').textContent,'IFR route (item 15)')});
  test('Map: route, alternate, avoided airspace and attribution',()=>{const R={pts:[{n:'EDDS',lat:48.69,lon:9.22},{n:'WP1',lat:48.3,lon:9.0},{n:'EDNY',lat:47.67,lon:9.51}],
