@@ -863,6 +863,13 @@ describe('Aircraft from autorouter and the route map',()=>{
   W.CONN.oaKey='';let h=W.routeMap(R,W.fuel(),true);has(h,'tile.openstreetmap.org/');ok(!/openaip/.test(h),'no openAIP without key');
   W.CONN.oaKey='k&1';h=W.routeMap(R,W.fuel(),true);has(h,'api.tiles.openaip.net/api/data/openaip/');has(h,'apiKey=k%261');ok(h.indexOf('tile.openstreetmap.org')<h.indexOf('api.tiles.openaip.net'),'airspace above the base map');ok(h.indexOf('api.tiles.openaip.net')<h.indexOf('class="rmline"'),'route on top');
   W.CONN.oaKey=c0});
+ test('Opening the briefing loads the autorouter aircraft, at most once a minute, only with a login and proxy',async()=>{const c0=Object.assign({},W.CONN),f0=document.getElementById('app').contentWindow.fetch,calls=[];
+  document.getElementById('app').contentWindow.fetch=async(u,o)=>{const b=JSON.parse(o.body);calls.push(b.action);return new Response(JSON.stringify(b.action=='list'?{rows:[{id:7,callsign:'DEABC',manufacturer:'Cessna',model:'172'}]}:{aircraft:AR}),{status:200,headers:{'content-type':'application/json'}})};
+  try{Object.assign(W.CONN,{arUser:'',arPass:'',proxy:'https://p.example'});ok(!W.arAcAuto(true),'no login, no call');
+   Object.assign(W.CONN,{arUser:'a@b.c',arPass:'x'});W.S.ac='ar:7';ok(W.arAcAuto(true),'called');await new Promise(r=>setTimeout(r,60));
+   eq(calls.join(),'list,get');eq(W.S.o_icao,'C172');ok([...document.getElementById('app').contentDocument.getElementById('ac').options].some(o=>o.value=='ar:7'),'aircraft in the list');
+   ok(!W.arAcAuto(true),'not again within a minute')}
+  finally{document.getElementById('app').contentWindow.fetch=f0;Object.keys(W.CONN).forEach(k=>delete W.CONN[k]);Object.assign(W.CONN,c0)}});
  test('Route definition sits in the header below the aerodromes',()=>{const D=document.getElementById('app').contentDocument,h=D.querySelector('header .rtdef');ok(h,'route row');
   ['f_pa','fpl_route','rtFind','rtSrc'].forEach(id=>ok(h.contains(D.getElementById(id)),id));W.S.rules='IFR';W.render();eq(D.getElementById('rtLab').textContent,'IFR route (item 15)')});
  test('Map: route, alternate, avoided airspace and attribution',()=>{const R={pts:[{n:'EDDS',lat:48.69,lon:9.22},{n:'WP1',lat:48.3,lon:9.0},{n:'EDNY',lat:47.67,lon:9.51}],

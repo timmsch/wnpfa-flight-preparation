@@ -97,7 +97,7 @@ Everything lives in `index.html`: open it in a browser, no build step.
   type to override) and a route map on OpenStreetMap with the openAIP airspace layer (your openAIP key), the
   airspace the VFR route goes around, SIGMETs and the alternate.
 - Aircraft from autorouter: with an autorouter login the aircraft stored in your autorouter account appear in
-  the aircraft list; choosing one loads registration, ICAO type, equipment, PBN and item 18/19 entries, masses,
+  the aircraft list (reloaded each time you open the briefing, together with the chosen aircraft); choosing one loads registration, ICAO type, equipment, PBN and item 18/19 entries, masses,
   arms, CG envelope, fuel capacity and density, the cruise table (TAS and fuel flow by altitude and power setting)
   and takeoff/landing distances, and the IFR router uses that aircraft.
 - Weather along the route: Open-Meteo forecast at the time over each point, with the
