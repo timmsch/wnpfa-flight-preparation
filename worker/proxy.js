@@ -16,6 +16,10 @@
  *   POST /fpl                    body {action, autorouter:{user,pass,token}, fpl?, eobt?, departure?, id?, reason?}
  *                                action validate → {validation} · file → {flightid, trackingkey, queued, routeid}
  *                                list → {rows:[{id, ifplid, eobt, departure, destination, callsign, status}]} · cancel → {status}
+ *   POST /route                  body {action:'start'|'poll'|'stop'|'close', autorouter, departure?, destination?, alternate?, departuretime?, minlevel?, maxlevel?, id?}
+ *                                start → {id} · poll → {msgs:[{cmd, status, error, fpl?, dist?, time?, pts?:[{name,icao,lat,lon,alt,rules,via}]}]}
+ *   POST /airspace               body {key, bbox:[minLon,minLat,maxLon,maxLat]} → {airspaces:[{name, type, cls, lo, hi, poly:[[lat,lon]]}]}  (openAIP)
+ *   GET  /sigmet                 → {sigmets:[{fir, hazard, qual, from, to, base, top, coords:[[lat,lon]], raw}]}  (Aviation Weather Center)
  *   GET  /                       → {ok:true, faa:boolean, accounts:boolean}
  *   Accounts (Authorization: Bearer <session token> unless noted):
  *   POST /auth/register {email,password,invite} · POST /auth/login {email,password} → {token,email,expires}
@@ -171,6 +175,75 @@ export async function fpl(body) {
   if (st.fresh) { out.token = st.fresh.token; out.expires_in = st.fresh.expires_in; }
   return out;
 }
+/* IFR route finding with the autorouter router: start, then poll the long-poll channel until a solution arrives.
+   A solution is a flight plan that passed IFPS validation; the browser picks the one it prefers. */
+const ptOf = w => ({ name: String(w.name || ''), icao: String(w.icao || ''), lat: +w.coordlatdeg, lon: +w.coordlondeg, alt: +w.altitude || 0,
+  altmode: w.altmode || '', rules: w.flightrules || '', path: w.pathcode || '', via: w.pathname || '', type: w.type || '', t: +w.flighttime || 0 });
+export const routeMsg = c => {
+  const o = { cmd: String(c.cmdname || ''), status: c.status || '', error: c.error ? String(c.error) : '' };
+  if (c.cmdname == 'solution' || c.cmdname == 'fpl') Object.assign(o, { fpl: String(c.fpl || ''), dist: +c.routedist || 0, time: +c.routetime || 0, gc: +c.gcdist || 0,
+    maxalt: +c.maxaltitude || 0, maxmode: c.maxaltitudemode || '', pts: (c.fplan || []).filter(w => w && (w.name || w.icao) && isFinite(+w.coordlatdeg)).map(ptOf) });
+  if (c.cmdname == 'autoroute' && c.status == 'stopping') o.success = !!c.routesuccess;
+  if (c.cmdname == 'log' && c.item == 'fplvalidation') o.text = String(c.text || '').slice(0, 300);
+  return o;
+};
+export async function route(body) {
+  const a = body.autorouter || {}, act = String(body.action || '');
+  if (!a.user || !(a.pass || a.token)) throw new HttpError(400, 'Enter your autorouter login in Settings to find IFR routes.');
+  const st = { token: a.token || '', fresh: null }, out = {};
+  const id = String(body.id || '');
+  if (act == 'start') {
+    const dep = String(body.departure || '').toUpperCase(), dst = String(body.destination || '').toUpperCase(), alt = String(body.alternate || '').toUpperCase();
+    if (!ID.test(dep) || !ID.test(dst)) throw new HttpError(400, 'IFR routing needs departure and destination with ICAO codes.');
+    const t = Math.round(+body.departuretime || 0);
+    const req = { departure: dep, destination: dst, departuretime: t > 0 ? t : undefined, aircraftid: +body.aircraftid || 0,
+      forceenrouteifr: true, vfr: true, usewind: true, optimize: 'time',
+      minlevel: Math.max(10, Math.min(450, +body.minlevel || 50)), maxlevel: Math.max(30, Math.min(450, +body.maxlevel || 120)), maxrouterruntime: 300 };
+    if (ID.test(alt)) req.alternate1 = alt;
+    const r = await arReq(a, st, 'POST', 'router', req);
+    out.id = typeof r == 'string' ? r.replace(/^"|"$/g, '') : r.routeid || r.id || '';
+    if (!out.id) throw new HttpError(502, 'autorouter did not return a route ID.');
+  } else if (act == 'poll') {
+    if (!/^[A-Z0-9_.-]{3,80}$/i.test(id)) throw new HttpError(400, 'Route ID missing.');
+    const j = await arReq(a, st, 'PUT', 'router/' + encodeURIComponent(id) + '/longpoll');
+    out.msgs = (Array.isArray(j) ? j : []).map(routeMsg).filter(m => m.error || /^(solution|autoroute|log|pollagain)$/.test(m.cmd) && (m.cmd != 'log' || m.text));
+  } else if (act == 'stop' || act == 'close') {
+    if (!/^[A-Z0-9_.-]{3,80}$/i.test(id)) throw new HttpError(400, 'Route ID missing.');
+    try { await arReq(a, st, 'PUT', 'router/' + encodeURIComponent(id) + '/' + act); } catch (e) { /* already closed */ }
+    out.ok = true;
+  } else throw new HttpError(400, 'Unknown route action.');
+  if (st.fresh) { out.token = st.fresh.token; out.expires_in = st.fresh.expires_in; }
+  return out;
+}
+/* airspaces for VFR route finding from openAIP (the user's own API key), reduced to polygons with limits */
+const OAIP = 'https://api.core.openaip.net/api/airspaces';
+const lim = l => l ? { v: +l.value || 0, u: +l.unit || 0, d: +l.referenceDatum || 0 } : null;
+export async function airspace(body) {
+  const key = String(body.key || '').trim(), b = (body.bbox || []).map(Number);
+  if (!key) throw new HttpError(400, 'Enter your openAIP API key in Settings for airspace data.');
+  if (b.length != 4 || b.some(x => !isFinite(x)) || b[2] - b[0] > 20 || b[3] - b[1] > 15) throw new HttpError(400, 'Bounding box missing or too large.');
+  const out = [];
+  for (let page = 1; page <= 6; page++) {
+    const r = await fetch(OAIP + '?page=' + page + '&limit=1000&bbox=' + b.map(x => x.toFixed(4)).join(','), { headers: { accept: 'application/json', 'x-openaip-api-key': key } });
+    if (r.status == 401 || r.status == 403) throw new HttpError(401, 'openAIP refused the API key.');
+    if (!r.ok) throw new HttpError(502, 'openAIP failed: HTTP ' + r.status);
+    const j = await r.json();
+    (j.items || []).forEach(x => { const g = x.geometry || {}; if (g.type != 'Polygon' || !Array.isArray(g.coordinates) || !g.coordinates[0]) return;
+      out.push({ name: String(x.name || ''), type: +x.type, cls: x.icaoClass ?? null, lo: lim(x.lowerLimit), hi: lim(x.upperLimit), poly: g.coordinates[0].map(c => [+c[1], +c[0]]) }); });
+    if (!(j.totalPages > page)) break;
+  }
+  return { airspaces: out };
+}
+/* SIGMETs worldwide from the Aviation Weather Center (international SIGMET feed), reduced to what the route check needs */
+export async function sigmets() {
+  const r = await fetch(AWC + 'isigmet?format=json', { headers: { accept: 'application/json' } });
+  if (r.status == 204) return { sigmets: [] };
+  if (!r.ok) throw new HttpError(502, 'aviationweather.gov isigmet failed: HTTP ' + r.status);
+  const d = await r.json();
+  return { sigmets: (Array.isArray(d) ? d : []).filter(x => Array.isArray(x.coords) && x.coords.length > 2).map(x => ({
+    fir: x.firId || '', name: x.firName || '', hazard: x.hazard || '', qual: x.qualifier || '', from: +x.validTimeFrom || 0, to: +x.validTimeTo || 0,
+    base: x.base ?? null, top: x.top ?? null, coords: x.coords.map(c => [+c.lat, +c.lon]), raw: String(x.rawSigmet || '').slice(0, 1200) })) };
+}
 export async function notams(body, env) {
   const locs = [...new Set((body.locations || []).map(x => String(x).toUpperCase().trim()))].filter(x => ID.test(x)).slice(0, MAX_LOC);
   if (!locs.length) throw new HttpError(400, 'No valid ICAO locations.');
@@ -321,6 +394,9 @@ export default {
         const body = await req.json().catch(() => { throw new HttpError(400, 'Body must be JSON.'); });
         return json(await notams(body, env), 200, c.h);
       }
+      if (url.pathname == '/airspace' && req.method == 'POST') return json(await airspace(await req.json().catch(() => ({}))), 200, c.h);
+      if (url.pathname == '/sigmet' && req.method == 'GET') return json(await sigmets(), 200, c.h);
+      if (url.pathname == '/route' && req.method == 'POST') return json(await route(await req.json().catch(() => ({}))), 200, c.h);
       if (url.pathname == '/fpl' && req.method == 'POST') {
         const body = await req.json().catch(() => { throw new HttpError(400, 'Body must be JSON.'); });
         return json(await fpl(body), 200, c.h);

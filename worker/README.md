@@ -77,6 +77,9 @@ API access. Then enter your autorouter e-mail and password in Settings → Live 
 | `GET /wx?ids=EDDS,EDNY` | Latest METAR and TAF per station from aviationweather.gov |
 | `POST /notams` | Body `{locations:[...], autorouter?:{user,pass,token}}` → NOTAMs as ICAO text |
 | `POST /fpl` | Body `{action, autorouter:{user,pass,token}, fpl?, departure?, eobt?, id?, reason?}`; action `validate` → `{validation}`, `file` → `{flightid, trackingkey, queued}`, `list` → `{rows}`, `cancel` → `{status}` |
+| `POST /route` | Body `{action:'start'\|'poll'\|'stop'\|'close', autorouter, departure, destination, alternate?, eobt?, level?, aircraft?, id?}` → autorouter IFR route finding (`{id}` or `{msgs}`) |
+| `POST /airspace` | Body `{key, bbox:[s,w,n,e]}` → openAIP airspaces `{airspaces:[{name,type,cls,lo,hi,poly}]}` (VFR route finding) |
+| `GET /sigmet` | International SIGMETs from aviationweather.gov |
 | `POST /auth/register`, `/auth/login`, `/auth/logout`, `/auth/password`, `/auth/delete` | Accounts |
 | `GET`/`PUT /data`, `GET`/`PUT`/`DELETE /data/flights/<id>` | Synced data (settings, flight, logbook, connection) and saved flights (signed in) |
 

@@ -191,5 +191,50 @@ await T('Flight plan: refuses without login, with a malformed plan or a past EOB
   assert.equal(j.status, 'success'); const c = calls.find(x => x.u.includes('/cancel')); assert.match(c.u, /flightplan\/file\/2763\/cancel$/); assert.equal(String(c.init.body), 'reason=Weather');
 });
 
+await T('IFR route: start sends the request to the autorouter router, poll returns solutions with waypoints', async () => {
+  mock((u, init) => {
+    if (u.endsWith('oauth2/token')) return J({ access_token: 'tok', expires_in: 3600 });
+    if (u.endsWith('/router') && init.method == 'POST') return J('EDDS-EDDN-xyz');
+    if (u.includes('/longpoll')) return J([{ cmdname: 'autoroute', status: 'starting' }, { cmdname: 'log', item: 'fplvalidation', text: 'NO ERRORS' },
+      { cmdname: 'solution', fpl: '(FPL-ZZZZZ-IG -P28A/L -SDFGY/S -EDDS0900 -N0120F070 ROTWE DCT TEDGO -EDDN0045)', routedist: 81.2, routetime: 2700, gcdist: 79.5, maxaltitude: 7000, maxaltitudemode: 'std',
+        fplan: [{ name: 'STUTTGART', icao: 'EDDS', coordlatdeg: 48.69, coordlondeg: 9.22, altitude: 1200, flightrules: 'ifr', flighttime: 0 }, { name: '', coordlatdeg: 49, coordlondeg: 10 },
+          { name: 'TEDGO', icao: '', coordlatdeg: 49.2, coordlondeg: 10.5, altitude: 7000, altmode: 'std', flightrules: 'ifr', pathcode: 'Airway', pathname: 'T123', flighttime: 1500 },
+          { name: 'NUERNBERG', icao: 'EDDN', coordlatdeg: 49.5, coordlondeg: 11.08, altitude: 1046, flightrules: 'ifr', flighttime: 2700 }] },
+      { cmdname: 'autoroute', status: 'stopping', routesuccess: true }]);
+    return J({ error: 'unexpected ' + u }, 500);
+  });
+  let j = await (await call('/route', { method: 'POST', body: JSON.stringify({ action: 'start', autorouter: { user: 'u', pass: 'p' }, departure: 'edds', destination: 'EDDN', alternate: 'EDQD', departuretime: 1800000000, minlevel: 50, maxlevel: 100 }) })).json();
+  assert.equal(j.id, 'EDDS-EDDN-xyz');
+  const rb = JSON.parse(calls.find(c => c.u.endsWith('/router')).init.body);
+  assert.deepEqual([rb.departure, rb.destination, rb.alternate1, rb.minlevel, rb.maxlevel, rb.forceenrouteifr, rb.usewind], ['EDDS', 'EDDN', 'EDQD', 50, 100, true, true]);
+  j = await (await call('/route', { method: 'POST', body: JSON.stringify({ action: 'poll', autorouter: { user: 'u', token: 'tok' }, id: 'EDDS-EDDN-xyz' }) })).json();
+  const sol = j.msgs.find(m => m.cmd == 'solution');
+  assert.equal(sol.dist, 81.2); assert.equal(sol.pts.length, 3, 'unnamed points dropped'); assert.equal(sol.pts[1].via, 'T123');
+  assert.ok(j.msgs.some(m => m.cmd == 'autoroute' && m.success === true)); assert.ok(j.msgs.some(m => m.text == 'NO ERRORS'));
+  assert.match(calls.find(c => c.u.includes('longpoll')).init.method, /PUT/);
+});
+await T('IFR route: refuses without login or ICAO codes; SIGMETs are reduced to polygons', async () => {
+  mock(() => J({}));
+  assert.equal((await call('/route', { method: 'POST', body: JSON.stringify({ action: 'start', departure: 'EDDS', destination: 'EDDN' }) })).status, 400);
+  assert.equal((await call('/route', { method: 'POST', body: JSON.stringify({ action: 'start', autorouter: { user: 'u', pass: 'p' }, departure: 'DE-0280', destination: 'EDDN' }) })).status, 400);
+  assert.equal(calls.length, 0);
+  mock(u => J([{ firId: 'EDGG', firName: 'LANGEN', hazard: 'TS', qualifier: 'EMBD', validTimeFrom: 1, validTimeTo: 2, base: 0, top: 30000, coords: [{ lat: 50, lon: 8 }, { lat: 50, lon: 9 }, { lat: 49, lon: 9 }], rawSigmet: 'EDGG SIGMET 1' }, { firId: 'X', coords: [] }]));
+  const j = await (await call('/sigmet')).json();
+  assert.equal(j.sigmets.length, 1); assert.deepEqual(j.sigmets[0].coords[1], [50, 9]); assert.equal(j.sigmets[0].hazard, 'TS');
+  assert.match(calls[0].u, /isigmet\?format=json/);
+});
+
+await T('Airspace: openAIP polygons with limits, the key goes in the header; refuses without key or with a huge box', async () => {
+  mock((u, init) => J({ totalPages: 1, items: [{ name: 'STUTTGART CTR', type: 4, icaoClass: 3, lowerLimit: { value: 0, unit: 1, referenceDatum: 0 }, upperLimit: { value: 3500, unit: 1, referenceDatum: 1 },
+    geometry: { type: 'Polygon', coordinates: [[[9.1, 48.6], [9.3, 48.6], [9.3, 48.8], [9.1, 48.6]]] } }, { name: 'X', type: 1, geometry: { type: 'Point', coordinates: [1, 2] } }] }));
+  const j = await (await call('/airspace', { method: 'POST', body: JSON.stringify({ key: 'k1', bbox: [8, 48, 11, 50] }) })).json();
+  assert.equal(j.airspaces.length, 1); assert.deepEqual(j.airspaces[0].poly[1], [48.6, 9.3]); assert.deepEqual(j.airspaces[0].hi, { v: 3500, u: 1, d: 1 });
+  assert.equal(calls[0].init.headers['x-openaip-api-key'], 'k1'); assert.match(calls[0].u, /bbox=8\.0000,48\.0000,11\.0000,50\.0000/);
+  mock(() => J({}));
+  assert.equal((await call('/airspace', { method: 'POST', body: JSON.stringify({ bbox: [8, 48, 11, 50] }) })).status, 400);
+  assert.equal((await call('/airspace', { method: 'POST', body: JSON.stringify({ key: 'k', bbox: [0, 30, 40, 70] }) })).status, 400);
+  assert.equal(calls.length, 0);
+});
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

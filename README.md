@@ -89,6 +89,17 @@ Everything lives in `index.html`: open it in a browser, no build step.
 - User accounts (invite-only) that sync settings, the current flight, saved flights,
   the logbook and the live-data connection across devices; see [worker/README.md](worker/README.md).
 
+- Route finding: VFR routes avoid restricted, danger and prohibited areas, CTR, ATZ and
+  class A–D TMA/CTA below the cruise altitude (airspace from openAIP, free key in Settings);
+  IFR routes come from the autorouter router (IFPS-validated). The route length goes into the
+  fuel plan and the route into item 15.
+- Weather along the route: Open-Meteo forecast at the time over each point, with the
+  regional high-resolution model chosen automatically (ICON-CH1, ICON-D2, AROME, ICON-2I,
+  UKV, else ICON-EU/GFS), a vertical section (cloud, base, 0 °C level, terrain, profile),
+  hazard hints, and the forecast wind at cruise altitude in the fuel plan.
+- SIGMETs crossing the route at the planned time and altitude (aviationweather.gov).
+- Runway wind by arrival time: METAR near ETD/ETA, else the TAF group in force, else the model.
+
 ## Live data
 
 METAR/TAF and NOTAMs go through a small data proxy (a free Cloudflare Worker), because
