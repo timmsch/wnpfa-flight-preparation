@@ -978,7 +978,7 @@ const arCan=()=>!!(proxyUrl()&&CONN.arUser&&CONN.arPass);
 async function decodeRoute(){const key=decKey(),t=userRouteTxt();if(!t||!arCan()||RT.dec===key)return;const dep=String(S.dep||'').toUpperCase(),dst=String(S.dst||'').toUpperCase();
  if(!/^[A-Z]{4}$/.test(dep)||!/^[A-Z]{4}$/.test(dst))return;RT.dec=key;
  try{const auth={user:CONN.arUser,pass:CONN.arPass,token:CONN.arExp>Date.now()?CONN.arToken:''};
-  const j=await px('/route',{autorouter:auth,action:'decode',fpl:fplFlat(fuel()),aircraftid:(isAr()?+S.ac.slice(3):0)||+CONN.arAc||0});
+  const j=await px('/route',{autorouter:auth,action:'decode',fpl:fplFlat(fuel()),aircraftid:isAr()?+S.ac.slice(3):0});
   if(j.token){CONN.arToken=j.token;CONN.arExp=Date.now()+(j.expires_in||3600)*1000-120000;saveC(false)}
   if(decKey()!==key)return;S.route_dec={key,at:Date.now(),pts:(j.pts||[]).map(p=>({n:p.icao||p.name,lat:p.lat,lon:p.lon,via:p.via||''})),err:''}}
  catch(e){if(decKey()===key)S.route_dec={key,at:Date.now(),pts:[],err:String(e.message||e).slice(0,200)}}
