@@ -670,6 +670,28 @@ describe('Briefing aerodromes from the full database',()=>{
   ok(!/not in database/.test(FD.getElementById('dayNight').textContent),'position not used');W.afIndex([],'')});
  test('Flight plan: ZZZZ with DEP/ DEST/ ALTN/ name and position',()=>{W.afIndex(DB,'');W.S.dst='DE-0280';const t=W.fplText(W.fuel());has(t,'-ZZZZ');has(t,'DEST/BAD MARIENBERG 5040N00802E');eq(W.fplPlace('KOSH'),'WITTMAN REGIONAL 4359N08834W');ok(!/ DEP\//.test(t),'DEP/ for an ICAO aerodrome');W.afIndex([],'')});
 });
+describe('Add-flight sheet',()=>{
+ const $=id=>FD.getElementById(id),v=(k,x)=>{$('lg_'+k).value=x;$('lg_'+k).dispatchEvent(new FD.defaultView.Event('input',{bubbles:true}))};
+ test('The plus button opens the sheet as an overlay and Cancel closes it',()=>{W.lgOpen();ok(!$('lgSheet').hidden,'open');ok(FD.body.classList.contains('modal'),'page locked');eq($('lgFormT').textContent,'Add flight');
+  $('lgCancel').click();ok($('lgSheet').hidden,'closed');ok(!FD.body.classList.contains('modal'),'page free')});
+ test('Pilot function toggles are exclusive and set the function',()=>{W.lgOpen();FD.querySelector('[data-lgfn=INSTR]').click();eq($('lg_fn').value,'INSTR');
+  eq([...FD.querySelectorAll('[data-lgfn]')].filter(b=>b.getAttribute('aria-pressed')=='true').map(b=>b.dataset.lgfn),['INSTR']);$('lgCancel').click()});
+ test('IFR and night toggles take the whole block time and follow a changed block time',()=>{W.lgOpen();$('lg_auto').checked=false;v('date','2026-12-10');v('off','10:00');v('on','11:20');eq($('lg_tot').value,'1:20');
+  FD.querySelector('[data-lgtg=ifr]').click();eq($('lg_ifr').value,'1:20');eq(FD.querySelector('[data-lgtg=ifr]').getAttribute('aria-pressed'),'true');
+  v('on','11:50');eq($('lg_ifr').value,'1:50','follows');FD.querySelector('[data-lgtg=ifr]').click();eq($('lg_ifr').value,'');
+  FD.querySelector('[data-lgtg=night]').click();eq($('lg_night').value,'1:50');ok(!$('lg_auto').checked,'manual night');$('lgCancel').click()});
+ test('Landing steppers count up and never below zero',()=>{W.lgOpen();$('lg_ldgD').value='1';const st=(k,d)=>FD.querySelector('[data-lgstep='+k+'][data-d="'+d+'"]').click();
+  st('ldgD',1);st('ldgD',1);eq($('lg_ldgD').value,'3');$('lg_ldgN').value='0';st('ldgN',-1);eq($('lg_ldgN').value,'0');$('lgCancel').click()});
+ test('Copy from the last flight takes aircraft, crew and the last arrival as departure',()=>{const keep=JSON.stringify(W.LOG.list);
+  W.LOG.list.push({id:'cp1',kind:'flight',date:'2026-12-01',dep:'EDDS',arr:'EDNY',off:'09:00',on:'10:00',reg:'D-EXYZ',type:'C172',cls:'SEP',mode:'SE',fn:'DUAL',pic:'Instructor A',crew:'',tot:60,ldgD:1,ldgN:0,night:0,ifr:0});
+  W.lgOpen();ok(W.lgCopyLast(),'copied');eq([$('lg_reg').value,$('lg_type').value,$('lg_fn').value,$('lg_pic').value,$('lg_dep').value],['D-EXYZ','C172','DUAL','Instructor A','EDNY']);
+  $('lgCancel').click();W.LOG.list.splice(0,W.LOG.list.length,...JSON.parse(keep))});
+ test('Saving from the sheet stores the flight and closes the sheet',()=>{const keep=JSON.stringify(W.LOG.list);W.lgOpen();$('lg_auto').checked=false;
+  v('date','2026-12-11');v('dep','EDDS');v('arr','EDNY');v('off','08:00');v('on','09:05');$('lg_reg').value='D-ELPA';$('lgSave').click();
+  ok($('lgSheet').hidden,'closed');const x=W.LOG.list.find(e=>e.date=='2026-12-11'&&e.dep=='EDDS');ok(x,'saved');eq(x.tot,65);W.LOG.list.splice(0,W.LOG.list.length,...JSON.parse(keep))});
+ test('The plus button shows only in the logbook',()=>{const cs=()=>FD.defaultView.getComputedStyle($('lgFab')).display;const h=FD.defaultView.location.hash;
+  FD.body.classList.add('lgb');eq(cs(),'flex');FD.body.classList.remove('lgb');eq(cs(),'none');if(/^#logbook/.test(h))FD.body.classList.add('lgb')});
+});
 describe('Account gate',()=>{
  test('The sign-in is required only where the account server accepts the page',()=>{eq(['timmsch.github.io','localhost','127.0.0.1','abc.claudeusercontent.com','claude.ai',''].map(W.accHost),[true,true,true,false,false,false])});
  test('Without an account only the sign-in page is open; the navigation shows just the account icon',()=>{
