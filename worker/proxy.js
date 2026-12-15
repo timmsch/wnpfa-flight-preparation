@@ -19,6 +19,7 @@
  *   POST /route                  body {action:'start'|'poll'|'stop'|'close', autorouter, departure?, destination?, alternate?, departuretime?, minlevel?, maxlevel?, id?}
  *                                start → {id} · poll → {msgs:[{cmd, status, error, fpl?, dist?, time?, pts?:[{name,icao,lat,lon,alt,rules,via}]}]}
  *   POST /airspace               body {key, bbox:[minLon,minLat,maxLon,maxLat]} → {airspaces:[{name, type, cls, lo, hi, poly:[[lat,lon]]}]}  (openAIP)
+ *   POST /aircraft               {action:'list'|'get', autorouter, id?} → {rows} | {aircraft}  (the user's autorouter aircraft)
  *   GET  /sigmet                 → {sigmets:[{fir, hazard, qual, from, to, base, top, coords:[[lat,lon]], raw}]}  (Aviation Weather Center)
  *   GET  /                       → {ok:true, faa:boolean, accounts:boolean}
  *   Accounts (Authorization: Bearer <session token> unless noted):
@@ -215,6 +216,24 @@ export async function route(body) {
   if (st.fresh) { out.token = st.fresh.token; out.expires_in = st.fresh.expires_in; }
   return out;
 }
+/* the user's aircraft stored in autorouter: list (with performance summary) and full definition */
+export async function aircraft(body) {
+  const a = body.autorouter || {}, act = String(body.action || '');
+  if (!a.user || !(a.pass || a.token)) throw new HttpError(400, 'Enter your autorouter login in Settings to load your aircraft.');
+  const st = { token: a.token || '', fresh: null }, out = {};
+  if (act == 'list') {
+    const j = await arReq(a, st, 'GET', 'aircraft?page=1&rows=100&sidx=callsign&sord=asc&details=yes');
+    out.rows = (j && Array.isArray(j.rows) ? j.rows : []).map(x => ({ id: +x.id, callsign: String(x.callsign || ''), manufacturer: String(x.manufacturer || ''),
+      model: String(x.model || ''), year: +x.year || 0, def: !!x.defaultaircraft, checked: !!x.modelchecked, mtom: +x.mtom || 0, fuelunit: x.fuelunit || '', massunit: x.massunit || '' }));
+  } else if (act == 'get') {
+    const id = parseInt(body.id, 10); if (!(id > 0)) throw new HttpError(400, 'Aircraft ID missing.');
+    const j = await arReq(a, st, 'GET', 'aircraft/' + id);
+    if (!j || typeof j != 'object' || Array.isArray(j)) throw new HttpError(502, 'autorouter returned no aircraft definition.');
+    out.aircraft = j;
+  } else throw new HttpError(400, 'Unknown aircraft action.');
+  if (st.fresh) { out.token = st.fresh.token; out.expires_in = st.fresh.expires_in; }
+  return out;
+}
 /* airspaces for VFR route finding from openAIP (the user's own API key), reduced to polygons with limits */
 const OAIP = 'https://api.core.openaip.net/api/airspaces';
 const lim = l => l ? { v: +l.value || 0, u: +l.unit || 0, d: +l.referenceDatum || 0 } : null;
@@ -396,6 +415,7 @@ export default {
       }
       if (url.pathname == '/airspace' && req.method == 'POST') return json(await airspace(await req.json().catch(() => ({}))), 200, c.h);
       if (url.pathname == '/sigmet' && req.method == 'GET') return json(await sigmets(), 200, c.h);
+      if (url.pathname == '/aircraft' && req.method == 'POST') return json(await aircraft(await req.json().catch(() => ({}))), 200, c.h);
       if (url.pathname == '/route' && req.method == 'POST') return json(await route(await req.json().catch(() => ({}))), 200, c.h);
       if (url.pathname == '/fpl' && req.method == 'POST') {
         const body = await req.json().catch(() => { throw new HttpError(400, 'Body must be JSON.'); });

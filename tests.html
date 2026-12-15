@@ -838,6 +838,34 @@ describe('Route finding and weather along the route',()=>{
   W.S.m_dst='';eq(W.windFor('dst',F),null);eq(W.metTime('METAR EDDS 090950Z',new Date(Date.UTC(2026,11,9))),Date.UTC(2026,11,9,9,50))});
  test('Performance shows where the runway wind comes from',()=>{W.render();const d=document.getElementById('app').contentDocument;has(d.getElementById('pr_dep').textContent,'Wind from');has(d.getElementById('pr_dep').textContent,'METAR')});
 });
+describe('Aircraft from autorouter and the route map',()=>{
+ const AR={callsign:'DEABC',year:1976,icaotypename:'C172',manufacturername:'Cessna',modelname:'172',equipment:'SBDGRY',transponder:'S',pbn:'B2D2S1',com:'',nav:'',per:'A',rmk:'TEST',
+  colormarking:'white with blue',emergencyradio:'E',survival:'',lifejackets:'',dinghies:0,remarks:'',fuelunit:'usgal',fuelmass:6,defaultmaxfl:120,homebase:'EDDS',
+  cruise:[{name:'Normal',mass:2300,isaoffs:0,flags:'interpolate',points:[{pa:0,ff:10,tas:105},{pa:4000,ff:10,tas:109},{pa:8000,ff:9,tas:113}]},{name:'Normal',mass:2000,isaoffs:0,points:[{pa:0,ff:8,tas:100}]},{name:'Economy',mass:2300,isaoffs:0,points:[{pa:0,ff:8,tas:95},{pa:8000,ff:7,tas:100}]},{name:'Hold',flags:'hold',points:[{pa:0,ff:7,tas:80}]}],
+  wb:{mtom:2300,mlm:2300,armunitname:'in',massunitname:'lb',stations:[{name:'Basic Empty Mass',flags:'fixed',massmax:1500,arm:39},{name:'Front Row',flags:'seating',seats:2,massmax:400,arm:37},
+   {name:'Fuel',flags:'avgas',massmax:318,arm:[{mass:100,arm:46},{mass:318,arm:48}]},{name:'Back row',flags:'seating',seats:2,massmax:400,arm:73},{name:'Baggage',flags:'',massmax:120,arm:95}],
+   envelopes:[{name:'Normal',points:[{mass:1500,arm:35},{mass:1500,arm:47.3},{mass:2300,arm:47.3},{mass:2300,arm:41},{mass:1950,arm:35}]}]},
+  distances:{unitname:'ft',vrotate:55,takeoff:[{da:0,gnddist:865,obstdist:1525},{da:5000,gnddist:1310,obstdist:2440}],landing:[{da:0,gnddist:575,obstdist:1335},{da:8000,gnddist:700,obstdist:1600}]}};
+ test('Registration with the dash, by prefix',()=>{eq(W.arReg('DEABC'),'D-EABC');eq(W.arReg('hbxyz'),'HB-XYZ');eq(W.arReg('OE-KAB'),'OE-KAB');eq(W.arReg('N12345'),'N12345')});
+ test('Definition becomes the app aircraft: units, stations, envelope, fuel, distances',()=>{const o=W.arMap(AR);
+  eq(o.o_reg,'D-EABC');eq(o.o_icao,'C172');eq(o.o_eq,'SBDGRY/S');eq(o.o_type,'Cessna 172');eq(o.o_i18a,'PBN/B2D2S1');eq(o.o_i18b,'PER/A RMK/TEST');eq(o.o_i19,'R/E A/WHITE WITH BLUE');
+  eq(o.o_bew,680);near(o.o_bewArm,.991,.001);near(o.o_front,.94,.001);near(o.o_rear,1.854,.001);near(o.o_bag,2.413,.001);near(o.o_fuelArm,1.219,.001);
+  eq(o.o_mtow,1043);eq(o.o_mlw,1043);near(o.o_dens,.719,.001);near(o.o_cap,201,1);eq(o.o_env.split(';').length,5);ok(/^0\.889,680/.test(o.o_env),o.o_env);
+  eq(o.o_to,Math.round(1525*.3048));eq(o.o_ld,Math.round(1335*.3048));eq(o.o_vr,55)});
+ test('Cruise table: heaviest mass per power setting, litres per hour, no holding',()=>{const t=JSON.parse(W.arMap(AR).o_cruise);
+  eq(Object.keys(t).sort().join(),'Economy,Normal');eq(t.Normal.length,3);near(t.Normal[0][2],37.9,.1);eq(W.arMap(AR).o_crName,'Normal')});
+ test('Fuel plan uses the autorouter cruise table at the cruise altitude',()=>{Object.assign(W.S,W.arMap(AR),{ac:'ar:7',f_pa:6000});W.render();
+  const F=W.fuel();near(F.tas,111,.01);near(F.burn,9.5*3.78541,.2);W.S.o_crName='Economy';near(W.fuel().tas,98.75,.01);W.S.f_pa=12000;ok(W.fuel().ms.some(m=>/covers 0–8,000 ft/.test(m[1])),'note outside the table')});
+ test('Flight plan carries type, equipment, item 18 and item 19 from autorouter',()=>{Object.assign(W.S,W.arMap(AR),{ac:'ar:7',fpl_type:'',fpl_eq:'',fpl_id:''});const t=W.fplText(W.fuel());
+  has(t,'(FPL-DEABC-VG');has(t,'-C172/L-SBDGRY/S');has(t,'-PBN/B2D2S1 DOF/');has(t,'PER/A RMK/TEST');has(t,'R/E A/WHITE WITH BLUE)')});
+ test('Aircraft choice is kept for ar:<id>, otherwise back to D-ELPA',()=>{eq(W.clean(Object.assign(W.DEF(),{ac:'ar:12'})).ac,'ar:12');eq(W.clean(Object.assign(W.DEF(),{ac:'ar:x'})).ac,'delpa')});
+ test('Route definition sits in the header below the aerodromes',()=>{const D=document.getElementById('app').contentDocument,h=D.querySelector('header .rtdef');ok(h,'route row');
+  ['f_pa','fpl_route','rtFind','rtSrc'].forEach(id=>ok(h.contains(D.getElementById(id)),id));W.S.rules='IFR';W.render();eq(D.getElementById('rtLab').textContent,'IFR route (item 15)')});
+ test('Map: route, alternate, avoided airspace and attribution',()=>{const R={pts:[{n:'EDDS',lat:48.69,lon:9.22},{n:'WP1',lat:48.3,lon:9.0},{n:'EDNY',lat:47.67,lon:9.51}],
+   as:[{n:'ED-R 1',t:1,c:null,lo:{v:0,u:1,d:0},hi:{v:100,u:6,d:2},p:[[48.4,9.05],[48.4,9.3],[48.2,9.3],[48.2,9.05]]}]};const h=W.routeMap(R,W.fuel());
+  has(h,'class="rmline"');has(h,'class="rmalt"');has(h,'class="rmas"');has(h,'>WP1<');has(h,'EDTY (alternate)');has(h,'OpenStreetMap');has(h,'GND – FL100');
+  const V=W.mapView([[48.69,9.22],[47.67,9.51]],900,460),[x,y]=V.P(48.69,9.22);ok(x>0&&x<900&&y>0&&y<460,'inside the view');ok(V.z>=7&&V.z<=10,'zoom '+V.z)});
+});
 describe('Account gate',()=>{
  test('The sign-in is required only where the account server accepts the page',()=>{eq(['timmsch.github.io','localhost','127.0.0.1','abc.claudeusercontent.com','claude.ai',''].map(W.accHost),[true,true,true,false,false,false])});
  test('Without an account only the sign-in page is open; the navigation shows just the account icon',()=>{

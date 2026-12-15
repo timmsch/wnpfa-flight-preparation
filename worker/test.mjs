@@ -236,5 +236,22 @@ await T('Airspace: openAIP polygons with limits, the key goes in the header; ref
   assert.equal(calls.length, 0);
 });
 
+await T('Aircraft: list with performance summary and full definition, token from the login', async () => {
+  mock((u, init) => {
+    if (u.endsWith('/oauth2/token')) return J({ access_token: 'tok', expires_in: 3600 });
+    if (u.includes('/aircraft?')) return J({ page: 1, total: 1, records: 1, rows: [{ id: 123, uid: 42, callsign: 'DEXXX', manufacturer: 'Piper', model: 'PA-28-181', year: 1979, defaultaircraft: true, modelchecked: true, mtom: 2550, fuelunit: 'usgal', massunit: 'lb' }] });
+    if (/\/aircraft\/123$/.test(u)) return J({ callsign: 'DEXXX', icaotypename: 'P28A', equipment: 'SDFGY', transponder: 'S' });
+    return J({ error: 'unexpected ' + u }, 500);
+  });
+  let r = await call('/aircraft', { method: 'POST', body: JSON.stringify({ action: 'list', autorouter: { user: 'a@b.c', pass: 'x' } }) });
+  let j = await r.json();
+  assert.equal(r.status, 200); assert.equal(j.rows.length, 1); assert.equal(j.rows[0].callsign, 'DEXXX'); assert.equal(j.rows[0].def, true); assert.equal(j.token, 'tok');
+  assert.match(calls[1].u, /details=yes/); assert.equal(calls[1].init.headers.authorization, 'Bearer tok');
+  r = await call('/aircraft', { method: 'POST', body: JSON.stringify({ action: 'get', id: 123, autorouter: { user: 'a@b.c', token: 'tok' } }) });
+  j = await r.json(); assert.equal(j.aircraft.icaotypename, 'P28A'); assert.equal(calls.length, 3); assert.match(calls[2].u, /aircraft\/123$/);
+  r = await call('/aircraft', { method: 'POST', body: JSON.stringify({ action: 'get', id: 'x', autorouter: { user: 'a@b.c', token: 'tok' } }) }); assert.equal(r.status, 400);
+  r = await call('/aircraft', { method: 'POST', body: JSON.stringify({ action: 'list' }) }); assert.equal(r.status, 400);
+});
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
