@@ -765,7 +765,8 @@ describe('Add-flight sheet',()=>{
 describe('Route finding and weather along the route',()=>{
  const A={lat:48.69,lon:9.22},B={lat:49.5,lon:11.08};
  const box=(la0,lo0,la1,lo1)=>[[la0,lo0],[la0,lo1],[la1,lo1],[la1,lo0]];
- test('Mode follows the flight rules unless set to direct',()=>{eq(W.rMode(),'vfr');W.S.rules='IFR';eq(W.rMode(),'ifr');W.S.route_mode='direct';eq(W.rMode(),'direct')});
+ test('Mode follows the flight rules button',()=>{eq(W.rMode(),'vfr');W.S.rules='IFR';eq(W.rMode(),'ifr');W.S.rules='VFR';eq(W.rMode(),'vfr')});
+ test('Route section comes first and switching the rules asks for a new route',()=>{const D=document.getElementById('app').contentDocument,secs=[...D.querySelectorAll('main > section.sec')].map(x=>x.id);eq(secs[0],'route');eq(secs[1],'weather');ok(!D.getElementById('route_mode'),'no route mode select');ok(D.getElementById('route').contains(D.getElementById('rtCard')));const k1=W.routeKey();W.S.rules='IFR';ok(W.routeKey()!=k1,'key changes with the rules')});
  test('VFR path goes around a control zone on the direct line, 1.5 NM clear, and stays direct when the cruise is above it',()=>{
   const as=[{name:'CTR X',type:4,cls:3,lo:{v:0,u:1,d:0},hi:{v:3500,u:1,d:1},poly:box(48.95,9.9,49.25,10.3)}];
   const r=W.vfrPath(A,B,as,2500,0);ok(r.ok,'path');ok(r.pts.length>=1,'a turn point');eq(r.avoided,['CTR X']);

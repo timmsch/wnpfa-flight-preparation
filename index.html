@@ -254,6 +254,14 @@ header .acl li span{color:inherit;font-size:15px}
 <nav class="strip" aria-label="Status"><div class="tiles" id="tiles"></div></nav>
 
 <main id="main">
+<section id="route" class="band sec"><div class="wrap">
+ <div class="sh"><span class="big" id="bR">R</span><div><h2>Route</h2><p>The flight rules at the top decide everything that follows: with VFR the app finds a VFR route around airspace, with IFR an IFR route through the airway network. Weather along the route, minima, fuel reserves, performance and the flight plan follow the same choice and update when you switch.</p></div></div>
+ <div class="card" id="rtCard"><h3>Waypoints</h3>
+  <div class="lbar"><button id="rtFind">Find the route again</button><span class="sum" id="rtSrc"></span></div>
+  <div id="rtBody"></div>
+  <p class="sum">VFR: the shortest way around restricted, danger and prohibited areas, control zones, ATZ and TMA/CTA of class A to D whose lower limit is below the cruise altitude, 1.5 NM clear, from openAIP with your key (Settings → Live data). Airspace around the departure and destination is not avoided: follow the published VFR routes and ATC. IFR: the autorouter router finds an IFPS-validated route with your autorouter login. The route length goes into the fuel plan, the route into item 15 and the weather along it into the forecast.</p></div>
+</div></section>
+
 <section id="weather" class="band sec"><div class="wrap">
  <div class="sh"><span class="big" id="bW">W</span><div><h2>Weather</h2><p>Load METAR and TAF from aviationweather.gov through your data proxy, or paste them. The app decodes them, sets the flight category and checks them against your minima in a window of ±1 h around ETD and ETA.</p></div></div>
  <div class="lbar"><button class="pri" id="wxLoad">Load METAR and TAF</button><span class="sum" id="wxSrc"></span></div>
@@ -297,11 +305,6 @@ header .acl li span{color:inherit;font-size:15px}
 
 <section id="fuel" class="band sec"><div class="wrap">
  <div class="sh"><span class="big" id="bF">F</span><div><h2>Fuel</h2><p>Fuel plan under EASA Part-NCO with your personal reserve from Settings, whichever is larger. <span class="poh">D-ELPA cruise speed and fuel flow from POH Fig. 5-21 and 5-19 (ISA, 1157 kg).</span></p></div></div>
- <div class="card" id="rtCard" style="margin-bottom:16px"><h3>Route</h3>
-  <div class="fr"><label class="f"><span>Route finding</span><select id="route_mode" data-k="route_mode"><option value="auto">Automatic: VFR or IFR route by the flight rules</option><option value="direct">Direct line</option></select></label></div>
-  <div class="lbar"><button id="rtFind">Find the route again</button><span class="sum" id="rtSrc"></span></div>
-  <div id="rtBody"></div>
-  <p class="sum">VFR: the shortest way around restricted, danger and prohibited areas, control zones, ATZ and TMA/CTA of class A to D whose lower limit is below the cruise altitude, 1.5 NM clear, from openAIP with your key (Settings → Live data). Airspace around the departure and destination is not avoided: follow the published VFR routes and ATC. IFR: the autorouter router finds an IFPS-validated route with your autorouter login. The route length goes into the fuel plan, the route into item 15 and the weather along it into the forecast.</p></div>
  <div class="g2">
   <div class="card"><h3>Tank</h3><div class="tank" id="tank"></div><div class="scroll"><table class="t" id="fTab"></table></div></div>
   <div class="card"><h3>Route and cruise</h3>
@@ -470,7 +473,7 @@ header .acl li span{color:inherit;font-size:15px}
    <p class="sum">Windy needs a <b>Point Forecast API key</b> from api.windy.com/keys; a Windy Premium subscription of the app does not include one, and the free testing key returns randomised data. The key goes straight from this browser to Windy and is saved encrypted in your account, never in a share link. Without a key the model forecast comes from Open-Meteo (ICON-D2, ICON-EU, ECMWF, GFS). METAR, TAF and NOTAMs are not available from Windy and come through the proxy.</p>
    <p class="sum">VFR route finding uses airspace data from <b>openAIP</b>: a free API key from openaip.net (account, then API clients). Without it the VFR route is the direct line. IFR routes come from the autorouter router with your autorouter login; the aircraft ID is one of your aircraft at autorouter (empty: its built-in PA-28R).</p>
    <p><button id="connTest">Test proxy</button> <button id="connForget">Forget login</button> <span class="sum" id="connMsg"></span></p></div>
-  <div class="card"><h3>Saved</h3><p id="setInfo" class="sum"></p><p><a href="#weather" class="tag" style="padding:10px 14px;display:inline-block;text-decoration:none">Back to flight</a> <button id="setReset">Restore defaults</button></p></div>
+  <div class="card"><h3>Saved</h3><p id="setInfo" class="sum"></p><p><a href="#route" class="tag" style="padding:10px 14px;display:inline-block;text-decoration:none">Back to flight</a> <button id="setReset">Restore defaults</button></p></div>
  </div>
 </div></section>
 
@@ -509,7 +512,7 @@ const DEF=()=>({rules:'VFR',ac:'delpa',dep:'EDDS',dst:'EDNY',alt:'EDTY',etd:'202
  notams:'A0487/26 NOTAMN\nQ) EDGG/QMXLC/IV/M/A/000/999/4841N00913E005\nA) EDDS B) 2612050600 C) 2612202000\nE) TWY B BTN TWY B3 AND B5 CLSD DUE TO WIP.\n\nA0512/26 NOTAMN\nQ) EDMM/QIGAS/I/BO/A/000/999/4740N00932E005\nA) EDNY B) 2612080700 C) 2612121600\nE) ILS RWY 24 GP U/S. LOC AVBL.\n\nB1203/26 NOTAMN\nQ) EDMM/QOBCE/IV/M/A/000/015/4739N00930E001\nA) EDNY B) 2612010000 C) 2612312359\nE) OBST CRANE ERECTED 4739.12N 00929.80E, 350FT AGL, 1720FT AMSL, LGT.\n\nC0981/26 NOTAMN\nQ) EDGG/QRRCA/IV/BO/W/000/055/4831N00932E010\nA) EDGG B) 2612090800 C) 2612091600\nE) ED-R 132 ACT.\nF) GND G) 5500FT AMSL',
  nhide:{'A0487/26':true},nsrc:{src:'sample'},nfir:'',aloft:null,windy:null,fpl_ar:null,wxsrc:null,
  pic:'',pob:1,fpl_st:'none',fpl_lvl:'VFR',fpl_id:'',fpl_type:'',fpl_eq:'',fpl_route:'DCT',
- acoa:'',enr:'',route_mode:'auto',rwx_model:'auto',route:null,rwx:null,sig:null,
+ acoa:'',enr:'',rwx_model:'auto',route:null,rwx:null,sig:null,
  p_dep_elev:1276,p_dep_rwy:'25',p_dep_hdg:252,p_dep_len:3345,p_dep_surf:'asph',p_dep_slope:0,p_dep_oat:'',p_dep_qnh:'',p_dep_poh:'',p_dep_flaps:'',p_dep_man:false,
  p_dst_elev:1367,p_dst_rwy:'24',p_dst_hdg:240,p_dst_len:2150,p_dst_surf:'asph',p_dst_slope:0,p_dst_oat:'',p_dst_qnh:'',p_dst_poh:'',p_dst_man:false,
  f_dist:62,f_wind:-10,f_pa:4500,f_pwr:'65',f_tas:110,f_burn:36,f_taxi:4,f_climb:8,f_altd:0,f_extra:0,f_fob:150,f_fair:'on',
@@ -903,7 +906,7 @@ function aloftHtml(al){if(!al||!al.pts)return'<p class="sum">No model forecast l
   return'<tr><th>'+esc(p.n)+'<br><span class="sum">'+utz(new Date(p.t))+'</span></th>'+MS.map(m=>'<td class="nu">'+wTxt(p.m[m[0]])+'</td>').join('')+'<td class="nu">'+(fz!=null?fm(Math.round(fz*3.28084/100)*100)+' ft':'–')+'</td></tr>'}).join('')+'</tbody></table></div>'+
   '<p class="sum">'+al.lvl+' hPa ≈ '+fm(Math.round(hpaFt(al.lvl)/100)*100)+' ft pressure altitude, nearest to '+fm(al.ft)+' ft cruise. Track '+String(Math.round(al.track)%360).padStart(3,'0')+'° true.'+(W2?' Mean wind component '+(W2.comp<0?'':'+')+fm(W2.comp)+' kt ('+W2.models.join(', ')+'), used in the fuel plan.':'')+' Loaded '+utz(new Date(al.at))+'.'+(al.err?' '+esc(al.err)+'.':'')+(al.key&&al.key!==aloftKey()?' Route, ETD or cruise altitude changed: loading again.':'')+'</p>'}
 /* ---------- Route: direct, VFR around controlled and restricted airspace (openAIP), IFR from the autorouter router ---------- */
-const rMode=()=>S.route_mode=='direct'?'direct':S.rules=='IFR'?'ifr':'vfr';
+const rMode=()=>S.rules=='IFR'?'ifr':'vfr';
 const RLAB={direct:'Direct',vfr:'VFR route',ifr:'IFR route (autorouter)'};
 const cruiseFt=()=>num(S.f_pa)||4500;
 const routeKey=()=>{const m=rMode();return[S.dep,S.dst,m,m=='vfr'?Math.round(cruiseFt()/500)*500+'|'+(CONN.oaKey?'oa':''):'',m=='ifr'?String(S.alt||'')+'|'+String(S.etd||'').slice(0,10):''].join('|').toUpperCase()};
@@ -1156,7 +1159,7 @@ async function signOut(){try{await api('/auth/logout','POST',{})}catch(e){}ACCT=
 const flName=()=>[S.dep,S.dst].filter(Boolean).join('–')+(S.etd?' '+S.etd.slice(0,10):'');
 async function saveFlightAs(name){name=(name||'').trim()||flName();const ex=FLIGHTS.find(f=>f.name==name),id=ex?ex.id:Array.from(crypto.getRandomValues(new Uint8Array(9)),b=>'abcdefghijklmnopqrstuvwxyz0123456789'[b%36]).join('');
  const j=await api('/data/flights/'+id,'PUT',{name,flight:S});FLIGHTS=j.flights||FLIGHTS;renderAcc();return id}
-async function openFlight(id){const f=await api('/data/flights/'+id);S=clean(Object.assign(DEF(),f.flight));sync();save();render();location.hash='#weather'}
+async function openFlight(id){const f=await api('/data/flights/'+id);S=clean(Object.assign(DEF(),f.flight));sync();save();render();location.hash='#route'}
 async function deleteFlight(id){const j=await api('/data/flights/'+id,'DELETE');FLIGHTS=j.flights||[];renderAcc()}
 async function changePw(pw,npw){if((npw||'').length<10)throw new Error('the new password needs at least 10 characters');const key=await deriveKey(npw,ACCT.email);
  await api('/auth/password','POST',{password:pw,newPassword:npw,conn:await encConn(CONN,key)});ACCT.key=key;saveA()}
@@ -2031,7 +2034,7 @@ function clean(s){
  if(!['VFR','IFR'].includes(s.rules))s.rules='VFR';if(!['delpa','own'].includes(s.ac))s.ac='delpa';if(!['55','65','75'].includes(String(s.f_pwr)))s.f_pwr='65';
  s.nhide=s.nhide&&typeof s.nhide=='object'?s.nhide:{};s.chk=s.chk&&typeof s.chk=='object'?s.chk:{};
  if(typeof s.acoa_auto!='boolean')s.acoa_auto=!(s.acoa||'').trim()||/^Weather below minima en route or at [\w-]+: divert to [\w-]+ or return to [\w-]+\.$/.test(s.acoa.trim());
- if(!['auto','direct'].includes(s.route_mode))s.route_mode='auto';if(!RWM.some(m=>m[0]==s.rwx_model))s.rwx_model='auto';
+ delete s.route_mode;if(!RWM.some(m=>m[0]==s.rwx_model))s.rwx_model='auto';
  ['nsrc','aloft','wxsrc','windy','fpl_ar','route','rwx','sig'].forEach(k=>{if(!s[k]||typeof s[k]!='object')s[k]=k=='nsrc'?{src:'sample'}:null});if(typeof s.nfir!='string')s.nfir='';
  if(s.nst&&typeof s.nst=='object'){Object.keys(s.nst).forEach(k=>{if(s.nst[k]=='n')s.nhide[k]=true});delete s.nst}
  return s;
