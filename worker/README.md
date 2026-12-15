@@ -16,6 +16,9 @@ those three services. Winds aloft come from Open-Meteo directly and need no prox
 4. **FAA key (for NOTAMs without autorouter)**: register for free at api.faa.gov and
    request access to the NOTAM API. In the worker: Settings → Variables and Secrets → Add,
    type Secret: `FAA_CLIENT_ID` and `FAA_CLIENT_SECRET`.
+4a. **openAIP key (VFR routes and the airspace map, for every account)**: create a free API
+   client at openaip.net. In the worker: Settings → Variables and Secrets → Add, type Secret:
+   `OPENAIP_KEY`. The key never reaches the browser; map tiles come through `/tiles/`.
 5. **App address**: the worker answers only `https://timmsch.github.io`. For another
    address, add a variable `ALLOWED_ORIGINS` (comma-separated, without a path).
 6. **In the app**: Settings → Live data → Data proxy URL = the address from step 3.
@@ -79,7 +82,8 @@ API access. Then enter your autorouter e-mail and password in Settings → Live 
 | `POST /fpl` | Body `{action, autorouter:{user,pass,token}, fpl?, departure?, eobt?, id?, reason?}`; action `validate` → `{validation}`, `file` → `{flightid, trackingkey, queued}`, `list` → `{rows}`, `cancel` → `{status}` |
 | `POST /route` | Body `{action:'start'\|'poll'\|'stop'\|'close', autorouter, departure, destination, alternate?, eobt?, level?, aircraft?, id?}` → autorouter IFR route finding (`{id}` or `{msgs}`) |
 | `POST /aircraft` | Body `{action:'list'\|'get', autorouter, id?}` → the aircraft in your autorouter account (`{rows}`) or one full definition (`{aircraft}`) |
-| `POST /airspace` | Body `{key, bbox:[s,w,n,e]}` → openAIP airspaces `{airspaces:[{name,type,cls,lo,hi,poly}]}` (VFR route finding) |
+| `POST /airspace` | Body `{bbox:[s,w,n,e]}` → openAIP airspaces `{airspaces:[{name,type,cls,lo,hi,poly}]}` (VFR route finding, key from the secret `OPENAIP_KEY`) |
+| `GET /tiles/z/x/y.png` | openAIP map tile (airspace layer) with `OPENAIP_KEY`; only for pages from `ALLOWED_ORIGINS` (Referer) |
 | `GET /sigmet` | International SIGMETs from aviationweather.gov |
 | `POST /auth/register`, `/auth/login`, `/auth/logout`, `/auth/password`, `/auth/delete` | Accounts |
 | `GET`/`PUT /data`, `GET`/`PUT`/`DELETE /data/flights/<id>` | Synced data (settings, flight, logbook, connection) and saved flights (signed in) |

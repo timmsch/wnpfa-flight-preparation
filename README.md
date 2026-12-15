@@ -91,11 +91,11 @@ Everything lives in `index.html`: open it in a browser, no build step.
   the logbook and the live-data connection across devices; see [worker/README.md](worker/README.md).
 
 - Route finding: VFR routes avoid restricted, danger and prohibited areas, CTR, ATZ and
-  class A–D TMA/CTA below the cruise altitude (airspace from openAIP, free key in Settings);
+  class A–D TMA/CTA below the cruise altitude (airspace from openAIP through the data proxy, which holds the key);
   IFR routes come from the autorouter router (IFPS-validated). The route length goes into the
   fuel plan and the route into item 15.
 - Route definition at the top, below the aerodromes: cruise altitude, item 15 route (found automatically,
-  type to override) and a route map on OpenStreetMap with the openAIP airspace layer (your openAIP key), the
+  type to override) and a route map on OpenStreetMap with the openAIP airspace layer (tiles through the data proxy), the
   airspace the VFR route goes around, SIGMETs and the alternate.
 - Aircraft from autorouter: with an autorouter login the aircraft stored in your autorouter account appear in
   the aircraft list (reloaded each time you open the briefing, together with the chosen aircraft); choosing one loads registration, ICAO type, equipment, PBN and item 18/19 entries, masses,
