@@ -995,6 +995,20 @@ describe('Your own route in the route field',()=>{
   finally{Object.assign(W.S,k)}});
  test('Empty field or DCT: automatic route again',()=>{const k=keep();try{Object.assign(W.S,{dep:'EDDS',dst:'EDNY',fpl_route:'DCT'});ok(!W.routeCur().user,'DCT');W.S.fpl_route='  ';ok(!W.routeCur().user,'empty')}finally{Object.assign(W.S,k)}});
 });
+describe('IFR waypoints in your route',()=>{
+ const keep=()=>({dep:W.S.dep,dst:W.S.dst,fpl_route:W.S.fpl_route,rules:W.S.rules,route_dec:W.S.route_dec});
+ test('Offline list: a five-letter fix becomes a waypoint, marked as 2017 data',()=>{const k=keep();W.navIndex([['KOGOL','','FIX',47.655,11.3653,'',''],['WRB','Warburg','VOR-DME',51.5057,9.1109,'DE','113.7']]);
+  try{Object.assign(W.S,{dep:'EDDS',dst:'EDNY',fpl_route:'DCT KOGOL DCT',route_dec:null});const R=W.routeCur();eq(R.pts.map(p=>p.n),['EDDS','KOGOL','EDNY']);has(R.pts[1].name,'2017 list')}
+  finally{Object.assign(W.S,k)}});
+ test('With autorouter: the route is read with current navdata, airway points included; the decoded points win over the list',async()=>{const k=keep(),c0=Object.assign({},W.CONN),fw=document.getElementById('app').contentWindow,f0=fw.fetch,calls=[];
+  fw.fetch=async(u,o)=>{const b=JSON.parse(o.body);calls.push(b);return new Response(JSON.stringify({pts:[{icao:'EDDS',name:'STUTTGART',lat:48.69,lon:9.22},{icao:'',name:'TEDGO',lat:49.4,lon:9.6,via:'T161'},{icao:'WRB',name:'WARBURG',lat:51.5057,lon:9.1109},{icao:'EDDK',name:'KOELN',lat:50.87,lon:7.14}],dist:250}),{status:200,headers:{'content-type':'application/json'}})};
+  try{Object.assign(W.CONN,{proxy:'https://p.example',arUser:'a@b.c',arPass:'x'});Object.assign(W.S,{dep:'EDDS',dst:'EDDK',rules:'IFR',fpl_route:'DCT TEDGO T161 WRB DCT',route_dec:null});
+   await W.decodeRoute();eq(calls[0].action,'decode');has(calls[0].fpl,'DCT TEDGO T161 WRB DCT');ok(/^\(FPL-/.test(calls[0].fpl),'ICAO flight plan');
+   const R=W.routeCur();ok(R.ar,'from autorouter');eq(R.pts.map(p=>p.n),['EDDS','TEDGO','WRB','EDDK']);eq(R.pts[1].via,'T161');
+   const D=document.getElementById('app').contentDocument;W.render();has(D.getElementById('rtSrc').textContent,'current AIRAC');has(D.getElementById('rtBody').textContent,'T161');
+   W.S.fpl_route='DCT WRB DCT';ok(!W.routeCur().ar,'changed text: not the old decode')}
+  finally{fw.fetch=f0;Object.keys(W.CONN).forEach(x=>delete W.CONN[x]);Object.assign(W.CONN,c0);Object.assign(W.S,k);W.render()}});
+});
 describe('Account gate',()=>{
  test('The sign-in is required only where the account server accepts the page',()=>{eq(['timmsch.github.io','localhost','127.0.0.1','abc.claudeusercontent.com','claude.ai',''].map(W.accHost),[true,true,true,false,false,false])});
  test('Without an account only the sign-in page is open; the navigation shows just the account icon',()=>{
