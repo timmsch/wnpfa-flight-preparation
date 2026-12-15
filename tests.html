@@ -294,7 +294,7 @@ describe('Accounts',()=>{
   fw.fetch=(u,i={})=>{const path=new URL(String(u)).pathname,k=(i.method||'GET')+' '+path;calls.push({k,i,b:i.body?JSON.parse(i.body):undefined});
    const h=routes[k]||Object.entries(routes).find(([r])=>r.endsWith('*')&&k.startsWith(r.slice(0,-1)))?.[1];return h?R(...[].concat(h(calls[calls.length-1]))):R({error:'not found'},false,404)};
   return{calls,done:()=>{fw.fetch=o}}};
- const setup=()=>{W.CONN={proxy:'https://p.example',arUser:'me@ar.de',arPass:'s3cr3t-autorouter',arToken:'',arExp:0};localStorage.removeItem('wnpfa-at')};
+ const setup=()=>{W.CONN={proxy:'https://p.example',arUser:'me@ar.de',arPass:'s3cr3t-autorouter',arToken:'',arExp:0};localStorage.removeItem('wnpfa-at');localStorage.removeItem('wnpfa-pend')};
  test('The live-data connection is encrypted with a key from the account password',async()=>{
   const k=await W.deriveKey('correct horse','a@b.de'),e=await W.encConn({proxy:'https://p',arUser:'me',arPass:'s3cr3t-autorouter'},k);
   ok(!JSON.stringify(e).includes('s3cr3t'),'plaintext in ciphertext');eq(await W.decConn(e,k),{proxy:'https://p',arUser:'me',arPass:'s3cr3t-autorouter',windyKey:'',windyModel:'iconEu'});ok(!document.getElementById('app').contentDocument.getElementById('c_arAc'),'no aircraft ID field');
@@ -310,9 +310,20 @@ describe('Accounts',()=>{
   const m=server({'POST /auth/login':()=>({token:'T2',email:'a@b.de',expires:Date.now()+1e9}),'GET /data':()=>({settings:Object.assign({},W.SDEF,{vfrCeil:'2200'}),flight:Object.assign(W.DEF(),{dep:'EDTY',dst:'EDDS'}),conn,at:{settings:2000,flight:2000,conn:2000},flights:[{id:'abc123',name:'Bodensee',route:'EDDS–EDNY',at:2000}]}),'PUT /data':()=>({ok:true})});
   try{await W.signIn('a@b.de','correct horse');eq([W.PS.vfrCeil,W.S.dep,W.CONN.arUser,W.CONN.arPass],['2200','EDTY','cloud@ar.de','pw2']);
    ok(!m.calls.some(c=>c.k=='PUT /data'),'uploaded although the account was newer');has(FD.getElementById('flList').textContent,'Bodensee')}finally{m.done()}});
- test('Newer local data is kept and uploaded instead',async()=>{setup();localStorage.setItem('wnpfa-at',JSON.stringify({settings:9e12}));W.PS.vfrCeil='1800';
-  const m=server({'GET /data':()=>({settings:Object.assign({},W.SDEF,{vfrCeil:'2200'}),at:{settings:2000},flights:[]}),'PUT /data':()=>({ok:true})});
-  try{W.ACCT={email:'a@b.de',token:'T',key:await W.deriveKey('correct horse','a@b.de')};await W.pull();eq(W.PS.vfrCeil,'1800');eq(m.calls.find(c=>c.k=='PUT /data').b.settings.vfrCeil,'1800')}finally{m.done()}});
+ test('A change not sent yet is kept and uploaded instead',async()=>{setup();localStorage.setItem('wnpfa-at',JSON.stringify({settings:2000}));localStorage.setItem('wnpfa-pend',JSON.stringify({settings:Date.now()}));W.PS.vfrCeil='1800';
+  const m=server({'GET /data':()=>({settings:Object.assign({},W.SDEF,{vfrCeil:'2200'}),at:{settings:2000},flights:[]}),'PUT /data':()=>({ok:true,at:{settings:5000}})});
+  try{W.ACCT={email:'a@b.de',token:'T',key:await W.deriveKey('correct horse','a@b.de')};await W.pull();eq(W.PS.vfrCeil,'1800');eq(m.calls.find(c=>c.k=='PUT /data').b.settings.vfrCeil,'1800');
+   eq(JSON.parse(localStorage.getItem('wnpfa-at')).settings,5000,'server time kept');eq(W.pend().settings,undefined,'no longer pending')}finally{m.done()}});
+ test('A device that has not changed anything takes the newer account copy and uploads nothing (no stale overwrite)',async()=>{setup();
+  localStorage.setItem('wnpfa-at',JSON.stringify({settings:2000,flight:2000,logbook:2000}));W.PS.maxXw=15;localStorage.setItem('wnpfa-pend','{}');
+  const m=server({'GET /data':()=>({settings:Object.assign({},W.SDEF,{maxXw:17,ifrAddH:200}),flight:W.S,logbook:W.LOG,at:{settings:3000,flight:2000,logbook:2000},flights:[]}),'PUT /data':()=>({ok:true,at:{}})});
+  try{W.ACCT={email:'a@b.de',token:'T',key:await W.deriveKey('correct horse','a@b.de')};await W.pull();eq([W.PS.maxXw,W.PS.ifrAddH],[17,200]);ok(!m.calls.some(c=>c.k=='PUT /data'),'nothing uploaded')}finally{m.done()}});
+ test('Update from the old sync rule: a part kept as newer on this device is still uploaded once',async()=>{setup();localStorage.setItem('wnpfa-at',JSON.stringify({settings:9e12}));W.PS.maxXw=17;
+  const m=server({'GET /data':()=>({settings:Object.assign({},W.SDEF),at:{settings:2000},flights:[]}),'PUT /data':()=>({ok:true,at:{settings:5000}})});
+  try{W.ACCT={email:'a@b.de',token:'T',key:await W.deriveKey('correct horse','a@b.de')};await W.pull();eq(W.PS.maxXw,17);eq(m.calls.find(c=>c.k=='PUT /data').b.settings.maxXw,17)}finally{m.done()}});
+ test('Conflict: the later change wins; an old unsent change does not overwrite a newer one from another device',()=>{
+  const d={settings:{maxXw:17}};eq(W.syncPick('settings',d,{settings:3000},{settings:2000},{settings:2500}),'take');eq(W.syncPick('settings',d,{settings:3000},{settings:2000},{settings:3500}),'send');
+  eq(W.syncPick('settings',d,{settings:2000},{settings:2000},{}),'','in sync: nothing');eq(W.syncPick('settings',d,{settings:2000},{settings:2000},{settings:2100}),'send')});
  test('A change is sent once, only the changed part',async()=>{setup();const m=server({'PUT /data':()=>({ok:true})});
   try{W.ACCT={email:'a@b.de',token:'T',key:await W.deriveKey('correct horse','a@b.de')};W.markLocal('settings');W.markLocal('settings');await W.flushSync();
    const puts=m.calls.filter(c=>c.k=='PUT /data');eq(puts.length,1);eq(Object.keys(puts[0].b),['settings']);has(FD.getElementById('syncTxt').textContent,'Synced')}finally{m.done()}});
@@ -328,7 +339,7 @@ describe('Accounts',()=>{
   try{W.ACCT={email:'a@b.de',token:'T',key:'k'};let err='';try{await W.pull()}catch(e){err=e.message}has(err,'Session expired');eq(W.ACCT,null);has(FD.getElementById('accMsg').textContent,'Signed out');
    W.ACCT={email:'a@b.de',token:'T',key:'k'};await W.signOut();eq([W.ACCT,localStorage.getItem('wnpfa-acct')],[null,null]);eq(FD.getElementById('navAcc').getAttribute('aria-label'),'Sign in')}finally{m.done()}});
  test('Changes made while signed out do not override the account (e.g. typing the server URL on a new device)',async()=>{setup();localStorage.removeItem('wnpfa-at');W.ACCT=null;W.markLocal('conn');W.markLocal('settings');
-  eq(localStorage.getItem('wnpfa-at'),null)});
+  eq(localStorage.getItem('wnpfa-at'),null);eq(W.pend(),{})});
  test('Changing the password re-encrypts the connection with the new key',async()=>{setup();const m=server({'POST /auth/password':()=>({ok:true})});
   try{W.ACCT={email:'a@b.de',token:'T',key:await W.deriveKey('correct horse','a@b.de')};await W.changePw('correct horse','new long password');
    const b=m.calls[0].b,nk=await W.deriveKey('new long password','a@b.de');eq([b.password,b.newPassword],['correct horse','new long password']);eq((await W.decConn(b.conn,nk)).arPass,'s3cr3t-autorouter');eq(W.ACCT.key,nk)}finally{m.done()}});
@@ -1233,7 +1244,7 @@ async function run(){
  W=fr.contentWindow.__wnpfa;FD=fr.contentDocument;
  const out=document.getElementById('out');let pass=0,fail=0,rows='';
  /* tests change the app's saved data; keep the user's own and put it back afterwards */
- const KEEP=['wnpfa-v2','wnpfa-settings','wnpfa-conn','wnpfa-acct','wnpfa-at','wnpfa-log'],kept=KEEP.map(k=>localStorage.getItem(k));const CONN0=W.CONN,ACCT0=W.ACCT,LOG0=W.LOG;
+ const KEEP=['wnpfa-v2','wnpfa-settings','wnpfa-conn','wnpfa-acct','wnpfa-at','wnpfa-pend','wnpfa-log'],kept=KEEP.map(k=>localStorage.getItem(k));const CONN0=W.CONN,ACCT0=W.ACCT,LOG0=W.LOG;
  const e=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
  if(!W){document.getElementById('summary').textContent='App did not load: serve this folder over HTTP.';document.getElementById('summary').className='fail';return}
  for(const t of T){
