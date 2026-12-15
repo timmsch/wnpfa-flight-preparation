@@ -37,6 +37,11 @@ Everything lives in `index.html`: open it in a browser, no build step.
   time and night landings computed from the sun position, brought-forward totals, passenger
   recency (FCL.060), SEP revalidation by experience (FCL.740.A), rating/medical/LP expiry
   dates with warnings in the pilot check, sections Import / Export (CSV import, CSV export, JSON backup) and Print (EASA logbook pages).
+- Add a flight with the round plus button at the bottom right of every logbook page. It opens a
+  full-screen sheet in sections (flight, times, landings, crew, remarks) with a section bar at
+  the bottom: one-tap toggles for the pilot function, IFR and night for the whole block time,
+  steppers for landings, and a button that copies aircraft, crew and departure (the last
+  arrival) from the last flight.
 - Logbook sections: total hours with filters (period, type, registration, class, pilot function,
   categories such as instruction, night, IFR, VFR, cross-country) and grouping; qualifications
   (licences, ratings, certificates with expiry); limits per Part-FCL/Part-MED (FCL.060,
