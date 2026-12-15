@@ -138,6 +138,12 @@ tests: `node worker/test.mjs`.
 an ICAO code, one record per line:
 `[icao, name, lat, lon, elevFt, country, [[le, he, lengthM, leHdgTrue, heHdgTrue, surface, leDisplacedM, heDisplacedM], ...]]`.
 
+`navaids.json` holds about 11,000 navaids worldwide (VOR, DME, NDB, TACAN; OurAirports, public domain). It is
+loaded when you type your own route in the route field (e.g. `DCT WRB DCT`): navaids, aerodromes, ICAO
+coordinates and navaid bearing/distance become waypoints, and distance, fuel, route weather, map and item 15
+follow that route. Rebuild it with `python3 tools/build-navaids.py navaids.csv > navaids.json` from the current
+[navaids.csv](https://raw.githubusercontent.com/davidmegginson/ourairports-data/main/navaids.csv).
+
 `airfields.json` is the large airfield database (about 49,000 active aerodromes
 worldwide, OurAirports, public domain), loaded when the logbook or the aerodrome picker is opened.
 The briefing picker searches it (and your own airfields) after the built-in list; those
