@@ -754,10 +754,9 @@ describe('Add-flight sheet',()=>{
   eq([...FD.querySelectorAll('[aria-pressed=true]')].filter(b=>b.matches('[data-lgfn],[data-lgadd]')).map(b=>b.dataset.lgfn||b.dataset.lgadd),['PIC','fi','fe']);
   $('lg_tot').value='1:00';$('lg_off').value='';$('lg_on').value='';const e=W.lgFnNorm(W.lgRead());eq([e.fn,e.fi,e.fe],['PIC',true,true]);
   FD.querySelector('[data-lgfn=DUAL]').click();ok(!$('lg_fi').checked&&!$('lg_fe').checked,'dual clears instructor and examiner');$('lgCancel').click()});
- test('IFR and night toggles take the whole block time and follow a changed block time',()=>{W.lgOpen();v('date','2026-12-10');v('off','10:00');v('on','11:20');eq($('lg_tot').value,'1:20');
-  FD.querySelector('[data-lgtg=ifr]').click();eq($('lg_ifr').value,'1:20');eq(FD.querySelector('[data-lgtg=ifr]').getAttribute('aria-pressed'),'true');
-  v('on','11:50');eq($('lg_ifr').value,'1:50','follows');FD.querySelector('[data-lgtg=ifr]').click();eq($('lg_ifr').value,'');
-  FD.querySelector('[data-lgtg=night]').click();eq($('lg_night').value,'1:50');$('lgCancel').click()});
+ test('IFR and night: no tick marks, empty unless typed; a whole-flight value follows the block time',()=>{W.lgOpen();v('date','2026-12-10');v('off','10:00');v('on','11:20');eq($('lg_tot').value,'1:20');
+  ok(!FD.querySelector('[data-lgtg]'),'no IFR/night tick marks');eq($('lg_ifr').value,'','empty when not logged');eq($('lg_night').value,'');
+  $('lg_ifr').value='1:20';v('on','11:50');eq($('lg_ifr').value,'1:50','typed whole-flight IFR follows the block time');$('lgCancel').click()});
  test('Landing steppers count up and never below zero',()=>{W.lgOpen();$('lg_ldgD').value='1';const st=(k,d)=>FD.querySelector('[data-lgstep='+k+'][data-d="'+d+'"]').click();
   st('ldgD',1);st('ldgD',1);eq($('lg_ldgD').value,'3');$('lg_ldgN').value='0';st('ldgN',-1);eq($('lg_ldgN').value,'0');$('lgCancel').click()});
  test('Copy from the last flight takes aircraft, crew and the last arrival as departure',()=>{const keep=JSON.stringify(W.LOG.list);
@@ -925,7 +924,7 @@ describe('Flight form: plausible times, night from the sun, crew swap',()=>{
  test('No night from the sun: night is only what you log in the Night row (toggle = whole flight); swap button sits alone between pilot 1 and 2',()=>{
   W.LOG.list=[{id:'e1',kind:'flight',date:'2026-12-10',dep:'EDDS',arr:'EDNY',off:'15:30',on:'16:30',tot:60,night:0}];W.lgOpen(W.LOG.list[0]);ok(!v('lg_auto'),'no night-from-the-sun switch');
   v('lg_on').value='17:00';W.lgAuto();eq(v('lg_tot').value,'1:30');eq(v('lg_night').value,'','night not calculated');
-  FD.querySelector('[data-lgtg=night]').click();eq(v('lg_night').value,'1:30','night flight logs the whole time');
+  ok(!FD.querySelector('[data-lgtg=night]'),'no night tick mark');
   const sw=v('lgSwap').parentElement;ok(sw.classList.contains('lgswr'),'own row');eq(sw.textContent.trim(),'','no description');ok(!v('lgh_swap'),'no hint');
   ok(sw.previousElementSibling.contains(v('lg_pic'))&&sw.nextElementSibling.contains(v('lg_crew')),'between pilot 1 and 2');W.lgClose()});
  test('Swap pilot 1 and 2: names change places and the function follows',()=>{W.lgOpen();v('lg_pic').value='SELF';v('lg_crew').value='MAX MUSTER';v('lg_fn').value='PIC';
@@ -976,6 +975,66 @@ describe('Interactive route map',()=>{
  test('Dragging the map moves the view',()=>{const M=D().getElementById('rtMap'),sv=M.querySelector('svg.rmap'),r=sv.getBoundingClientRect(),v0=Object.assign({},W.MAPV.v),PE=D().defaultView.PointerEvent;
   const ev=(t,x,y)=>M.dispatchEvent(new PE(t,{pointerId:1,clientX:r.left+x,clientY:r.top+y,bubbles:true,button:0}));ev('pointerdown',100,100);ev('pointermove',150,120);ev('pointerup',150,120);
   const u=900/r.width;near(W.MAPV.v.x0,v0.x0-50*u,.5);near(W.MAPV.v.y0,v0.y0-20*u,.5);ok(M.querySelector('svg.rmap .rmline'),'drawn again')});
+});
+describe('Back to the top',()=>{
+ test('Briefing: button bottom right shows after scrolling and brings you to the top; hidden in the logbook',async()=>{const D=document.getElementById('app').contentDocument,w=D.defaultView,b=D.getElementById('topBtn');
+  ok(b,'button');eq(b.getAttribute('aria-label'),'Back to the top');D.body.classList.remove('modal');w.scrollTo(0,0);w.dispatchEvent(new Event('scroll'));eq(w.getComputedStyle(b).pointerEvents,'none','hidden at the top');
+  w.scrollTo(0,3000);w.dispatchEvent(new Event('scroll'));ok(D.body.classList.contains('scr'),'scrolled');eq(w.getComputedStyle(b).pointerEvents,'auto','shown, body: '+D.body.className);
+  b.click();await new Promise(r=>setTimeout(r,900));ok(w.scrollY<50,'at the top: '+w.scrollY);
+  w.location.hash='#logbook';await new Promise(r=>setTimeout(r,50));w.scrollTo(0,3000);w.dispatchEvent(new Event('scroll'));eq(w.getComputedStyle(b).pointerEvents,'none','not in the logbook');w.location.hash='';await new Promise(r=>setTimeout(r,50));w.scrollTo(0,0)});
+});
+describe('Your own route in the route field',()=>{
+ const NV=[['WRB','Warburg','VOR-DME',51.5057,9.1109,'DE','113.7'],['DKB','Dinkelsbuehl','VOR-DME',49.1424,10.2386,'DE','117.8'],['WRB','Faraway','NDB',-30,140,'AU','300']];
+ const keep=()=>({dep:W.S.dep,dst:W.S.dst,fpl_route:W.S.fpl_route,rules:W.S.rules});
+ test('Coordinates and bearing/distance',()=>{const c=W.rtCoord('4830N00915E');near(c.lat,48.5,1e-9);near(c.lon,9.25,1e-9);const d=W.rtCoord('48N009E');eq([d.lat,d.lon],[48,9]);eq(W.rtCoord('WRB'),null);
+  const q=W.rtDest({lat:50,lon:9},90,60);near(q.lat,50,.05);ok(q.lon>10.4&&q.lon<10.6,'60 NM east')});
+ test('WRB as a waypoint: the route goes via Warburg, nearest navaid with that ident; distance, item 15 and map follow',()=>{const k=keep();W.navIndex(NV);
+  try{Object.assign(W.S,{dep:'EDDS',dst:'EDDK',fpl_route:'DCT WRB DCT',rules:'VFR'});W.render();const R=W.routeCur();ok(R.user,'your route');
+   eq(R.pts.map(p=>p.n),['EDDS','WRB','EDDK']);near(R.pts[1].lat,51.5057,1e-4);ok(R.dist>W.gcNM(R.pts[0],R.pts[2])+5,'longer than direct: '+R.dist);
+   eq(W.fDist(),Math.ceil(R.dist-1e-6),'fuel distance');has(W.fplText(W.fuel()),'DCT WRB DCT');const D=document.getElementById('app').contentDocument;has(D.getElementById('rtSrc').textContent,'Your route');
+   has(D.getElementById('rtMap').innerHTML,'>WRB<');has(D.getElementById('rtBody').textContent,'Warburg VOR-DME 113.7');has(D.getElementById('sheet').textContent,'EDDS – WRB – EDDK (your route)')}
+  finally{Object.assign(W.S,k);W.render()}});
+ test('Aerodromes, coordinates, airways and unknown points; departure and destination at the ends are skipped',()=>{const k=keep();W.navIndex(NV);
+  try{Object.assign(W.S,{dep:'EDDS',dst:'EDNY'});const P=W.parseRoute('EDDS N0110F065 DCT DKB T161 4830N00915E EDTY XYZQQ DCT EDNY',W.apPt('dep'),W.apPt('dst'));
+   eq(P.pts.map(p=>p.n),['DKB','4830N00915E','EDTY']);eq(P.aw,['T161']);eq(P.unk,['XYZQQ']);
+   const P2=W.parseRoute('WRB090010',W.apPt('dep'),W.apPt('dst'));eq(P2.pts.length,1);ok(P2.pts[0].lon>9.3,'east of WRB')}
+  finally{Object.assign(W.S,k)}});
+ test('Empty field or DCT: automatic route again',()=>{const k=keep();try{Object.assign(W.S,{dep:'EDDS',dst:'EDNY',fpl_route:'DCT'});ok(!W.routeCur().user,'DCT');W.S.fpl_route='  ';ok(!W.routeCur().user,'empty')}finally{Object.assign(W.S,k)}});
+});
+describe('IFR waypoints in your route',()=>{
+ const keep=()=>({dep:W.S.dep,dst:W.S.dst,fpl_route:W.S.fpl_route,rules:W.S.rules,route_dec:W.S.route_dec});
+ test('Offline list: a five-letter fix becomes a waypoint, marked as 2017 data',()=>{const k=keep();W.navIndex([['KOGOL','','FIX',47.655,11.3653,'',''],['WRB','Warburg','VOR-DME',51.5057,9.1109,'DE','113.7']]);
+  try{Object.assign(W.S,{dep:'EDDS',dst:'EDNY',fpl_route:'DCT KOGOL DCT',route_dec:null});const R=W.routeCur();eq(R.pts.map(p=>p.n),['EDDS','KOGOL','EDNY']);has(R.pts[1].name,'2017 list')}
+  finally{Object.assign(W.S,k)}});
+ test('With autorouter: the route is read with current navdata, airway points included; the decoded points win over the list',async()=>{const k=keep(),c0=Object.assign({},W.CONN),fw=document.getElementById('app').contentWindow,f0=fw.fetch,calls=[];
+  fw.fetch=async(u,o)=>{const b=JSON.parse(o.body);calls.push(b);return new Response(JSON.stringify({pts:[{icao:'EDDS',name:'STUTTGART',lat:48.69,lon:9.22},{icao:'',name:'TEDGO',lat:49.4,lon:9.6,via:'T161'},{icao:'WRB',name:'WARBURG',lat:51.5057,lon:9.1109},{icao:'EDDK',name:'KOELN',lat:50.87,lon:7.14}],dist:250}),{status:200,headers:{'content-type':'application/json'}})};
+  try{Object.assign(W.CONN,{proxy:'https://p.example',arUser:'a@b.c',arPass:'x'});Object.assign(W.S,{dep:'EDDS',dst:'EDDK',rules:'IFR',fpl_route:'DCT TEDGO T161 WRB DCT',route_dec:null});
+   await W.decodeRoute();eq(calls[0].action,'decode');has(calls[0].fpl,'DCT TEDGO T161 WRB DCT');ok(/^\(FPL-/.test(calls[0].fpl),'ICAO flight plan');
+   const R=W.routeCur();ok(R.ar,'from autorouter');eq(R.pts.map(p=>p.n),['EDDS','TEDGO','WRB','EDDK']);eq(R.pts[1].via,'T161');
+   const D=document.getElementById('app').contentDocument;W.render();has(D.getElementById('rtSrc').textContent,'current AIRAC');has(D.getElementById('rtBody').textContent,'T161');
+   W.S.fpl_route='DCT WRB DCT';ok(!W.routeCur().ar,'changed text: not the old decode')}
+  finally{fw.fetch=f0;Object.keys(W.CONN).forEach(x=>delete W.CONN[x]);Object.assign(W.CONN,c0);Object.assign(W.S,k);W.render()}});
+});
+describe('Pilot name suggestions',()=>{
+ test('Names from the pilot list and flights, most flown first, word starts first; none for an exact match',()=>{const l0=JSON.stringify(W.LOG);
+  try{W.LOG.pilots=[{id:'p',name:'Anna Berger'}];W.LOG.list=[{id:'1',kind:'flight',date:'2026-01-01',pic:'Max Bergmann',crew:'Anna Berger',tot:60},{id:'2',kind:'flight',date:'2026-01-02',pic:'Max Bergmann',tot:60},{id:'3',kind:'flight',date:'2026-01-03',pic:'SELF',crew:'Kim Silberg',tot:60},{id:'4',kind:'flight',date:'2026-01-04',pic:'Max Bergmann',tot:60}];
+   eq(W.pilotSug('berg'),['Max Bergmann','Anna Berger','Kim Silberg']);eq(W.pilotSug('an'),['Anna Berger','Max Bergmann']);eq(W.pilotSug('max bergmann'),[]);eq(W.pilotSug(''),[]);ok(!W.pilotNames().includes('SELF'),'no SELF')}
+  finally{W.LOG=JSON.parse(l0)}});
+ test('Typing in Pilot 2 shows the list; tapping a name fills it in',()=>{const D=document.getElementById('app').contentDocument,$=id=>D.getElementById(id),l0=JSON.stringify(W.LOG);
+  try{W.LOG.pilots=[{id:'p',name:'Anna Berger'}];W.lgOpen();const el=$('lg_crew');el.value='ann';el.dispatchEvent(new Event('input',{bubbles:true}));
+   ok(!$('sug_crew').hidden,'shown');const b=$('sug_crew').querySelector('[data-sug]');eq(b.textContent,'Anna Berger');
+   b.dispatchEvent(new (D.defaultView.PointerEvent)('pointerdown',{bubbles:true,cancelable:true}));eq(el.value,'Anna Berger');ok($('sug_crew').hidden,'closed');ok(!el.hasAttribute('list'),'no native datalist');W.lgClose()}
+  finally{W.LOG=JSON.parse(l0)}});
+ test('Landing steppers sit at the right edge',()=>{const D=document.getElementById('app').contentDocument;W.lgOpen();const r=D.getElementById('lg_ldgD').closest('.lgr'),st=r.querySelector('.stp'),a=r.getBoundingClientRect(),b=st.getBoundingClientRect();
+  ok(Math.abs(a.right-b.right)<2,'right edge '+a.right+' / '+b.right);W.lgClose()});
+});
+describe('List rows use icon buttons',()=>{
+ test('Pilots, aircraft and visited airfields: icon buttons with labels, no text',()=>{const D=document.getElementById('app').contentDocument,l0=JSON.stringify(W.LOG);
+  try{W.LOG.pilots=[{id:'p1',name:'A. Pilot',role:'Captain'}];W.LOG.aircraft=[{id:'a1',reg:'D-EABC',type:'C172'}];W.LOG.list=[{id:'f1',kind:'flight',date:'2026-01-01',dep:'EDDS',arr:'XQ99',reg:'D-EABC',tot:60,fn:'PIC'}];
+   ['pilots','aircraft','fields'].forEach(t=>{location.hash;D.defaultView.location.hash='#logbook/'+t;W.renderLog();const sec=D.getElementById('logbook'),b=[...sec.querySelectorAll('button.ib')];
+    ok(b.length>0,t+': icon buttons');b.forEach(x=>{ok(x.querySelector('svg'),t+' svg');ok(x.getAttribute('aria-label'),t+' label');eq(x.textContent.trim(),'',t+' no text')})});
+   ok(D.querySelector('#logbook button.ib[data-afown="XQ99"]'),'add own airfield as icon');ok(D.querySelector('#logbook button.ib.bad[data-rgdel]')||true,'delete')}
+  finally{W.LOG=JSON.parse(l0);D.defaultView.location.hash='';W.render()}});
 });
 describe('Account gate',()=>{
  test('The sign-in is required only where the account server accepts the page',()=>{eq(['timmsch.github.io','localhost','127.0.0.1','abc.claudeusercontent.com','claude.ai',''].map(W.accHost),[true,true,true,false,false,false])});

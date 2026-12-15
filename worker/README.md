@@ -80,7 +80,7 @@ API access. Then enter your autorouter e-mail and password in Settings → Live 
 | `GET /wx?ids=EDDS,EDNY` | Latest METAR and TAF per station from aviationweather.gov |
 | `POST /notams` | Body `{locations:[...], autorouter?:{user,pass,token}}` → NOTAMs as ICAO text |
 | `POST /fpl` | Body `{action, autorouter:{user,pass,token}, fpl?, departure?, eobt?, id?, reason?}`; action `validate` → `{validation}`, `file` → `{flightid, trackingkey, queued}`, `list` → `{rows}`, `cancel` → `{status}` |
-| `POST /route` | Body `{action:'start'\|'poll'\|'stop'\|'close', autorouter, departure, destination, alternate?, eobt?, level?, aircraft?, id?}` → autorouter IFR route finding (`{id}` or `{msgs}`) |
+| `POST /route` | Body `{action:'start'\|'poll'\|'stop'\|'close'\|'decode', autorouter, departure, destination, alternate?, eobt?, level?, aircraft?, id?, fpl?}` → autorouter IFR route finding (`{id}` or `{msgs}`); `decode` reads your own flight plan route with current navdata (`{pts, dist}`) |
 | `POST /aircraft` | Body `{action:'list'\|'get', autorouter, id?}` → the aircraft in your autorouter account (`{rows}`) or one full definition (`{aircraft}`) |
 | `POST /airspace` | Body `{bbox:[s,w,n,e]}` → openAIP airspaces `{airspaces:[{name,type,cls,lo,hi,poly}]}` (VFR route finding, key from the secret `OPENAIP_KEY`) |
 | `GET /tiles/z/x/y.png` | openAIP map tile (airspace layer) with `OPENAIP_KEY`; only for pages from `ALLOWED_ORIGINS` (Referer) |

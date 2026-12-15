@@ -138,6 +138,19 @@ tests: `node worker/test.mjs`.
 an ICAO code, one record per line:
 `[icao, name, lat, lon, elevFt, country, [[le, he, lengthM, leHdgTrue, heHdgTrue, surface, leDisplacedM, heDisplacedM], ...]]`.
 
+IFR waypoints in your own route: with an autorouter login (Settings → Live data) the typed route is sent to autorouter as an
+ICAO flight plan and read with its current AIRAC navdata, without routing; every fix, navaid and airway point comes back with
+its position and is used for distance, fuel, weather, map and the waypoint table. Without a login the offline list below is used.
+
+`navaids.json` holds about 11,000 navaids worldwide (VOR, DME, NDB, TACAN; OurAirports, public domain) and about 6,500 IFR
+waypoints, mainly Europe (github.com/euvl/aviation-waypoints, MIT licence, Copyright (c) 2017 Yev Vlasenko; 2017 data, so
+positions are marked for checking). It is
+loaded when you type your own route in the route field (e.g. `DCT WRB DCT`): navaids, aerodromes, ICAO
+coordinates and navaid bearing/distance become waypoints, and distance, fuel, route weather, map and item 15
+follow that route. Rebuild it with `python3 tools/build-navaids.py navaids.csv waypoints.json > navaids.json` from the current
+[navaids.csv](https://raw.githubusercontent.com/davidmegginson/ourairports-data/main/navaids.csv) and
+[waypoints.json](https://raw.githubusercontent.com/euvl/aviation-waypoints/master/waypoints.json).
+
 `airfields.json` is the large airfield database (about 49,000 active aerodromes
 worldwide, OurAirports, public domain), loaded when the logbook or the aerodrome picker is opened.
 The briefing picker searches it (and your own airfields) after the built-in list; those

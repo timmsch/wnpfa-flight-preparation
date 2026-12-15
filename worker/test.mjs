@@ -213,6 +213,23 @@ await T('IFR route: start sends the request to the autorouter router, poll retur
   assert.ok(j.msgs.some(m => m.cmd == 'autoroute' && m.success === true)); assert.ok(j.msgs.some(m => m.text == 'NO ERRORS'));
   assert.match(calls.find(c => c.u.includes('longpoll')).init.method, /PUT/);
 });
+await T('Your own route: autorouter decodes the flight plan with current navdata (no routing), then the session is closed', async () => {
+  mock((u, init) => {
+    if (u.endsWith('oauth2/token')) return J({ access_token: 'tok', expires_in: 3600 });
+    if (u.endsWith('/router') && init.method == 'POST') return J('EDDS-EDDK-dec');
+    if (u.includes('/longpoll')) return J([{ cmdname: 'fpl', fpl: '(FPL-X)', routedist: 190.4, fplan: [{ name: 'STUTTGART', icao: 'EDDS', coordlatdeg: 48.69, coordlondeg: 9.22 },
+      { name: 'TEDGO', icao: '', coordlatdeg: 49.4, coordlondeg: 9.6, pathname: 'T161' }, { name: 'WARBURG', icao: 'WRB', coordlatdeg: 51.5057, coordlondeg: 9.1109 }, { name: 'KOELN', icao: 'EDDK', coordlatdeg: 50.87, coordlondeg: 7.14 }] }]);
+    if (u.includes('/close')) return J(true);
+    return J({ error: 'unexpected ' + u }, 500);
+  });
+  const fpl = '(FPL-DELPA-IG -P28A/L -SDFGY/S -EDDS0900 -N0110F070 DCT TEDGO T161 WRB DCT -EDDK0200 -0)';
+  const j = await (await call('/route', { method: 'POST', body: JSON.stringify({ action: 'decode', autorouter: { user: 'u', pass: 'p' }, fpl, aircraftid: 7 }) })).json();
+  assert.equal(j.pts.length, 4); assert.equal(j.pts[1].via, 'T161'); assert.equal(j.dist, 190.4);
+  const rb = JSON.parse(calls.find(c => c.u.endsWith('/router')).init.body); assert.equal(rb.fpl, fpl); assert.equal(rb.aircraftid, 7); assert.equal(rb.departure, undefined, 'no routing');
+  assert.ok(calls.some(c => c.u.includes('/close')), 'closed');
+  mock(() => J({}));
+  assert.equal((await call('/route', { method: 'POST', body: JSON.stringify({ action: 'decode', autorouter: { user: 'u', pass: 'p' }, fpl: 'DCT WRB' }) })).status, 400);
+});
 await T('IFR route: refuses without login or ICAO codes; SIGMETs are reduced to polygons', async () => {
   mock(() => J({}));
   assert.equal((await call('/route', { method: 'POST', body: JSON.stringify({ action: 'start', departure: 'EDDS', destination: 'EDDN' }) })).status, 400);
