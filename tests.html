@@ -1053,6 +1053,18 @@ describe('Pilots list',()=>{
   ok(!th.includes('Licence')&&!th.includes('E-mail')&&!th.includes('Phone'),'columns gone: '+th.join(','));ok(th.includes('Flights together'),'stats kept');
   ok(!/DE\.FCL\.123|a@example\.org|0123/.test(d.textContent),'values not shown');eq(W.LOG.pilots[0].email,'a@example.org');W.LOG.pilots=old});
 });
+describe('D-ATIS',()=>{
+ test('Parses the atis.info answer and ignores other airports',()=>{const j=[{airport:'KJFK',type:'combined',code:'P',datis:'JFK ATIS INFO P 1851Z.  19007KT',time:'1851',updatedAt:'2026-12-15T19:48:53Z'},{airport:'KLGA',type:'combined',code:'A',datis:'x',updatedAt:'2026-12-15T19:00:00Z'}];
+  const a=W.atisParse(j,'KJFK');eq(a.list.length,1);eq(a.list[0].code,'P');eq(a.list[0].txt,'JFK ATIS INFO P 1851Z. 19007KT');eq(a.at,Date.parse('2026-12-15T19:48:53Z'))});
+ test('Separate arrival and departure ATIS are kept',()=>{const a=W.atisParse([{airport:'KATL',type:'arr',code:'B',datis:'ARR'},{airport:'KATL',type:'dep',code:'C',datis:'DEP'}],'KATL');
+  eq(a.list.map(W.atisLab).join('|'),'D-ATIS arrival info B|D-ATIS departure info C')});
+ test('No D-ATIS: error answers give nothing',()=>{eq(W.atisParse({error:'No results found'},'EDDF'),null);eq(W.atisParse([],'EDDF'),null)});
+ test('Shown in the weather card, briefing and text only where it exists',()=>{const S=W.S,old={dep:S.dep,atis:S.atis};
+  S.dep='KJFK';S.atis={KJFK:{ic:'KJFK',at:Date.now(),list:[{type:'combined',code:'P',txt:'JFK ATIS INFO P 1851Z'}]}};W.render();const D=document.getElementById('app').contentDocument;
+  ok(!D.getElementById('ax_dep').hidden,'card line shown');has(D.getElementById('ax_dep').textContent,'D-ATIS info P');ok(D.getElementById('ax_dst').hidden,'no line for the destination');
+  has(D.getElementById('sheet').textContent,'D-ATIS info P: JFK ATIS INFO P 1851Z');
+  S.dep=old.dep;S.atis=old.atis;W.render();ok(D.getElementById('ax_dep').hidden,'hidden again')});
+});
 describe('Account gate',()=>{
  test('The sign-in is required only where the account server accepts the page',()=>{eq(['timmsch.github.io','localhost','127.0.0.1','abc.claudeusercontent.com','claude.ai',''].map(W.accHost),[true,true,true,false,false,false])});
  test('Without an account only the sign-in page is open; the navigation shows just the account icon',()=>{
