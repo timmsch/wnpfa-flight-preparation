@@ -206,6 +206,21 @@ export async function route(body) {
     const r = await arReq(a, st, 'POST', 'router', req);
     out.id = typeof r == 'string' ? r.replace(/^"|"$/g, '') : r.routeid || r.id || '';
     if (!out.id) throw new HttpError(502, 'autorouter did not return a route ID.');
+  } else if (act == 'decode') {
+    /* your own route: autorouter parses the ICAO flight plan with current navdata (fixes, navaids, airways expanded) without routing */
+    const fpl = String(body.fpl || '').replace(/\s+/g, ' ').trim();
+    if (!/^\(FPL-.{10,2000}\)$/.test(fpl)) throw new HttpError(400, 'Flight plan text missing.');
+    const r = await arReq(a, st, 'POST', 'router', { fpl, aircraftid: +body.aircraftid || 0 });
+    const rid = typeof r == 'string' ? r.replace(/^"|"$/g, '') : r.routeid || r.id || '';
+    if (!rid) throw new HttpError(502, 'autorouter did not return a route ID.');
+    let got = null, err = '', note = '';
+    for (let i = 0; i < 6 && !got && !err; i++) {
+      const j = await arReq(a, st, 'PUT', 'router/' + encodeURIComponent(rid) + '/longpoll');
+      (Array.isArray(j) ? j : []).map(routeMsg).forEach(m => { if (m.error) err = m.error; if (m.cmd == 'log' && m.text) note = m.text; if ((m.cmd == 'solution' || m.cmd == 'fpl') && m.pts && m.pts.length > 1 && !got) got = m; });
+    }
+    try { await arReq(a, st, 'PUT', 'router/' + encodeURIComponent(rid) + '/close'); } catch (e) { /* already closed */ }
+    if (!got) throw new HttpError(422, 'autorouter could not read the route' + (err ? ': ' + err : note ? ': ' + note : '.'));
+    Object.assign(out, { pts: got.pts, dist: got.dist, fpl: got.fpl, note });
   } else if (act == 'poll') {
     if (!/^[A-Z0-9_.-]{3,80}$/i.test(id)) throw new HttpError(400, 'Route ID missing.');
     const j = await arReq(a, st, 'PUT', 'router/' + encodeURIComponent(id) + '/longpoll');

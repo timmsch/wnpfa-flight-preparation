@@ -549,7 +549,7 @@ const DEF=()=>({rules:'VFR',ac:'delpa',dep:'EDDS',dst:'EDNY',alt:'EDTY',etd:'202
  notams:'A0487/26 NOTAMN\nQ) EDGG/QMXLC/IV/M/A/000/999/4841N00913E005\nA) EDDS B) 2612050600 C) 2612202000\nE) TWY B BTN TWY B3 AND B5 CLSD DUE TO WIP.\n\nA0512/26 NOTAMN\nQ) EDMM/QIGAS/I/BO/A/000/999/4740N00932E005\nA) EDNY B) 2612080700 C) 2612121600\nE) ILS RWY 24 GP U/S. LOC AVBL.\n\nB1203/26 NOTAMN\nQ) EDMM/QOBCE/IV/M/A/000/015/4739N00930E001\nA) EDNY B) 2612010000 C) 2612312359\nE) OBST CRANE ERECTED 4739.12N 00929.80E, 350FT AGL, 1720FT AMSL, LGT.\n\nC0981/26 NOTAMN\nQ) EDGG/QRRCA/IV/BO/W/000/055/4831N00932E010\nA) EDGG B) 2612090800 C) 2612091600\nE) ED-R 132 ACT.\nF) GND G) 5500FT AMSL',
  nhide:{'A0487/26':true},nsrc:{src:'sample'},nfir:'',aloft:null,windy:null,fpl_ar:null,wxsrc:null,
  pic:'',pob:1,fpl_st:'none',fpl_lvl:'VFR',fpl_id:'',fpl_type:'',fpl_eq:'',fpl_route:'',
- acoa:'',enr:'',rwx_model:'auto',route:null,rwx:null,sig:null,
+ acoa:'',enr:'',rwx_model:'auto',route:null,route_dec:null,rwx:null,sig:null,
  p_dep_elev:1276,p_dep_rwy:'25',p_dep_hdg:252,p_dep_len:3345,p_dep_surf:'asph',p_dep_slope:0,p_dep_oat:'',p_dep_qnh:'',p_dep_poh:'',p_dep_flaps:'',p_dep_man:false,
  p_dst_elev:1367,p_dst_rwy:'24',p_dst_hdg:240,p_dst_len:2150,p_dst_surf:'asph',p_dst_slope:0,p_dst_oat:'',p_dst_qnh:'',p_dst_poh:'',p_dst_man:false,
  f_dist:62,f_wind:-10,f_pa:4500,f_pwr:'65',f_tas:110,f_burn:36,f_taxi:4,f_climb:8,f_altd:0,f_extra:0,f_fob:150,f_fair:'on',
@@ -875,6 +875,7 @@ function autoRun(){const now=Date.now(),fresh=(o,key,age)=>o&&o.at&&o.key===key&
  const ap=wxKey(),icao=['dep','dst'].every(k=>/^[A-Z0-9]{4}$/.test(String(S[k]||'').toUpperCase()));
  if(proxyUrl()&&icao){if(!fresh(S.wxsrc,ap,20*6e4)&&!tried('wx',ap))loadWx();const nk=ap+'|'+(S.nfir||'');if(!fresh(S.nsrc&&S.nsrc.at?{at:S.nsrc.at,key:S.nsrc.key}:null,nk,60*6e4)&&!tried('n',nk))loadNotams()}
  const ak=aloftKey();if(apPt('dep')&&apPt('dst')&&etdD()&&!fresh(S.aloft,ak,60*6e4)&&!tried('al',ak))loadAloft();
+ if(userRouteTxt()&&arCan()){const dk=decKey();if(!(S.route_dec&&S.route_dec.key===dk)&&!tried('dec',dk))decodeRoute()}
  const rk=routeKey();if(apPt('dep')&&apPt('dst')&&!userRouteTxt()&&!(S.route&&S.route.key===rk)&&!tried('rt',rk))findRoute();
  const R=routeCur(),wk=rwxKey();if(R&&!R.pending&&etdD()&&!fresh(S.rwx,wk,60*6e4)&&!tried('rw',wk))loadRouteWx();
  if(proxyUrl()&&R&&!R.pending){const sk=routeSig(R);if(!fresh(S.sig,sk,30*6e4)&&!tried('sg',sk))loadSig()}}
@@ -970,12 +971,26 @@ function parseRoute(txt,a,b){const toks=String(txt||'').toUpperCase().split(/\s+
   if(!p&&/^[A-Z]{1,2}\d{1,4}[A-Z]?$/.test(t)){aw.push(t);return}
   if(!p){const m=t.match(/^([A-Z]{2,3})(\d{3})(\d{3})$/);if(m){if(!NAV){need=true;unk.push(t);return}const n=navNear(m[1],prev,b);if(n){const q=rtDest(n,+m[2],+m[3]);p={n:t,lat:q.lat,lon:q.lon,kind:'brgdist'}}}}
   if(!p&&/^[A-Z]{4}$/.test(t)){const x=apGet(t);if(x&&x[2]!=null)p={n:t,lat:x[2],lon:x[3],kind:'ad',name:x[1]}}
-  if(!p&&/^[A-Z0-9]{1,5}$/.test(t)){if(!NAV){need=true;unk.push(t);return}const n=navNear(t,prev,b);if(n)p={n:t,lat:n.lat,lon:n.lon,kind:'nav',name:n.name+' '+n.type+(n.f?' '+n.f:'')}}
+  if(!p&&/^[A-Z0-9]{1,5}$/.test(t)){if(!NAV){need=true;unk.push(t);return}const n=navNear(t,prev,b);if(n)p={n:t,lat:n.lat,lon:n.lon,kind:'nav',name:n.type=='FIX'?'fix, position from the 2017 list: check it':n.name+' '+n.type+(n.f?' '+n.f:'')}}
   if(p){pts.push(p);prev=p}else unk.push(t)});
  return{pts,unk,aw,need}}
-function userRoute(a,b){const t=userRouteTxt();if(!t)return null;const P=parseRoute(t,a,b);if(P.need)navLoad();
+/* your route read by autorouter with the current AIRAC navdata: every fix, navaid and airway point with its position */
+const decKey=()=>['dec',userRouteTxt(),S.dep,S.dst].join('|').toUpperCase();
+const arCan=()=>!!(proxyUrl()&&CONN.arUser&&CONN.arPass);
+async function decodeRoute(){const key=decKey(),t=userRouteTxt();if(!t||!arCan()||RT.dec===key)return;const dep=String(S.dep||'').toUpperCase(),dst=String(S.dst||'').toUpperCase();
+ if(!/^[A-Z]{4}$/.test(dep)||!/^[A-Z]{4}$/.test(dst))return;RT.dec=key;
+ try{const auth={user:CONN.arUser,pass:CONN.arPass,token:CONN.arExp>Date.now()?CONN.arToken:''};
+  const j=await px('/route',{autorouter:auth,action:'decode',fpl:fplFlat(fuel()),aircraftid:(isAr()?+S.ac.slice(3):0)||+CONN.arAc||0});
+  if(j.token){CONN.arToken=j.token;CONN.arExp=Date.now()+(j.expires_in||3600)*1000-120000;saveC(false)}
+  if(decKey()!==key)return;S.route_dec={key,at:Date.now(),pts:(j.pts||[]).map(p=>({n:p.icao||p.name,lat:p.lat,lon:p.lon,via:p.via||''})),err:''}}
+ catch(e){if(decKey()===key)S.route_dec={key,at:Date.now(),pts:[],err:String(e.message||e).slice(0,200)}}
+ finally{if(RT.dec===key)RT.dec='';save();render()}}
+function userRoute(a,b){const t=userRouteTxt();if(!t)return null;const D=S.route_dec;
+ if(D&&D.key===decKey()&&D.pts&&D.pts.length>1){const pts=D.pts.map(p=>Object.assign({},p));pts[0]=Object.assign(pts[0],{n:String(S.dep).toUpperCase(),lat:a.lat,lon:a.lon});pts[pts.length-1]=Object.assign(pts[pts.length-1],{n:String(S.dst).toUpperCase(),lat:b.lat,lon:b.lon});
+  return{mode:rMode(),user:true,ar:true,key:'user|'+t,pts,dist:legDist(pts),item15:t,unk:[],aw:[]}}
+ const P=parseRoute(t,a,b);if(P.need)navLoad();
  const pts=[{n:String(S.dep).toUpperCase(),lat:a.lat,lon:a.lon}].concat(P.pts.map(p=>({n:p.n,lat:p.lat,lon:p.lon,name:p.name})),[{n:String(S.dst).toUpperCase(),lat:b.lat,lon:b.lon}]);
- return{mode:rMode(),user:true,key:'user|'+t,pts,dist:legDist(pts),item15:t,unk:P.need&&NAVST!='failed'?[]:P.unk,aw:P.aw,loading:P.need&&NAVST!='failed'}}
+ return{mode:rMode(),user:true,key:'user|'+t,pts,dist:legDist(pts),item15:t,unk:P.need&&NAVST!='failed'?[]:P.unk,aw:P.aw,loading:P.need&&NAVST!='failed',decoding:RT.dec===decKey(),decErr:D&&D.key===decKey()?D.err:''}}
 function routeCur(){const a=apPt('dep'),b=apPt('dst');if(!a||!b)return null;const m=rMode(),R=S.route;
  const U=userRoute(a,b);if(U)return U;
  if(R&&R.key===routeKey()&&Array.isArray(R.pts)&&R.pts.length>1)return R;
@@ -1022,7 +1037,7 @@ function vfrPath(a,b,as,ft,gnd,buf){buf=buf||1.5;const lat0=(a.lat+b.lat)/2,lon0
  if(!isFinite(dist[1]))return{ok:false,avoided:obs.map(o=>o.name),skipped};
  const path=[];for(let v=1;v>=0;v=prev[v])path.unshift(v);
  return{ok:true,pts:path.slice(1,-1).map(i=>P.b(N[i][0],N[i][1])),avoided:obs.map(o=>o.name),skipped}}
-const RT={busy:'',stop:false};
+const RT={busy:'',stop:false,dec:''};
 async function findRoute(force){const key=routeKey(),m=rMode(),a=apPt('dep'),b=apPt('dst');if(!a||!b||RT.busy===key)return;
  if(!force&&S.route&&S.route.key===key)return;const dep=String(S.dep).toUpperCase(),dst=String(S.dst).toUpperCase(),end=[{n:dep,lat:a.lat,lon:a.lon},{n:dst,lat:b.lat,lon:b.lon}];
  const done=R=>{if(routeKey()!==key)return;R.key=key;R.at=Date.now();R.mode=m;R.dist=legDist(R.pts);S.route=R;S.f_dist_man=false;save();render()};
@@ -1060,7 +1075,7 @@ function routeHtml(R,F){if(!R)return'<p class="sum">Departure and destination wi
  const rows=L.map(l=>{const min=l.d/Math.max(30,F.gs)*60;if(t!=null)t+=min*6e4;return'<tr><td>'+esc(l.to.n)+(l.to.via?' <span class="sum">'+esc(l.to.via)+'</span>':'')+(l.to.name?' <span class="sum">'+esc(l.to.name)+'</span>':'')+'</td><td class="nu">'+fplCoord(l.to.lat,l.to.lon)+'</td><td class="n">'+String(Math.round(l.trk)%360||360).padStart(3,'0')+'°</td><td class="n">'+fm(l.d,1)+'</td><td class="n">'+fm(l.c1,1)+'</td><td class="n">'+hm(min)+'</td><td class="n">'+(t!=null?utz(new Date(t)):'–')+'</td></tr>'}).join('');
  return'<div class="scroll"><table class="t"><thead><tr><th>To</th><th>Position</th><th class="n">Track °T</th><th class="n">NM</th><th class="n">Total</th><th class="n">Time</th><th class="n">ETO</th></tr></thead><tbody><tr><td>'+esc(R.pts[0].n)+'</td><td class="nu">'+fplCoord(R.pts[0].lat,R.pts[0].lon)+'</td><td></td><td></td><td></td><td></td><td class="n">'+(d?utz(d):'–')+'</td></tr>'+rows+'</tbody></table></div>'+
   '<p class="sum">Item 15: <span class="nu">'+esc(routeItem15(R))+'</span>. Ground speed '+fm(F.gs)+' kt from the fuel plan.</p>'}
-function routeSrcTxt(R){if(!R)return'';if(R.user)return'Your route'+(R.loading?': loading the navaid database …':'')+(R.unk&&R.unk.length?' · not found, left out: '+R.unk.join(', '):'')+(R.aw&&R.aw.length?' · airways flown as a straight line: '+R.aw.join(', '):'')+'. Clear the field or press Find route for the automatic route.';if(R.err)return RLAB[R.mode]+' not found: '+R.err+'. Direct line used.';if(R.pending)return RT.busy?'Finding the '+RLAB[R.mode]+'…':RLAB[R.mode]+': not found yet, direct line used.';
+function routeSrcTxt(R){if(!R)return'';if(R.user)return'Your route'+(R.ar?', points from autorouter (current AIRAC)':R.decoding?': autorouter is reading it …':'')+(R.decErr?' · autorouter: '+R.decErr:'')+(R.loading?': loading the navaid database …':'')+(R.unk&&R.unk.length?' · not found, left out: '+R.unk.join(', '):'')+(R.aw&&R.aw.length?' · airways flown as a straight line: '+R.aw.join(', '):'')+'. Clear the field or press Find route for the automatic route.';if(R.err)return RLAB[R.mode]+' not found: '+R.err+'. Direct line used.';if(R.pending)return RT.busy?'Finding the '+RLAB[R.mode]+'…':RLAB[R.mode]+': not found yet, direct line used.';
  return(R.direct&&R.mode=='direct'?'Direct':RLAB[R.mode]||'Route')+' · '+fm(R.dist,1)+' NM in '+(R.pts.length-1)+' leg'+(R.pts.length>2?'s':'')+(R.note?' · '+R.note:'')}
 
 /* ---------- Weather along the route: Open-Meteo, the high-resolution model of each region, at the time over each point ---------- */
@@ -2309,7 +2324,7 @@ function clean(s){
  s.nhide=s.nhide&&typeof s.nhide=='object'?s.nhide:{};s.chk=s.chk&&typeof s.chk=='object'?s.chk:{};
  if(typeof s.acoa_auto!='boolean')s.acoa_auto=!(s.acoa||'').trim()||/^Weather below minima en route or at [\w-]+: divert to [\w-]+ or return to [\w-]+\.$/.test(s.acoa.trim());
  delete s.route_mode;if(String(s.fpl_route||'').trim().toUpperCase()=='DCT')s.fpl_route='';if(!RWM.some(m=>m[0]==s.rwx_model))s.rwx_model='auto';
- ['nsrc','aloft','wxsrc','windy','fpl_ar','route','rwx','sig'].forEach(k=>{if(!s[k]||typeof s[k]!='object')s[k]=k=='nsrc'?{src:'sample'}:null});if(typeof s.nfir!='string')s.nfir='';
+ ['nsrc','aloft','wxsrc','windy','fpl_ar','route','route_dec','rwx','sig'].forEach(k=>{if(!s[k]||typeof s[k]!='object')s[k]=k=='nsrc'?{src:'sample'}:null});if(typeof s.nfir!='string')s.nfir='';
  if(s.nst&&typeof s.nst=='object'){Object.keys(s.nst).forEach(k=>{if(s.nst[k]=='n')s.nhide[k]=true});delete s.nst}
  return s;
 }
@@ -2484,7 +2499,7 @@ twoStep($('a_del'),'Delete account',accRun('pwMsg',async()=>{if(!$('a_pw0').valu
 /* Test hook for tests.html: read access to state and the calculation functions */
 window.__wnpfa={get S(){return S},set S(v){S=v},get PS(){return PS},set PS(v){PS=v},get AP(){return AP},
  DEF,SDEF,DELPA,CH,CR,chartFull,esc,num,fm,hm,hmz,fold,isPIC,isCOP,irValid,paHpa,hpaFt,yBefore,daysTo,ymd,tafTime,nTime,visTxt,windTxt,expTxt,lgTime,lgSorted,regStats,impDateFmt,impDurFmt,impYes,fplId,fplType,etdD,etaD,parseMetar,parseTaf,catOf,apCat,evalWx,minima,fuel,wb,inPoly,perf,sunEl,nightInfo,
- fplText,fplNeed,pilotCheck,acoaGen,splitN,catN,nGroups,firAuto,firList,qPos,nWhy,segNM,applyWx,applyNotams,loadNotams,loadWx,lvlFor,brg,aloftUrl,aloftParse,aloftWind,loadAloft,get CONN(){return CONN},set CONN(v){CONN=v},get ACCT(){return ACCT},set ACCT(v){ACCT=v;saveA()},get GATEOFF(){return GATEOFF},set GATEOFF(v){GATEOFF=v},route,locked,accHost,picName,profName,sigFor,genTime,sheetText,renderProf,get FLIGHTS(){return FLIGHTS},get LOG(){return LOG},set LOG(v){LOG=normLog(v)},pMin,blockMin,utcAt,nightCalc,lgTotals,recency,reval,expState,lgCsv,normLog,ftl,fiReval,typeReval,recMatch,afIndex,afGet,afSearch,afVisits,lgPeriod,lgFilter,lgAgg,lgGroup,lgTotalsData,lapl,limitsData,regRead,regSave,regDelete,regFill,regFromLog,lgRegFill,get LGF(){return LGF},set LGF(v){LGF=v},get LGTAB(){return LGTAB},csvRows,impParse,impReg,impSim,adIcao,afReplace,afVisitedHtml,lgAuto,arToLog,t4,routeCountries,isFI,isFE,lgFnNorm,fnLabel,lgTimeErr,lgSwap,hhmmOk,fmtT,lgRegInfo,lgRegFill,lgAdCheck,lgVisited,regK,arMap,arReg,arAcAuto,crTab,crAt,acOpts,isAr,routeMap,mapView,mapViewOf,mapViewZ,mapZoomAt,mapPan,mapKey,mapRender,MAPV,thinLL,asTxt,arAcTxt,rMode,routeKey,routeCur,apPt,parseRoute,userRoute,navIndex,rtCoord,rtDest,userRouteTxt,routeLegs,routeItem15,fplCoord,fplRoute,hull,thin,grow,cuts,pIn,asAvoid,asFt,vfrPath,findRoute,regionModel,rSamples,rwxUrl,rwxParse,rwxKey,rwxCur,rAt,rwxWind,rwxHints,rwxSvg,rwxHtml,cbEst,terrAt,sigHits,sigTxt,sigLvl,ptInPoly,metTime,windFor,routeSrcTxt,fWind,gcNM,distAuto,fDist,fAltd,wxKey,windyParse,windyBody,windyFetch,fzLevel,windyHints,windyHtml,windyInto,windAuto,aloftKey,autoRun,AUTO,fplBlock,fplFlat,fplArTxt,fplDo,arFpl,get WMODELS(){return WMODELS},lgClose,lgSync,lgStep,pilotNames,pilotSug,sugShow,lgCopyLast,apGet,apFromAf,acFind,fplPlace,get LGSHOW(){return LGSHOW},set LGSHOW(v){LGSHOW=v},lgChartData,drawLgChart,niceStep,get LGCH(){return LGCH},set LGCH(v){LGCH=v},ckAuto,ckDone,picIsMe,notify,notifyClose,isLP,lpLevel,lpList,lpDate,lgMatch,lgFltHtml,lgShow,regMatch,get LGS(){return LGS},set LGS(v){LGS=v},RGQ,regTableHtml,lgTableHtml,lgStatHtml,openItems,openCount,brfTitle,printBrf,printDone,ckList,ckOpen,get LAST(){return LAST},lgIcaoFix,afSearch,impDate,impClock,impDur,impRow,impBuild,impApply,lgKey,lgBackup,lgRestore,impLoad,get IMP(){return IMP},lgPrintHtml,lgOpen,lgRead,lgSave,lgDelete,renderLog,pilotCheck,clearSync(){clearTimeout(SYNC.timer);SYNC.dirty={}},deriveKey,encConn,decConn,signIn,pull,flushSync,markLocal,signOut,saveFlightAs,openFlight,deleteFlight,changePw,deleteAccount,renderAcc,rwyEnds,autoRwy,clean,acFind,render,sheetText};
+ fplText,fplNeed,pilotCheck,acoaGen,splitN,catN,nGroups,firAuto,firList,qPos,nWhy,segNM,applyWx,applyNotams,loadNotams,loadWx,lvlFor,brg,aloftUrl,aloftParse,aloftWind,loadAloft,get CONN(){return CONN},set CONN(v){CONN=v},get ACCT(){return ACCT},set ACCT(v){ACCT=v;saveA()},get GATEOFF(){return GATEOFF},set GATEOFF(v){GATEOFF=v},route,locked,accHost,picName,profName,sigFor,genTime,sheetText,renderProf,get FLIGHTS(){return FLIGHTS},get LOG(){return LOG},set LOG(v){LOG=normLog(v)},pMin,blockMin,utcAt,nightCalc,lgTotals,recency,reval,expState,lgCsv,normLog,ftl,fiReval,typeReval,recMatch,afIndex,afGet,afSearch,afVisits,lgPeriod,lgFilter,lgAgg,lgGroup,lgTotalsData,lapl,limitsData,regRead,regSave,regDelete,regFill,regFromLog,lgRegFill,get LGF(){return LGF},set LGF(v){LGF=v},get LGTAB(){return LGTAB},csvRows,impParse,impReg,impSim,adIcao,afReplace,afVisitedHtml,lgAuto,arToLog,t4,routeCountries,isFI,isFE,lgFnNorm,fnLabel,lgTimeErr,lgSwap,hhmmOk,fmtT,lgRegInfo,lgRegFill,lgAdCheck,lgVisited,regK,arMap,arReg,arAcAuto,crTab,crAt,acOpts,isAr,routeMap,mapView,mapViewOf,mapViewZ,mapZoomAt,mapPan,mapKey,mapRender,MAPV,thinLL,asTxt,arAcTxt,rMode,routeKey,routeCur,apPt,parseRoute,userRoute,navIndex,rtCoord,rtDest,userRouteTxt,routeLegs,decodeRoute,decKey,routeItem15,fplCoord,fplRoute,hull,thin,grow,cuts,pIn,asAvoid,asFt,vfrPath,findRoute,regionModel,rSamples,rwxUrl,rwxParse,rwxKey,rwxCur,rAt,rwxWind,rwxHints,rwxSvg,rwxHtml,cbEst,terrAt,sigHits,sigTxt,sigLvl,ptInPoly,metTime,windFor,routeSrcTxt,fWind,gcNM,distAuto,fDist,fAltd,wxKey,windyParse,windyBody,windyFetch,fzLevel,windyHints,windyHtml,windyInto,windAuto,aloftKey,autoRun,AUTO,fplBlock,fplFlat,fplArTxt,fplDo,arFpl,get WMODELS(){return WMODELS},lgClose,lgSync,lgStep,pilotNames,pilotSug,sugShow,lgCopyLast,apGet,apFromAf,acFind,fplPlace,get LGSHOW(){return LGSHOW},set LGSHOW(v){LGSHOW=v},lgChartData,drawLgChart,niceStep,get LGCH(){return LGCH},set LGCH(v){LGCH=v},ckAuto,ckDone,picIsMe,notify,notifyClose,isLP,lpLevel,lpList,lpDate,lgMatch,lgFltHtml,lgShow,regMatch,get LGS(){return LGS},set LGS(v){LGS=v},RGQ,regTableHtml,lgTableHtml,lgStatHtml,openItems,openCount,brfTitle,printBrf,printDone,ckList,ckOpen,get LAST(){return LAST},lgIcaoFix,afSearch,impDate,impClock,impDur,impRow,impBuild,impApply,lgKey,lgBackup,lgRestore,impLoad,get IMP(){return IMP},lgPrintHtml,lgOpen,lgRead,lgSave,lgDelete,renderLog,pilotCheck,clearSync(){clearTimeout(SYNC.timer);SYNC.dirty={}},deriveKey,encConn,decConn,signIn,pull,flushSync,markLocal,signOut,saveFlightAs,openFlight,deleteFlight,changePw,deleteAccount,renderAcc,rwyEnds,autoRwy,clean,acFind,render,sheetText};
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
 }
 </script>
