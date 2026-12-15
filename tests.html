@@ -754,17 +754,17 @@ describe('Add-flight sheet',()=>{
   eq([...FD.querySelectorAll('[aria-pressed=true]')].filter(b=>b.matches('[data-lgfn],[data-lgadd]')).map(b=>b.dataset.lgfn||b.dataset.lgadd),['PIC','fi','fe']);
   $('lg_tot').value='1:00';$('lg_off').value='';$('lg_on').value='';const e=W.lgFnNorm(W.lgRead());eq([e.fn,e.fi,e.fe],['PIC',true,true]);
   FD.querySelector('[data-lgfn=DUAL]').click();ok(!$('lg_fi').checked&&!$('lg_fe').checked,'dual clears instructor and examiner');$('lgCancel').click()});
- test('IFR and night toggles take the whole block time and follow a changed block time',()=>{W.lgOpen();$('lg_auto').checked=false;v('date','2026-12-10');v('off','10:00');v('on','11:20');eq($('lg_tot').value,'1:20');
+ test('IFR and night toggles take the whole block time and follow a changed block time',()=>{W.lgOpen();v('date','2026-12-10');v('off','10:00');v('on','11:20');eq($('lg_tot').value,'1:20');
   FD.querySelector('[data-lgtg=ifr]').click();eq($('lg_ifr').value,'1:20');eq(FD.querySelector('[data-lgtg=ifr]').getAttribute('aria-pressed'),'true');
   v('on','11:50');eq($('lg_ifr').value,'1:50','follows');FD.querySelector('[data-lgtg=ifr]').click();eq($('lg_ifr').value,'');
-  FD.querySelector('[data-lgtg=night]').click();eq($('lg_night').value,'1:50');ok(!$('lg_auto').checked,'manual night');$('lgCancel').click()});
+  FD.querySelector('[data-lgtg=night]').click();eq($('lg_night').value,'1:50');$('lgCancel').click()});
  test('Landing steppers count up and never below zero',()=>{W.lgOpen();$('lg_ldgD').value='1';const st=(k,d)=>FD.querySelector('[data-lgstep='+k+'][data-d="'+d+'"]').click();
   st('ldgD',1);st('ldgD',1);eq($('lg_ldgD').value,'3');$('lg_ldgN').value='0';st('ldgN',-1);eq($('lg_ldgN').value,'0');$('lgCancel').click()});
  test('Copy from the last flight takes aircraft, crew and the last arrival as departure',()=>{const keep=JSON.stringify(W.LOG.list);
   W.LOG.list.push({id:'cp1',kind:'flight',date:'2026-12-01',dep:'EDDS',arr:'EDNY',off:'09:00',on:'10:00',reg:'D-EXYZ',type:'C172',cls:'SEP',mode:'SE',fn:'DUAL',pic:'Instructor A',crew:'',tot:60,ldgD:1,ldgN:0,night:0,ifr:0});
   W.lgOpen();ok(W.lgCopyLast(),'copied');eq([$('lg_reg').value,$('lg_type').value,$('lg_fn').value,$('lg_pic').value,$('lg_dep').value],['D-EXYZ','C172','DUAL','Instructor A','EDNY']);
   $('lgCancel').click();W.LOG.list.splice(0,W.LOG.list.length,...JSON.parse(keep))});
- test('Saving from the sheet stores the flight and closes the sheet',()=>{const keep=JSON.stringify(W.LOG.list);W.lgOpen();$('lg_auto').checked=false;
+ test('Saving from the sheet stores the flight and closes the sheet',()=>{const keep=JSON.stringify(W.LOG.list);W.lgOpen();
   v('date','2026-12-11');v('dep','EDDS');v('arr','EDNY');v('off','08:00');v('on','09:05');$('lg_reg').value='D-ELPA';$('lgSave').click();
   ok($('lgSheet').hidden,'closed');const x=W.LOG.list.find(e=>e.date=='2026-12-11'&&e.dep=='EDDS');ok(x,'saved');eq(x.tot,65);W.LOG.list.splice(0,W.LOG.list.length,...JSON.parse(keep))});
  test('The plus button shows only in the logbook',()=>{const cs=()=>FD.defaultView.getComputedStyle($('lgFab')).display;const h=FD.defaultView.location.hash;
@@ -921,11 +921,12 @@ describe('Flight form: plausible times, night from the sun, crew swap',()=>{
   eq(D.getElementById('lg_off').getAttribute('placeholder'),'hhmm')});
  test('Saving refuses implausible times and says why',()=>{W.LOG.list=[];W.lgOpen();v('lg_date').value='2026-12-10';v('lg_off').value='10:00';v('lg_on').value='26:00';v('lg_tot').value='';
   let err='';try{W.lgRead()}catch(e){err=e.message}has(err,'In: not a time');v('lg_on').value='1120';W.lgAuto();eq(W.lgRead().on,'11:20');eq(W.lgRead().tot,80);W.lgClose()});
- test('Night time comes from the sun without a switch, also when editing; typing night by hand stops it',()=>{
-  W.afIndex([['EDDS','Stuttgart Airport',48.69,9.22,1276,'DE','l','Stuttgart'],['EDNY','Bodensee Airport Friedrichshafen',47.67,9.51,1367,'DE','m','Friedrichshafen']],'');
-  W.LOG.list=[{id:'e1',kind:'flight',date:'2026-12-10',dep:'EDDS',arr:'EDNY',off:'15:30',on:'16:30',tot:60,night:0}];W.lgOpen(W.LOG.list[0]);ok(v('lg_auto').checked,'on when editing');
-  v('lg_on').value='17:00';W.lgAuto();ok(W.pMin(v('lg_night').value)>0,'night after sunset in December: '+v('lg_night').value);
-  v('lg_night').value='0:10';v('lg_night').dispatchEvent(new Event('input'));ok(!v('lg_auto').checked,'manual night');W.lgClose();W.afIndex([],'')});
+ test('No night from the sun: night is only what you log in the Night row (toggle = whole flight); swap button sits alone between pilot 1 and 2',()=>{
+  W.LOG.list=[{id:'e1',kind:'flight',date:'2026-12-10',dep:'EDDS',arr:'EDNY',off:'15:30',on:'16:30',tot:60,night:0}];W.lgOpen(W.LOG.list[0]);ok(!v('lg_auto'),'no night-from-the-sun switch');
+  v('lg_on').value='17:00';W.lgAuto();eq(v('lg_tot').value,'1:30');eq(v('lg_night').value,'','night not calculated');
+  FD.querySelector('[data-lgtg=night]').click();eq(v('lg_night').value,'1:30','night flight logs the whole time');
+  const sw=v('lgSwap').parentElement;ok(sw.classList.contains('lgswr'),'own row');eq(sw.textContent.trim(),'','no description');ok(!v('lgh_swap'),'no hint');
+  ok(sw.previousElementSibling.contains(v('lg_pic'))&&sw.nextElementSibling.contains(v('lg_crew')),'between pilot 1 and 2');W.lgClose()});
  test('Swap pilot 1 and 2: names change places and the function follows',()=>{W.lgOpen();v('lg_pic').value='SELF';v('lg_crew').value='MAX MUSTER';v('lg_fn').value='PIC';
   eq(W.lgSwap(),'COP');eq([v('lg_pic').value,v('lg_crew').value],['MAX MUSTER','SELF']);eq(W.lgSwap(),'PIC');eq(v('lg_pic').value,'SELF');
   v('lg_fn').value='PIC';v('lg_fi').checked=true;eq(W.lgSwap(),'DUAL');ok(!v('lg_fi').checked,'dual');eq(W.lgSwap(),'PIC');ok(v('lg_fi').checked,'back to PIC as instructor');W.lgClose()});
