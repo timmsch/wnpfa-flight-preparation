@@ -754,10 +754,9 @@ describe('Add-flight sheet',()=>{
   eq([...FD.querySelectorAll('[aria-pressed=true]')].filter(b=>b.matches('[data-lgfn],[data-lgadd]')).map(b=>b.dataset.lgfn||b.dataset.lgadd),['PIC','fi','fe']);
   $('lg_tot').value='1:00';$('lg_off').value='';$('lg_on').value='';const e=W.lgFnNorm(W.lgRead());eq([e.fn,e.fi,e.fe],['PIC',true,true]);
   FD.querySelector('[data-lgfn=DUAL]').click();ok(!$('lg_fi').checked&&!$('lg_fe').checked,'dual clears instructor and examiner');$('lgCancel').click()});
- test('IFR and night toggles take the whole block time and follow a changed block time',()=>{W.lgOpen();v('date','2026-12-10');v('off','10:00');v('on','11:20');eq($('lg_tot').value,'1:20');
-  FD.querySelector('[data-lgtg=ifr]').click();eq($('lg_ifr').value,'1:20');eq(FD.querySelector('[data-lgtg=ifr]').getAttribute('aria-pressed'),'true');
-  v('on','11:50');eq($('lg_ifr').value,'1:50','follows');FD.querySelector('[data-lgtg=ifr]').click();eq($('lg_ifr').value,'');
-  FD.querySelector('[data-lgtg=night]').click();eq($('lg_night').value,'1:50');$('lgCancel').click()});
+ test('IFR and night: no tick marks, empty unless typed; a whole-flight value follows the block time',()=>{W.lgOpen();v('date','2026-12-10');v('off','10:00');v('on','11:20');eq($('lg_tot').value,'1:20');
+  ok(!FD.querySelector('[data-lgtg]'),'no IFR/night tick marks');eq($('lg_ifr').value,'','empty when not logged');eq($('lg_night').value,'');
+  $('lg_ifr').value='1:20';v('on','11:50');eq($('lg_ifr').value,'1:50','typed whole-flight IFR follows the block time');$('lgCancel').click()});
  test('Landing steppers count up and never below zero',()=>{W.lgOpen();$('lg_ldgD').value='1';const st=(k,d)=>FD.querySelector('[data-lgstep='+k+'][data-d="'+d+'"]').click();
   st('ldgD',1);st('ldgD',1);eq($('lg_ldgD').value,'3');$('lg_ldgN').value='0';st('ldgN',-1);eq($('lg_ldgN').value,'0');$('lgCancel').click()});
  test('Copy from the last flight takes aircraft, crew and the last arrival as departure',()=>{const keep=JSON.stringify(W.LOG.list);
@@ -925,7 +924,7 @@ describe('Flight form: plausible times, night from the sun, crew swap',()=>{
  test('No night from the sun: night is only what you log in the Night row (toggle = whole flight); swap button sits alone between pilot 1 and 2',()=>{
   W.LOG.list=[{id:'e1',kind:'flight',date:'2026-12-10',dep:'EDDS',arr:'EDNY',off:'15:30',on:'16:30',tot:60,night:0}];W.lgOpen(W.LOG.list[0]);ok(!v('lg_auto'),'no night-from-the-sun switch');
   v('lg_on').value='17:00';W.lgAuto();eq(v('lg_tot').value,'1:30');eq(v('lg_night').value,'','night not calculated');
-  FD.querySelector('[data-lgtg=night]').click();eq(v('lg_night').value,'1:30','night flight logs the whole time');
+  ok(!FD.querySelector('[data-lgtg=night]'),'no night tick mark');
   const sw=v('lgSwap').parentElement;ok(sw.classList.contains('lgswr'),'own row');eq(sw.textContent.trim(),'','no description');ok(!v('lgh_swap'),'no hint');
   ok(sw.previousElementSibling.contains(v('lg_pic'))&&sw.nextElementSibling.contains(v('lg_crew')),'between pilot 1 and 2');W.lgClose()});
  test('Swap pilot 1 and 2: names change places and the function follows',()=>{W.lgOpen();v('lg_pic').value='SELF';v('lg_crew').value='MAX MUSTER';v('lg_fn').value='PIC';
@@ -976,6 +975,19 @@ describe('Interactive route map',()=>{
  test('Dragging the map moves the view',()=>{const M=D().getElementById('rtMap'),sv=M.querySelector('svg.rmap'),r=sv.getBoundingClientRect(),v0=Object.assign({},W.MAPV.v),PE=D().defaultView.PointerEvent;
   const ev=(t,x,y)=>M.dispatchEvent(new PE(t,{pointerId:1,clientX:r.left+x,clientY:r.top+y,bubbles:true,button:0}));ev('pointerdown',100,100);ev('pointermove',150,120);ev('pointerup',150,120);
   const u=900/r.width;near(W.MAPV.v.x0,v0.x0-50*u,.5);near(W.MAPV.v.y0,v0.y0-20*u,.5);ok(M.querySelector('svg.rmap .rmline'),'drawn again')});
+});
+describe('Pilot name suggestions',()=>{
+ test('Names from the pilot list and flights, most flown first, word starts first; none for an exact match',()=>{const l0=JSON.stringify(W.LOG);
+  try{W.LOG.pilots=[{id:'p',name:'Anna Berger'}];W.LOG.list=[{id:'1',kind:'flight',date:'2026-01-01',pic:'Max Bergmann',crew:'Anna Berger',tot:60},{id:'2',kind:'flight',date:'2026-01-02',pic:'Max Bergmann',tot:60},{id:'3',kind:'flight',date:'2026-01-03',pic:'SELF',crew:'Kim Silberg',tot:60},{id:'4',kind:'flight',date:'2026-01-04',pic:'Max Bergmann',tot:60}];
+   eq(W.pilotSug('berg'),['Max Bergmann','Anna Berger','Kim Silberg']);eq(W.pilotSug('an'),['Anna Berger','Max Bergmann']);eq(W.pilotSug('max bergmann'),[]);eq(W.pilotSug(''),[]);ok(!W.pilotNames().includes('SELF'),'no SELF')}
+  finally{W.LOG=JSON.parse(l0)}});
+ test('Typing in Pilot 2 shows the list; tapping a name fills it in',()=>{const D=document.getElementById('app').contentDocument,$=id=>D.getElementById(id),l0=JSON.stringify(W.LOG);
+  try{W.LOG.pilots=[{id:'p',name:'Anna Berger'}];W.lgOpen();const el=$('lg_crew');el.value='ann';el.dispatchEvent(new Event('input',{bubbles:true}));
+   ok(!$('sug_crew').hidden,'shown');const b=$('sug_crew').querySelector('[data-sug]');eq(b.textContent,'Anna Berger');
+   b.dispatchEvent(new (D.defaultView.PointerEvent)('pointerdown',{bubbles:true,cancelable:true}));eq(el.value,'Anna Berger');ok($('sug_crew').hidden,'closed');ok(!el.hasAttribute('list'),'no native datalist');W.lgClose()}
+  finally{W.LOG=JSON.parse(l0)}});
+ test('Landing steppers sit at the right edge',()=>{const D=document.getElementById('app').contentDocument;W.lgOpen();const r=D.getElementById('lg_ldgD').closest('.lgr'),st=r.querySelector('.stp'),a=r.getBoundingClientRect(),b=st.getBoundingClientRect();
+  ok(Math.abs(a.right-b.right)<2,'right edge '+a.right+' / '+b.right);W.lgClose()});
 });
 describe('Account gate',()=>{
  test('The sign-in is required only where the account server accepts the page',()=>{eq(['timmsch.github.io','localhost','127.0.0.1','abc.claudeusercontent.com','claude.ai',''].map(W.accHost),[true,true,true,false,false,false])});
