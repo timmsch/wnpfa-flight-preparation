@@ -943,6 +943,12 @@ describe('Flight form: function rows and autorouter aircraft',()=>{
    eq(n,1);const a=L.aircraft.find(x=>x.reg=='D-EABC');ok(a,'added');eq(a.type,'C172');eq(a.mfr,'Cessna 172');eq(L.aircraft.length,2)}
   finally{A.fetch=f0;L.aircraft=JSON.parse(keep);Object.keys(C).forEach(k=>delete C[k]);Object.assign(C,JSON.parse(kc))}});
 });
+describe('Design: badges in the briefing summary and open items',()=>{
+ test('Summary rows and open item groups carry small coloured badges, no bare numbers',()=>{W.render();const D=document.getElementById('app').contentDocument,sh=D.getElementById('sheet');
+  const rows=[...sh.querySelectorAll('table.t tr')].filter(r=>r.querySelector('.lt.sm'));ok(rows.length>=6,'rows with badges '+rows.length);
+  ok(rows[0].querySelector('.lt.sm svg'),'pilot row has the pilot icon');ok(!/^\s*1\s/.test(rows[0].textContent),'no bare 1');
+  const g=[...sh.querySelectorAll('.oig')];ok(g.length>=1,'open item groups');ok(g.every(x=>x.querySelector('.lt.sm')),'every group has a badge')});
+});
 describe('Account gate',()=>{
  test('The sign-in is required only where the account server accepts the page',()=>{eq(['timmsch.github.io','localhost','127.0.0.1','abc.claudeusercontent.com','claude.ai',''].map(W.accHost),[true,true,true,false,false,false])});
  test('Without an account only the sign-in page is open; the navigation shows just the account icon',()=>{
