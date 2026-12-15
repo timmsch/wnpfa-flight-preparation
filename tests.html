@@ -977,6 +977,24 @@ describe('Interactive route map',()=>{
   const ev=(t,x,y)=>M.dispatchEvent(new PE(t,{pointerId:1,clientX:r.left+x,clientY:r.top+y,bubbles:true,button:0}));ev('pointerdown',100,100);ev('pointermove',150,120);ev('pointerup',150,120);
   const u=900/r.width;near(W.MAPV.v.x0,v0.x0-50*u,.5);near(W.MAPV.v.y0,v0.y0-20*u,.5);ok(M.querySelector('svg.rmap .rmline'),'drawn again')});
 });
+describe('Your own route in the route field',()=>{
+ const NV=[['WRB','Warburg','VOR-DME',51.5057,9.1109,'DE','113.7'],['DKB','Dinkelsbuehl','VOR-DME',49.1424,10.2386,'DE','117.8'],['WRB','Faraway','NDB',-30,140,'AU','300']];
+ const keep=()=>({dep:W.S.dep,dst:W.S.dst,fpl_route:W.S.fpl_route,rules:W.S.rules});
+ test('Coordinates and bearing/distance',()=>{const c=W.rtCoord('4830N00915E');near(c.lat,48.5,1e-9);near(c.lon,9.25,1e-9);const d=W.rtCoord('48N009E');eq([d.lat,d.lon],[48,9]);eq(W.rtCoord('WRB'),null);
+  const q=W.rtDest({lat:50,lon:9},90,60);near(q.lat,50,.05);ok(q.lon>10.4&&q.lon<10.6,'60 NM east')});
+ test('WRB as a waypoint: the route goes via Warburg, nearest navaid with that ident; distance, item 15 and map follow',()=>{const k=keep();W.navIndex(NV);
+  try{Object.assign(W.S,{dep:'EDDS',dst:'EDDK',fpl_route:'DCT WRB DCT',rules:'VFR'});W.render();const R=W.routeCur();ok(R.user,'your route');
+   eq(R.pts.map(p=>p.n),['EDDS','WRB','EDDK']);near(R.pts[1].lat,51.5057,1e-4);ok(R.dist>W.gcNM(R.pts[0],R.pts[2])+5,'longer than direct: '+R.dist);
+   eq(W.fDist(),Math.ceil(R.dist-1e-6),'fuel distance');has(W.fplText(W.fuel()),'DCT WRB DCT');const D=document.getElementById('app').contentDocument;has(D.getElementById('rtSrc').textContent,'Your route');
+   has(D.getElementById('rtMap').innerHTML,'>WRB<');has(D.getElementById('rtBody').textContent,'Warburg VOR-DME 113.7');has(D.getElementById('sheet').textContent,'EDDS – WRB – EDDK (your route)')}
+  finally{Object.assign(W.S,k);W.render()}});
+ test('Aerodromes, coordinates, airways and unknown points; departure and destination at the ends are skipped',()=>{const k=keep();W.navIndex(NV);
+  try{Object.assign(W.S,{dep:'EDDS',dst:'EDNY'});const P=W.parseRoute('EDDS N0110F065 DCT DKB T161 4830N00915E EDTY XYZQQ DCT EDNY',W.apPt('dep'),W.apPt('dst'));
+   eq(P.pts.map(p=>p.n),['DKB','4830N00915E','EDTY']);eq(P.aw,['T161']);eq(P.unk,['XYZQQ']);
+   const P2=W.parseRoute('WRB090010',W.apPt('dep'),W.apPt('dst'));eq(P2.pts.length,1);ok(P2.pts[0].lon>9.3,'east of WRB')}
+  finally{Object.assign(W.S,k)}});
+ test('Empty field or DCT: automatic route again',()=>{const k=keep();try{Object.assign(W.S,{dep:'EDDS',dst:'EDNY',fpl_route:'DCT'});ok(!W.routeCur().user,'DCT');W.S.fpl_route='  ';ok(!W.routeCur().user,'empty')}finally{Object.assign(W.S,k)}});
+});
 describe('Account gate',()=>{
  test('The sign-in is required only where the account server accepts the page',()=>{eq(['timmsch.github.io','localhost','127.0.0.1','abc.claudeusercontent.com','claude.ai',''].map(W.accHost),[true,true,true,false,false,false])});
  test('Without an account only the sign-in page is open; the navigation shows just the account icon',()=>{
