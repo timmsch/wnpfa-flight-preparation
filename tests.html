@@ -119,10 +119,10 @@ describe('Fuel (Part-NCO and personal reserve)',()=>{
   try{near(W.gcNM({lat:48.6899,lon:9.2219},{lat:47.6713,lon:9.5115}),62,1.5,'EDDS–EDNY');const d=W.distAuto('dep','dst'),a=W.distAuto('dst','alt');ok(Number.isInteger(d)&&d>55&&d<70,'route '+d);ok(a>0,'alternate '+a);
    eq(W.fDist(),d);eq(W.fAltd(),a);const F=W.fuel();ok(F.alt>0,'alternate fuel '+F.alt);near(F.altMin,a/Math.max(30,F.tas)*60,1e-9);
    W.S.alt='';eq(W.fAltd(),0,'no alternate');ok(W.fuel().alt==0);W.S.alt=k.alt;
-   W.S.f_altd_man=true;W.S.f_altd='40';eq(W.fAltd(),40,'by hand');W.render();has(FD.getElementById('fAltdSrc').textContent,'By hand');FD.querySelector('[data-dauto=f_altd]').click();eq(W.S.f_altd_man,false);eq(W.fAltd(),a)}
+   W.S.f_altd_man=true;W.S.f_altd='40';eq(W.fAltd(),40,'by hand');W.render();has(FD.getElementById('fAltdSrc').textContent,'Your value');FD.querySelector('[data-dauto=f_altd]').click();eq(W.S.f_altd_man,false);eq(W.fAltd(),a)}
   finally{W.S.f_dist_man=k.dist;W.S.f_altd_man=k.altd;W.S.alt=k.alt;W.S.f_altd=k.v;W.render()}});
- test('METAR and TAF are shown as plain text; the input boxes are folded away',()=>{const mx=FD.getElementById('mx_dep'),tx=FD.getElementById('tx_dep');ok(mx&&tx,'text');
-  if(W.S.m_dep)has(mx.textContent,W.S.m_dep.trim().split(/\s+/)[1]||'');ok(!FD.getElementById('m_dep').closest('details').open,'boxes folded');ok(!mx.querySelector('textarea'),'no box')});
+ test('METAR and TAF are shown as plain text, without input boxes',()=>{const mx=FD.getElementById('mx_dep'),tx=FD.getElementById('tx_dep');ok(mx&&tx,'text');
+  if(W.S.m_dep)has(mx.textContent,W.S.m_dep.trim().split(/\s+/)[1]||'');ok(FD.getElementById('m_dep').closest('details').hidden,'no input boxes');ok(!mx.querySelector('textarea'),'no box')});
  test('Fuel is rounded conservatively to whole litres: needs up, on board and at destination down',()=>{W.S.f_fob='70.9';W.S.f_taxi='3.2';const F=W.fuel();
   ok(F.rows.every(r=>Number.isInteger(r[2])),'decimal row '+F.rows.map(r=>r[2]));ok([F.req,F.fob,F.land,F.taxi,F.trip,F.alt,F.res,F.cont,F.ex].every(Number.isInteger),'decimal value');
   eq([F.fob,F.taxi],[70,4]);eq(F.req,F.rows.reduce((a,r)=>a+r[2],0));eq(F.land,70-4-F.trip);near(F.raw.fob,70.9,1e-9);near(F.raw.taxi,3.2,1e-9);
@@ -277,8 +277,8 @@ describe('Live data: winds aloft',()=>{
   fw.fetch=u=>{url=String(u);const H={hourly:{time:['2026-12-09T09:00','2026-12-09T10:00','2026-12-09T11:00'],wind_speed_850hPa_icon_d2:[30,30,30],wind_direction_850hPa_icon_d2:[170,170,170],temperature_850hPa_icon_d2:[-4,-4,-4]}};return Promise.resolve({ok:true,status:200,json:async()=>[H,H,H]})};
   try{await W.loadAloft();has(url,'api.open-meteo.com');has(url,'wind_speed_850hPa');has(url,'models=icon_d2,icon_eu,ecmwf_ifs025,gfs_seamless');has(url,'wind_speed_unit=kn');
    eq(FD.querySelectorAll('#aloft tbody tr').length,3);has(FD.getElementById('aloft').textContent,'170° 30 kt');ok(!FD.getElementById('alUse'),'no button');
-   has(W.sheetText(),'Model wind 850 hPa');const WA=W.windAuto();ok(WA&&WA.comp<=-28&&WA.comp>=-30,'comp '+(WA&&WA.comp));const fwi=FD.getElementById('f_wind');ok(fwi.readOnly,'read-only');eq(+fwi.value,Math.round(WA.comp));
-   has(FD.getElementById('sheet').textContent,'Wind component in the fuel plan');const keep=W.S.f_wind;W.S.f_wind=50;eq(W.fuel().gs,W.fuel().tas+Math.round(WA.comp),'manual value ignored');W.S.f_wind=keep;
+   has(W.sheetText(),'Model wind 850 hPa');const WA=W.windAuto();ok(WA&&WA.comp<=-28&&WA.comp>=-30,'comp '+(WA&&WA.comp));const fwi=FD.getElementById('f_wind');ok(!fwi.readOnly,'editable');eq(+fwi.value,Math.round(WA.comp),'prefilled with the forecast');
+   has(FD.getElementById('sheet').textContent,'Wind component in the fuel plan');const keep=W.S.f_wind;W.S.f_wind=50;eq(W.fuel().gs,W.fuel().tas+Math.round(WA.comp),'old value ignored');W.S.f_wind_man=true;eq(W.fuel().gs,W.fuel().tas+50,'own value overrides');W.render();has(FD.getElementById('fWindSrc').textContent,'Your value');FD.querySelector('[data-dauto=f_wind]').click();eq(W.S.f_wind_man,false);eq(W.fWind(),Math.round(WA.comp));W.S.f_wind=keep;
    const etd=W.S.etd;W.S.etd='2026-12-09T15:00';ok(!W.windAuto(),'other ETD hour: forecast no longer used');W.S.etd=etd}finally{fw.fetch=o}});
 });
 
