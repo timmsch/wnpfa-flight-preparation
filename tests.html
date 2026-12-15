@@ -865,11 +865,12 @@ describe('Aircraft from autorouter and the route map',()=>{
   W.CONN.oaKey=c0});
  test('Opening the briefing loads the autorouter aircraft, at most once a minute, only with a login and proxy',async()=>{const c0=Object.assign({},W.CONN),f0=document.getElementById('app').contentWindow.fetch,calls=[];
   document.getElementById('app').contentWindow.fetch=async(u,o)=>{const b=JSON.parse(o.body);calls.push(b.action);return new Response(JSON.stringify(b.action=='list'?{rows:[{id:7,callsign:'DEABC',manufacturer:'Cessna',model:'172'}]}:{aircraft:AR}),{status:200,headers:{'content-type':'application/json'}})};
+  const la=JSON.stringify(W.LOG.aircraft||[]);
   try{Object.assign(W.CONN,{arUser:'',arPass:'',proxy:'https://p.example'});ok(!W.arAcAuto(true),'no login, no call');
    Object.assign(W.CONN,{arUser:'a@b.c',arPass:'x'});W.S.ac='ar:7';ok(W.arAcAuto(true),'called');await new Promise(r=>setTimeout(r,60));
-   eq(calls.join(),'list,get');eq(W.S.o_icao,'C172');ok([...document.getElementById('app').contentDocument.getElementById('ac').options].some(o=>o.value=='ar:7'),'aircraft in the list');
+   eq(calls[0],'list');ok(calls.slice(1).every(c=>c=='get'),calls.join());eq(W.S.o_icao,'C172');ok(W.LOG.aircraft.some(a=>a.reg=='D-EABC'&&a.type=='C172'),'added to the logbook aircraft');ok([...document.getElementById('app').contentDocument.getElementById('ac').options].some(o=>o.value=='ar:7'),'aircraft in the list');
    ok(!W.arAcAuto(true),'not again within a minute')}
-  finally{document.getElementById('app').contentWindow.fetch=f0;Object.keys(W.CONN).forEach(k=>delete W.CONN[k]);Object.assign(W.CONN,c0)}});
+  finally{document.getElementById('app').contentWindow.fetch=f0;W.LOG.aircraft=JSON.parse(la);Object.keys(W.CONN).forEach(k=>delete W.CONN[k]);Object.assign(W.CONN,c0)}});
  test('Route definition sits in the header below the aerodromes',()=>{const D=document.getElementById('app').contentDocument,h=D.querySelector('header .rtdef');ok(h,'route row');
   ['f_pa','fpl_route','rtFind','rtSrc'].forEach(id=>ok(h.contains(D.getElementById(id)),id));W.S.rules='IFR';W.render();eq(D.getElementById('rtLab').textContent,'IFR route (item 15)')});
  test('Map: route, alternate, avoided airspace and attribution',()=>{const R={pts:[{n:'EDDS',lat:48.69,lon:9.22},{n:'WP1',lat:48.3,lon:9.0},{n:'EDNY',lat:47.67,lon:9.51}],
@@ -914,6 +915,19 @@ describe('Flight form: plausible times, night from the sun, crew swap',()=>{
  test('Swap pilot 1 and 2: names change places and the function follows',()=>{W.lgOpen();v('lg_pic').value='SELF';v('lg_crew').value='MAX MUSTER';v('lg_fn').value='PIC';
   eq(W.lgSwap(),'COP');eq([v('lg_pic').value,v('lg_crew').value],['MAX MUSTER','SELF']);eq(W.lgSwap(),'PIC');eq(v('lg_pic').value,'SELF');
   v('lg_fn').value='INSTR';eq(W.lgSwap(),'DUAL');eq(W.lgSwap(),'INSTR');W.lgClose()});
+});
+describe('Flight form: function rows and autorouter aircraft',()=>{
+ test('The chosen function row shows the total time, the others stay empty',()=>{const D=document.getElementById('app').contentDocument;
+  W.lgOpen&&W.lgOpen();const set=(id,v)=>{const e=D.getElementById(id);e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}))};
+  set('lg_off','09:00');set('lg_on','10:30');D.querySelector('[data-lgfn="PIC"]').click();
+  const out=[...D.querySelectorAll('[data-lgfn]')].map(b=>[b.dataset.lgfn,b.querySelector('.fnt').textContent]);
+  const pic=out.find(x=>x[0]=='PIC');ok(pic[1]=='1:30','PIC row '+pic[1]);ok(out.filter(x=>x[0]!='PIC').every(x=>x[1]==''),'others empty')});
+ test('Aircraft from autorouter that the logbook lacks are added with their ICAO type',async()=>{const A=document.getElementById('app').contentWindow;
+  const L=W.LOG,C=W.CONN;const keep=JSON.stringify(L.aircraft||[]),kc=JSON.stringify(C);Object.assign(C,{arUser:'t',arPass:'t',proxy:C.proxy||'https://x.example'});L.aircraft=[{id:'x',reg:'D-ELPA',type:'P28A',cls:'SEP',mode:'SE'}];
+  const f0=A.fetch;A.fetch=async()=>new Response(JSON.stringify({aircraft:{icaotypename:'c172',propulsion:'piston'}}),{headers:{'Content-Type':'application/json'}});
+  try{const n=await W.arToLog([{id:1,callsign:'DELPA'},{id:2,callsign:'DEABC',manufacturer:'Cessna',model:'172'},{id:3,callsign:'D-EABC'}]);
+   eq(n,1);const a=L.aircraft.find(x=>x.reg=='D-EABC');ok(a,'added');eq(a.type,'C172');eq(a.mfr,'Cessna 172');eq(L.aircraft.length,2)}
+  finally{A.fetch=f0;L.aircraft=JSON.parse(keep);Object.keys(C).forEach(k=>delete C[k]);Object.assign(C,JSON.parse(kc))}});
 });
 describe('Account gate',()=>{
  test('The sign-in is required only where the account server accepts the page',()=>{eq(['timmsch.github.io','localhost','127.0.0.1','abc.claudeusercontent.com','claude.ai',''].map(W.accHost),[true,true,true,false,false,false])});
