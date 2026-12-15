@@ -1093,7 +1093,13 @@ describe('Logbook plausibility check',()=>{
 describe('Class MET',()=>{
  test('TYPE becomes MET in stored flights and aircraft; the form offers MET',()=>{const L=W.normLog({list:[{id:'f',kind:'flight',date:'2026-01-01',cls:'TYPE',mode:'MP',fn:'COP',tot:60}],aircraft:[{id:'a',reg:'CS-CHB',type:'CL35',cls:'TYPE',mode:'MP',mfr:'BOMBARDIER'}]});
   eq(L.list[0].cls,'MET');eq(L.aircraft[0].cls,'MET');const D=document.getElementById('app').contentDocument;
-  eq([...D.querySelectorAll('#lg_cls option')].map(o=>o.value).join(','),'SEP,MEP,TMG,MET');ok(!D.querySelector('#lg_cls option[value=TYPE]'),'no TYPE option')});
+  eq([...D.querySelectorAll('#lg_cls option')].map(o=>o.value).join(','),'SEP,SET,MEP,MET,TMG');ok(!D.querySelector('#lg_cls option[value=TYPE]'),'no TYPE option')});
+});
+describe('Class SET',()=>{
+ test('Import: single-engine turbine becomes SET, multi-engine turbine MET; SET is a class of its own for recency',()=>{
+  const csv='pilotlog_date,af_dep,af_arr,time_dep,time_arr,time_total,time_pic,ac_reg,ac_model,ac_power,ldg_day\n2026-05-02,EDDS,EDNY,10:00,11:00,01:00,01:00,D-FABC,TBM9,se - prop/shaft,1\n2026-05-03,EDDS,EDNY,10:00,11:00,01:00,01:00,D-IABC,BE20,me - prop/shaft,1\n2026-05-04,EDDS,EDNY,10:00,11:00,01:00,01:00,D-EABC,C172,se - piston,1';
+  const L=W.impBuild(W.impParse(csv)).ok,c=Object.fromEntries(L.map(e=>[e.reg,e.cls]));eq([c['D-FABC'],c['D-IABC'],c['D-EABC']],['SET','MET','SEP']);
+  const D=document.getElementById('app').contentDocument;ok(D.querySelector('#lg_cls option[value=SET]'),'form offers SET')});
 });
 describe('Account gate',()=>{
  test('The sign-in is required only where the account server accepts the page',()=>{eq(['timmsch.github.io','localhost','127.0.0.1','abc.claudeusercontent.com','claude.ai',''].map(W.accHost),[true,true,true,false,false,false])});
