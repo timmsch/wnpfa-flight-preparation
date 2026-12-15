@@ -1074,6 +1074,22 @@ describe('Aircraft manufacturer',()=>{
   eq(L.aircraft.map(a=>a.mfr),['Cessna','Piper']);const old=W.LOG.aircraft;W.LOG.aircraft=L.aircraft;const d=document.createElement('div');d.innerHTML=W.regTableHtml('aircraft',new Date());
   ok([...d.querySelectorAll('th')].some(x=>x.textContent=='Manufacturer'),'header');ok(!/Manufacturer and model/.test(d.innerHTML),'old header gone');W.LOG.aircraft=old});
 });
+describe('Logbook plausibility check',()=>{
+ const E=(o)=>Object.assign({id:'x'+Math.random(),kind:'flight',date:'2026-05-01',dep:'EDDS',arr:'EDNY',off:'10:00',on:'11:00',tot:60,reg:'D-ELPA',type:'P28A',cls:'SEP',mode:'SE',fn:'PIC',ldgD:1,ldgN:0,night:0,ifr:0},o);
+ const ks=L=>W.lgCheck(L,Date.parse('2026-12-15T12:00:00Z')).map(x=>x.k).sort().join(',');
+ test('A clean flight gives no findings',()=>{eq(ks([E({})]),'')});
+ test('Total that does not match out and in, zero time, night or IFR over the total',()=>{eq(ks([E({tot:30})]),'time');eq(ks([E({tot:0,off:'',on:''})]),'zero');eq(ks([E({night:90})]),'over');eq(ks([E({ifr:90})]),'over')});
+ test('PIC flight without landing; multi-pilot and dual flights are fine',()=>{eq(ks([E({ldgD:0})]),'noldg');eq(ks([E({ldgD:0,mode:'MP',cls:'TYPE'})]),'');eq(ks([E({ldgD:0,fn:'DUAL'})]),'')});
+ test('Night landing without night time, date in the future',()=>{eq(ks([E({ldgD:0,ldgN:1})]),'nldg');eq(ks([E({date:'2027-01-02'})]),'future')});
+ test('Overlap with another flight, entered twice, chain of one aircraft',()=>{
+  eq(ks([E({}),E({reg:'D-EKDM',dep:'EDLP',arr:'EDLP',off:'10:30',on:'11:30'})]),'overlap');
+  eq(ks([E({}),E({})]),'dup');
+  eq(ks([E({}),E({dep:'EDDN',arr:'EDDS',off:'12:00',on:'13:00'})]),'chain');eq(ks([E({}),E({dep:'EDNY',arr:'EDDS',off:'12:00',on:'13:00'})]),'')});
+ test('Ignored findings stay hidden and the tab shows the open errors',()=>{const L=W.LOG.list,M=W.LOG.meta.ckIgn;const a=E({id:'ck1',tot:30});W.LOG.list=[a];W.LOG.meta.ckIgn={};
+  const D=document.getElementById('app').contentDocument;has(W.lgCheckHtml(Date.now()),'Total does not match out and in');eq(D.getElementById('lgCkN').textContent.trim(),'1');
+  W.LOG.meta.ckIgn={'ck1|time':1};const h=W.lgCheckHtml(Date.now());ok(!/does not match/.test(h),'ignored');has(h,'1 finding ignored');
+  W.LOG.list=L;W.LOG.meta.ckIgn=M});
+});
 describe('Account gate',()=>{
  test('The sign-in is required only where the account server accepts the page',()=>{eq(['timmsch.github.io','localhost','127.0.0.1','abc.claudeusercontent.com','claude.ai',''].map(W.accHost),[true,true,true,false,false,false])});
  test('Without an account only the sign-in page is open; the navigation shows just the account icon',()=>{

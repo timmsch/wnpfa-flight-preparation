@@ -55,6 +55,11 @@ Everything lives in `index.html`: open it in a browser, no build step.
   changes it in the flights too.
   Language proficiency is entered as a qualification (category Language proficiency, with the
   level): level 6 has no expiry, level 4 and 5 are valid 4 and 6 years from the assessment.
+- Logbook check: a Check tab lists entries that may be wrong: total not matching out and in, no
+  flight time, night or IFR over the total, overlapping flights, entries entered twice, PIC
+  flights without a landing, night landings without night time, unknown aerodromes, speeds too
+  high for the distance, dates in the future, and an aircraft departing elsewhere than it landed.
+  Tap an entry to edit it, or tick a finding that is correct; the tab shows the number of open errors.
 - Professional and instructor use: PICUS (logged as PIC), other crew or student per flight,
   FFS sessions with the type represented and their take-offs and landings (count for FCL.060
   per type), recency per class and type, multi-pilot type rating revalidation (FCL.740.A(a):
