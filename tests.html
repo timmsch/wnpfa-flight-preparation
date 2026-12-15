@@ -894,6 +894,27 @@ describe('Flight form: registration and aerodromes fill in by themselves',()=>{
   v('lg_arr').value='FDH';ok(!W.lgAdCheck('arr',true).first,'visited');ok(!v('lgl_arr').classList.contains('newad'),'not coloured');W.lgClose();
   W.lgOpen(W.LOG.list[0]);v('lg_arr').value='EDNY';ok(W.lgAdCheck('arr',true).first,'only this flight went there');W.lgClose();W.afIndex([],'')});
 });
+describe('Flight form: plausible times, night from the sun, crew swap',()=>{
+ const D=()=>document.getElementById('app').contentDocument,v=id=>D().getElementById(id),G=o=>k=>String(o[k]??''),base={date:'2026-12-10',off:'',on:'',tot:'',night:'',ifr:''};
+ test('Times must be real clock times, In after Out within 20 h, total and night not longer than the block',()=>{const E=o=>W.lgTimeErr(G(Object.assign({},base,o)),Date.UTC(2026,11,15));
+  eq(E({off:'09:30',on:'10:45'}),{});eq(E({off:'0930',on:'1045'}),{});eq(E({off:'23:10',on:'00:40'}),{},'over midnight');
+  ok(E({off:'25:00',on:'10:00'}).off,'hour 25');ok(E({off:'09:75',on:'10:00'}).off,'minute 75');ok(E({off:'9h',on:'10:00'}).off,'letters');
+  ok(E({off:'10:00',on:'10:00'}).on,'same time');ok(/not plausible/.test(E({off:'10:00',on:'09:00'}).on),'23 h block');
+  ok(E({off:'09:00',on:'10:00',tot:'1:30'}).tot,'total above block');eq(E({off:'09:00',on:'10:00',tot:'1:00'}),{});ok(E({tot:'25:00'}).tot,'25 h total');ok(E({tot:'1:75'}).tot,'1:75');
+  ok(E({off:'09:00',on:'10:00',tot:'1:00',night:'1:10'}).night,'night above total');ok(E({off:'09:00',on:'10:00',tot:'1:00',ifr:'2:00'}).ifr,'IFR above total');
+  ok(E({date:'2026-12-20'}).date,'future');ok(!E({off:'09:00'}).on,'no complaint while typing');ok(W.lgTimeErr(G(Object.assign({},base,{off:'09:00'})),Date.UTC(2026,11,15),true).on,'on save');
+  eq(W.fmtT('930'),'09:30');eq(W.fmtT('1045'),'10:45')});
+ test('Saving refuses implausible times and says why',()=>{W.LOG.list=[];W.lgOpen();v('lg_date').value='2026-12-10';v('lg_off').value='10:00';v('lg_on').value='26:00';v('lg_tot').value='';
+  let err='';try{W.lgRead()}catch(e){err=e.message}has(err,'In: not a time');v('lg_on').value='1120';W.lgAuto();eq(W.lgRead().on,'11:20');eq(W.lgRead().tot,80);W.lgClose()});
+ test('Night time comes from the sun without a switch, also when editing; typing night by hand stops it',()=>{
+  W.afIndex([['EDDS','Stuttgart Airport',48.69,9.22,1276,'DE','l','Stuttgart'],['EDNY','Bodensee Airport Friedrichshafen',47.67,9.51,1367,'DE','m','Friedrichshafen']],'');
+  W.LOG.list=[{id:'e1',kind:'flight',date:'2026-12-10',dep:'EDDS',arr:'EDNY',off:'15:30',on:'16:30',tot:60,night:0}];W.lgOpen(W.LOG.list[0]);ok(v('lg_auto').checked,'on when editing');
+  v('lg_on').value='17:00';W.lgAuto();ok(W.pMin(v('lg_night').value)>0,'night after sunset in December: '+v('lg_night').value);
+  v('lg_night').value='0:10';v('lg_night').dispatchEvent(new Event('input'));ok(!v('lg_auto').checked,'manual night');W.lgClose();W.afIndex([],'')});
+ test('Swap pilot 1 and 2: names change places and the function follows',()=>{W.lgOpen();v('lg_pic').value='SELF';v('lg_crew').value='MAX MUSTER';v('lg_fn').value='PIC';
+  eq(W.lgSwap(),'COP');eq([v('lg_pic').value,v('lg_crew').value],['MAX MUSTER','SELF']);eq(W.lgSwap(),'PIC');eq(v('lg_pic').value,'SELF');
+  v('lg_fn').value='INSTR';eq(W.lgSwap(),'DUAL');eq(W.lgSwap(),'INSTR');W.lgClose()});
+});
 describe('Account gate',()=>{
  test('The sign-in is required only where the account server accepts the page',()=>{eq(['timmsch.github.io','localhost','127.0.0.1','abc.claudeusercontent.com','claude.ai',''].map(W.accHost),[true,true,true,false,false,false])});
  test('Without an account only the sign-in page is open; the navigation shows just the account icon',()=>{
