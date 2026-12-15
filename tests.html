@@ -1126,6 +1126,13 @@ describe('Flight form: iPad layout, closing, aircraft type and IFR',()=>{
   $('lg_night').value='';$('lg_ifr').value='';$('lg_ifr').closest('.lgr').click();eq($('lg_ifr').value,'1:30');$('lg_night').closest('.lgr').click();eq($('lg_night').value,'');
   $('lg_ifr').value='0:45';$('lg_ifr').closest('.lgr').click();eq($('lg_ifr').value,'0:45','a typed IFR time stays');W.lgClose()});
 });
+describe('No training-flight switch',()=>{
+ test('The form has no training-flight switch; a dual flight counts as training; an old mark is kept when editing',()=>{const D=document.getElementById('app').contentDocument;W.lgOpen();
+  ok(!D.getElementById('lg_trn'),'switch gone');ok(!/Training flight/.test(D.getElementById('lgForm').textContent),'no label');W.lgClose();
+  const NOW=Date.parse('2026-12-15T12:00:00Z');const r=W.reval([{id:'d',kind:'flight',date:'2026-10-01',cls:'SEP',fn:'DUAL',tot:60,ldgD:1}],'2027-03-31','SEP',{});ok(r.trn,'dual counts as training');
+  const L=W.LOG.list;W.LOG.list=[{id:'t1',kind:'flight',date:'2026-10-01',dep:'EDDS',arr:'EDDS',off:'10:00',on:'11:00',tot:60,reg:'D-ELPA',type:'P28A',cls:'SEP',mode:'SE',fn:'DUAL',pic:'FI',ldgD:1,ldgN:0,trn:true}];
+  W.lgOpen(Object.assign({},W.LOG.list[0]));eq(W.lgRead().trn,true);W.lgClose();W.LOG.list=L});
+});
 describe('Account gate',()=>{
  test('The sign-in is required only where the account server accepts the page',()=>{eq(['timmsch.github.io','localhost','127.0.0.1','abc.claudeusercontent.com','claude.ai',''].map(W.accHost),[true,true,true,false,false,false])});
  test('Without an account only the sign-in page is open; the navigation shows just the account icon',()=>{
