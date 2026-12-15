@@ -956,6 +956,27 @@ describe('openAIP through the data proxy',()=>{
   const k0=[W.S.dep,W.S.dst];W.S.dep='EDDS';W.S.dst='LSZH';const c=W.routeCountries({lat:a[2],lon:a[3]},{lat:b[2],lon:b[3]});W.S.dep=k0[0];W.S.dst=k0[1];
   ok(c.includes('DE')&&c.includes('CH'),c.join());ok(c.length<=8,'at most 8')});
 });
+describe('Interactive route map',()=>{
+ const D=()=>document.getElementById('app').contentDocument;
+ test('Zoom keeps the point under the finger in place; pan moves the view; zoom stays within limits',()=>{const v={Z:8.3,x0:34000,y0:22000};
+  const z=W.mapZoomAt(v,1,300,200);near(z.Z,9.3,1e-9);near((v.x0+300)/2**v.Z,(z.x0+300)/2**z.Z,1e-9);near((v.y0+200)/2**v.Z,(z.y0+200)/2**z.Z,1e-9);
+  eq(W.mapZoomAt(v,20,0,0).Z,14);eq(W.mapZoomAt(v,-20,0,0).Z,3);const p=W.mapPan(v,10,-5);eq(p.x0,33990);eq(p.y0,22005);eq(p.Z,8.3)});
+ test('A view gives the same projection as the fitted map; zooming in spreads the points',()=>{const F=W.mapView([[48.69,9.22],[47.67,9.51]],900,460),v=W.mapViewZ(F),P=W.mapViewOf(v);
+  const a=F.P(48.69,9.22),b=P.P(48.69,9.22);near(a[0],b[0],1);near(a[1],b[1],1);
+  const v2=W.mapZoomAt(v,1,450,230),Q=W.mapViewOf(v2),d=(V)=>{const p=V.P(48.69,9.22),q=V.P(47.67,9.51);return Math.hypot(p[0]-q[0],p[1]-q[1])};near(d(Q)/d(P),2,.02);ok(Q.z<=14,'tile zoom '+Q.z)});
+ test('routeMap draws a given view; tiles never above zoom 14',()=>{const R={pts:[{n:'EDDS',lat:48.69,lon:9.22},{n:'EDNY',lat:47.67,lon:9.51}]};
+  const h=W.routeMap(R,W.fuel(),true,{Z:14.4,x0:0,y0:0});ok(!/tile\.openstreetmap\.org\/1[5-9]\//.test(h),'no zoom 15+ tiles');has(h,'class="rmline"');
+  ok(W.routeMap(R,W.fuel(),false,{Z:9,x0:0,y0:0})!=W.routeMap(R,W.fuel(),false,{Z:10,x0:0,y0:0}),'view changes the drawing')});
+ test('Map buttons zoom in, out and back to the route; the view is kept while the route stays',()=>{W.S.dep='EDDS';W.S.dst='EDNY';W.S.route='';W.render();const M=D().getElementById('rtMap');
+  ok(M.querySelector('svg.rmap .rmline'),'route drawn');eq(M.querySelectorAll('.rmbtn button').length,3);const z0=W.MAPV.v.Z;
+  M.querySelector('[data-mz="1"]').click();near(W.MAPV.v.Z,Math.min(14,z0+1),1e-9);W.render();near(W.MAPV.v.Z,Math.min(14,z0+1),1e-9,'kept on render');
+  M.querySelector('[data-mz="-1"]').click();M.querySelector('[data-mz="-1"]').click();near(W.MAPV.v.Z,Math.max(3,z0-1),1e-9);
+  M.querySelector('[data-mz="fit"]').click();near(W.MAPV.v.Z,z0,1e-9);
+  W.MAPV.v=W.mapZoomAt(W.MAPV.v,2,0,0);W.S.dst='EDTY';W.render();const zz=W.MAPV.v.Z;W.S.dst='EDNY';W.render();near(W.MAPV.v.Z,z0,1e-9,'fitted again');ok(Math.abs(zz-(z0+2))>1e-6,'new route: not the old zoom');});
+ test('Dragging the map moves the view',()=>{const M=D().getElementById('rtMap'),sv=M.querySelector('svg.rmap'),r=sv.getBoundingClientRect(),v0=Object.assign({},W.MAPV.v),PE=D().defaultView.PointerEvent;
+  const ev=(t,x,y)=>M.dispatchEvent(new PE(t,{pointerId:1,clientX:r.left+x,clientY:r.top+y,bubbles:true,button:0}));ev('pointerdown',100,100);ev('pointermove',150,120);ev('pointerup',150,120);
+  const u=900/r.width;near(W.MAPV.v.x0,v0.x0-50*u,.5);near(W.MAPV.v.y0,v0.y0-20*u,.5);ok(M.querySelector('svg.rmap .rmline'),'drawn again')});
+});
 describe('Account gate',()=>{
  test('The sign-in is required only where the account server accepts the page',()=>{eq(['timmsch.github.io','localhost','127.0.0.1','abc.claudeusercontent.com','claude.ai',''].map(W.accHost),[true,true,true,false,false,false])});
  test('Without an account only the sign-in page is open; the navigation shows just the account icon',()=>{
