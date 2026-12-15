@@ -211,7 +211,8 @@ header .acl li span{color:inherit;font-size:15px}
 .banner button{background:#fff;color:#111;border-color:#1d1600}
 .sheet{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:4px;padding:clamp(18px,3vw,36px);max-width:960px;margin:0 auto;box-shadow:0 1px 0 var(--line)}
 .sheet h3{font-size:24px;margin:22px 0 8px;padding-bottom:4px;border-bottom:2px solid var(--ink);display:flex;gap:10px;align-items:center}
-.sheet h3 .lt{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:5px;color:#fff;font-size:22px}
+.sheet h3 .oik{display:inline-flex;vertical-align:-4px}.oik svg{width:18px;height:18px}
+.lt{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:5px;color:#fff;font-size:22px}
 .sheet .hdr{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:6px 16px;margin:12px 0}
 .sheet .hdr div span{display:block;font-size:13px;color:var(--mut)}
 .sheet pre{white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.45 ui-monospace,Consolas,monospace;margin:4px 0;background:var(--panel);padding:8px;border-radius:4px}
@@ -2117,6 +2118,10 @@ const windyCur=()=>S.windy&&S.windy.key===aloftKey()?S.windy:null;
 /* Windy in the briefing: one line per point and the model hints (html for the sheet, text lines for the export) */
 function windyBrief(html){const W=windyCur();if(!W)return html?'':[];const L=W.pts.map(p=>{const s=p.sfc;return p.n+(p.at?' '+utz(new Date(p.at)):'')+': surface '+(s.w?String(Math.round(s.w.wd)%360||360).padStart(3,'0')+'° '+Math.round(s.w.ws)+(s.gust!=null?' G'+Math.round(s.gust):'')+' kt':'–')+', cloud '+s.cl.map(pctTxt).join('/')+' %'+(s.cb!=null?', base '+fm(Math.round(s.cb*3.28084/100)*100)+' ft AGL':'')+(s.pr?', precip. '+fm(Math.round(s.pr*10)/10)+' mm':'')+', 0 °C '+fzTxt(p.fz,p.elev)+(s.cape!=null?', CAPE '+fm(Math.round(s.cape))+' J/kg':'')}),ms=windyHints(W,num(S.f_pa));
  return html?'<p><b>Windy '+wmName(W.model)+'</b>: '+L.map(esc).join('; ')+'.</p>'+(ms.length?li(ms):''):['Windy '+wmName(W.model)+':'].concat(L.map(x=>'  '+x),ms.map(m=>'  ['+LV[m[0]]+'] '+m[1]))}
+/* briefing section icons: a flight plan form and a diversion (branching arrow) */
+const LTI={pic:'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.6"/><path d="M7.2 8a4.8 4.8 0 0 1 9.6 0M7.2 8v1.6M16.8 8v1.6c0 1.6-1.3 2.6-3.2 2.6"/><path d="M4.5 21c.6-4 3.6-6.2 7.5-6.2s6.9 2.2 7.5 6.2"/></svg>',
+ fpl:'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M8.5 12.5h7M8.5 16.5h4.5"/></svg>',
+ acoa:'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 21V12a5 5 0 0 1 5-5h6M15 3.5 18.5 7 15 10.5M7 12V3"/></svg>'};
 function openItems(L){const {wx,pd,pa,F,B,PC}=L,AD={dep:'Departure',dst:'Destination',alt:'Alternate'},up=a=>a.filter(m=>m[0]>=1);
  const g=[['1','Pilot, flight plan, plan B',up(PC.ms)],
   ['W','Weather',[].concat(...['dep','dst','alt'].map(k=>{const R=wx[k];return R.skip?[]:up(R.msgs||[]).map(m=>[m[0],AD[k]+(R.ic?' '+R.ic:'')+': '+m[1]])}),windyCur()?windyHints(windyCur(),num(S.f_pa)).map(m=>[m[0],'Model: '+m[1]]):[],rwxHints(rwxCur(),cruiseFt()).filter(m=>m[0]>=1).map(m=>[m[0],'Route: '+m[1]]),sigHits(routeCur(),F).map(x=>[sigLvl(x),sigTxt(x)]),ckOpen('W').map(x=>[1,'Open: '+x]))],
@@ -2141,7 +2146,7 @@ function sheet(L){
  ].map(x=>'<div><span>'+x[0]+'</span>'+x[1]+'</div>').join('')+'</div>';
  h+='<div class="scroll"><table class="t"><tbody><tr><td><b>1</b> Pilot, flight plan, plan B</td><td>'+LV[PC.lvl]+'</td><td>'+esc(PC.ms.length?PC.ms.length+' open item'+(PC.ms.length>1?'s':''):'complete')+'</td></tr>'+T.map(t=>'<tr><td><b>'+t[0]+'</b> '+t[1]+'</td><td>'+LV[t[3]]+'</td><td>'+esc(t[4])+'</td></tr>').join('')+'</tbody></table></div>';
  // 1 Pilot
- h+='<h3><span class="lt l'+PC.lvl+'">1</span>Pilot in command</h3>'+ref('NCO.GEN.105, NCO.OP.130, Part-FCL FCL.060, Part-MED MED.A.020')+li(ckRec('B'));
+ h+='<h3><span class="lt l'+PC.lvl+'" title="Pilot in command">'+LTI.pic+'</span>Pilot in command</h3>'+ref('NCO.GEN.105, NCO.OP.130, Part-FCL FCL.060, Part-MED MED.A.020')+li(ckRec('B'));
  // W
  h+='<h3>'+lt(0)+'Meteorological information</h3>'+ref('NCO.OP.135(a)(2), NCO.OP.160, SERA.2010(b), ICAO Annex 2 2.3.2, Annex 6 Part II 2.2.3');
  ['dep','dst','alt'].forEach(k=>{const R=wx[k];if(R.skip)return;h+='<p style="margin:10px 0 2px"><b>'+({dep:'Departure',dst:'Destination',alt:'Alternate'})[k]+' '+esc(R.ic)+'</b> '+(R.met?'<span class="pill c-'+R.cat+'">'+R.cat+'</span> '+catPill(R.ap)+(R.tafAp?' TAF '+catPill(R.tafAp):'')+' '+esc(windTxt(R.met))+', '+visTxt(R.met)+', ceiling '+(R.met.ceil==null?'none':fm(R.met.ceil)+' ft')+', QNH '+(R.met.qnh||'–'):'')+'</p><pre>'+esc((S['m_'+k]||'').trim()||'no METAR')+(S['t_'+k]?'\n'+esc(S['t_'+k].trim()):'')+'</pre>'+li(R.msgs)});
@@ -2159,10 +2164,10 @@ function sheet(L){
  // A
  h+='<h3>'+lt(4)+'Mass and balance, airworthiness</h3>'+ref('NCO.POL.105, NCO.GEN.135, NCO.IDE.A, Part-ML')+'<div class="scroll"><table class="t"><thead><tr><th>Station</th><th class="n">kg</th><th class="n">Arm m</th><th class="n">Moment</th></tr></thead><tbody>'+B.rows.map(r=>'<tr><td>'+esc(r[0])+'</td><td class="n">'+fm(r[1])+'</td><td class="n">'+fm(r[2],2)+'</td><td class="n">'+fm(r[1]*r[2],1)+'</td></tr>').join('')+'<tr class="tot"><td>Takeoff</td><td class="n">'+fm(B.T.m)+'</td><td class="n">'+fm(B.T.cg,3)+'</td><td></td></tr><tr><td>Landing</td><td class="n">'+fm(B.L.m)+'</td><td class="n">'+fm(B.L.cg,3)+'</td><td></td></tr></tbody></table></div>'+li([...(B.ms.length?B.ms.map(x=>[2,x]):[[0,'Mass and CG within limits (MTOM '+A.mtow+' kg)']]),...ckRec('A')]);
  // Flight plan
- h+='<h3><span class="lt l'+(PC.need.length&&S.fpl_st!='filed'?1:0)+'">2</span>ATS flight plan</h3>'+ref('SERA.4001, SERA.4005, ICAO Doc 4444 Appendix 2')+'<p>'+esc(FPLST[S.fpl_st]||'–')+'. '+(S.fpl_ar?esc(fplArTxt())+' ':'')+esc(PC.need.length?'Required: '+PC.need.join('; ')+'.':'Not required by SERA.4001(b); check national rules and controlled airspace.')+'</p><pre>'+esc(fplText(F))+'</pre><p class="sum">Draft for checking only. File through the official flight plan service.</p>';
+ h+='<h3><span class="lt l'+(PC.need.length&&S.fpl_st!='filed'?1:0)+'" title="ATS flight plan">'+LTI.fpl+'</span>ATS flight plan</h3>'+ref('SERA.4001, SERA.4005, ICAO Doc 4444 Appendix 2')+'<p>'+esc(FPLST[S.fpl_st]||'–')+'. '+(S.fpl_ar?esc(fplArTxt())+' ':'')+esc(PC.need.length?'Required: '+PC.need.join('; ')+'.':'Not required by SERA.4001(b); check national rules and controlled airspace.')+'</p><pre>'+esc(fplText(F))+'</pre><p class="sum">Draft for checking only. File through the official flight plan service.</p>';
  // Plan B
- h+='<h3><span class="lt l'+((S.acoa||'').trim()?0:1)+'">3</span>Alternative course of action</h3>'+ref('SERA.2010(b), ICAO Annex 2 2.3.2')+((S.acoa||'').trim()?'<pre>'+esc(S.acoa.trim())+'</pre>':'<p>None planned.</p>')+'<p>Alternate: '+apName('alt')+(F.altMin?' · '+hm(F.altMin)+' h, '+fm(F.alt)+' L from destination':'')+'</p>';
- {const O=openItems(L),n=openCount(O);h+='<h3>Open items'+(n?' ('+n+')':'')+'</h3>'+(n?O.map(g=>'<p style="margin:10px 0 2px"><b>'+g.k+'</b> '+esc(g.l)+'</p>'+li(g.ms)).join(''):'<p>None. All checklist items are done and no section has a caution or warning.</p>')}
+ h+='<h3><span class="lt l'+((S.acoa||'').trim()?0:1)+'" title="Alternative course of action">'+LTI.acoa+'</span>Alternative course of action</h3>'+ref('SERA.2010(b), ICAO Annex 2 2.3.2')+((S.acoa||'').trim()?'<pre>'+esc(S.acoa.trim())+'</pre>':'<p>None planned.</p>')+'<p>Alternate: '+apName('alt')+(F.altMin?' · '+hm(F.altMin)+' h, '+fm(F.alt)+' L from destination':'')+'</p>';
+ {const O=openItems(L),n=openCount(O);h+='<h3>Open items'+(n?' ('+n+')':'')+'</h3>'+(n?O.map(g=>'<p style="margin:10px 0 2px"><b class="oik">'+(g.k=='1'?LTI.pic:g.k)+'</b> '+esc(g.l)+'</p>'+li(g.ms)).join(''):'<p>None. All checklist items are done and no section has a caution or warning.</p>')}
  h+='<p class="decl">The pilot in command has become familiar with all available information appropriate to the intended flight, including current weather reports and forecasts, fuel requirements and an alternative course of action (SERA.2010(b), NCO.OP.135). Aircraft, mass and balance and performance have been checked against the flight manual.</p>';
  const pn=picName(),sg=sigFor(pn);h+='<div class="sign"><div><span class="v">'+esc(pn)+'</span><span class="l">Pilot in command</span></div><div><span class="v">'+(sg?'<img src="'+sg+'" alt="Signature of '+esc(pn)+'">':'')+'</span><span class="l">Signature</span></div><div><span class="v">'+genTime(new Date())+'</span><span class="l">Date, time (UTC) of this briefing</span></div></div>';
  return h;
@@ -2173,7 +2178,7 @@ function sheetText(){
  out.push('EASA Part-NCO · SERA · ICAO Annex 2 / Annex 6 Part II · all times UTC');
  out.push('Aircraft '+acReg()+' ('+fplType()+') · PIC '+(picName()||'–')+' · POB '+(num(S.pob)||0)+' · '+S.rules+' '+(S.light=='night'?'night':'day'));
  out.push('ETD '+utz(d)+' · ETA '+utz(e)+' · EET '+hm(F.tripMin)+' · ALTN '+(S.alt||'–')+' · Level '+(S.fpl_lvl||'–')+' · TAS '+fm(F.tas)+' kt · Endurance '+hm(F.end));
- out.push('','1 PILOT IN COMMAND');ckRec('B').forEach(x=>out.push('  '+x[1]));
+ out.push('','PILOT IN COMMAND');ckRec('B').forEach(x=>out.push('  '+x[1]));
  T.forEach(t=>out.push(t[0]+' '+t[1]+': '+LV[t[3]]+' – '+t[4]));
  out.push('','WEATHER');['dep','dst','alt'].forEach(k=>{const R=wx[k];if(R.skip)return;out.push(R.ic+(R.met?' ['+R.cat+(R.ap?', '+R.ap.c:'')+(R.tafAp?', TAF '+R.tafAp.c:'')+']':'')+': '+(S['m_'+k]||'no METAR').trim());if(S['t_'+k])out.push('  '+S['t_'+k].trim());R.msgs.forEach(m=>out.push('  ['+LV[m[0]]+'] '+m[1]))});if(S.aloft&&S.aloft.pts)out.push('Model wind '+S.aloft.lvl+' hPa: '+S.aloft.pts.map(p=>{const id=MODELS.map(m=>m[0]).find(k=>p.m[k]);return p.n+' '+(id?wTxt(p.m[id]):'–')}).join('; '));windyBrief(false).forEach(x=>out.push(x));rwxBrief(false).forEach(x=>out.push(x));sigHits(routeCur(),fuel()).forEach(x=>out.push(sigTxt(x)));ckRec('W').forEach(x=>out.push('  '+x[1]));
  out.push('','NOTAMS');if(LAST.vis.length)nGroups(LAST.vis,S).forEach(g=>{out.push(g.l+(g.ic?' '+g.ic:'')+(g.ns.length?'':': none'));g.ns.forEach(n=>out.push('  '+n.id+' '+n.ad+': '+n.e.replace(/\s+/g,' ')))});if(LAST.out.length)out.push('(set aside, not valid at flight time or outside the route corridor: '+LAST.out.map(n=>n.id).join(', ')+')');if(LAST.hid.length)out.push('(hidden as not relevant: '+LAST.hid.map(n=>n.id).join(', ')+')');ckRec('N').forEach(x=>out.push('  '+x[1]));
@@ -2181,9 +2186,9 @@ function sheetText(){
  out.push('','PERFORMANCE');[pd,pa].forEach(p=>out.push((p.to?'Takeoff ':'Landing ')+(p.to?S.dep:S.dst)+' rwy '+(p.to?S.p_dep_rwy:S.p_dst_rwy)+': PA '+fm(p.pa)+' ft, DA '+fm(p.da)+' ft, '+fm(p.mass)+' kg, required '+fm(p.req)+' m of '+fm(p.av)+' m ('+fm(p.use)+' %)'));
  out.push('','FUEL');F.rows.forEach(r=>out.push(r[0]+': '+fm(r[2])+' L / '+fm(r[4])+' US gal'));out.push('Minimum '+fm(F.req)+' L / '+fm(F.gal.req)+' US gal, on board '+fm(F.fob)+' L / '+fm(F.gal.fob)+' US gal, at destination '+fm(F.land)+' L / '+fm(F.gal.land)+' US gal ('+hm(F.landMin)+' h)');
  out.push('','MASS & BALANCE, AIRWORTHINESS','Takeoff '+fm(B.T.m)+' kg / CG '+fm(B.T.cg,3)+' m · Landing '+fm(B.L.m)+' kg / CG '+fm(B.L.cg,3)+' m'+(B.ms.length?' · '+B.ms.join(', '):''));ckRec('A').forEach(x=>out.push('  '+x[1]));
- out.push('','2 ATS FLIGHT PLAN: '+(FPLST[S.fpl_st]||'–')+(PC.need.length?' (required: '+PC.need.join('; ')+')':''));if(S.fpl_ar)out.push(fplArTxt());out.push(fplText(F));
- out.push('','3 ALTERNATIVE COURSE OF ACTION',(S.acoa||'none planned').trim());
- {const O=openItems(LAST);out.push('','OPEN ITEMS ('+openCount(O)+')');if(!O.length)out.push('  none');O.forEach(g=>{out.push(g.k+' '+g.l);g.ms.forEach(m=>out.push('  ['+LV[m[0]]+'] '+m[1]))})}
+ out.push('','ATS FLIGHT PLAN: '+(FPLST[S.fpl_st]||'–')+(PC.need.length?' (required: '+PC.need.join('; ')+')':''));if(S.fpl_ar)out.push(fplArTxt());out.push(fplText(F));
+ out.push('','ALTERNATIVE COURSE OF ACTION',(S.acoa||'none planned').trim());
+ {const O=openItems(LAST);out.push('','OPEN ITEMS ('+openCount(O)+')');if(!O.length)out.push('  none');O.forEach(g=>{out.push((g.k=='1'?'':g.k+' ')+g.l.toUpperCase());g.ms.forEach(m=>out.push('  ['+LV[m[0]]+'] '+m[1]))})}
  const pn=picName();out.push('','PIC: '+pn+'   Signature: '+(sigFor(pn)?'signed (image in the briefing)':'____________')+'   Date/time UTC: '+genTime(new Date()));
  return out.join('\n');
 }
