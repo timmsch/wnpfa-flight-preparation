@@ -932,9 +932,9 @@ describe('Flight form: plausible times, night from the sun, crew swap',()=>{
   eq(D.getElementById('lg_off').getAttribute('placeholder'),'hhmm')});
  test('Saving refuses implausible times and says why',()=>{W.LOG.list=[];W.lgOpen();v('lg_date').value='2026-12-10';v('lg_off').value='10:00';v('lg_on').value='26:00';v('lg_tot').value='';
   let err='';try{W.lgRead()}catch(e){err=e.message}has(err,'In: not a time');v('lg_on').value='1120';W.lgAuto();eq(W.lgRead().on,'11:20');eq(W.lgRead().tot,80);W.lgClose()});
- test('No night from the sun: night is only what you log in the Night row (toggle = whole flight); swap button sits alone between pilot 1 and 2',()=>{
+ test('Night from the times: no switch and no tick mark; swap button sits alone between pilot 1 and 2',()=>{
   W.LOG.list=[{id:'e1',kind:'flight',date:'2026-12-10',dep:'EDDS',arr:'EDNY',off:'15:30',on:'16:30',tot:60,night:0}];W.lgOpen(W.LOG.list[0]);ok(!v('lg_auto'),'no night-from-the-sun switch');
-  v('lg_on').value='17:00';W.lgAuto();eq(v('lg_tot').value,'1:30');eq(v('lg_night').value,'','night not calculated');
+  v('lg_on').value='17:00';W.lgAuto();eq(v('lg_tot').value,'1:30');eq(v('lg_night').value,'0:55','night after the end of civil twilight');
   ok(!FD.querySelector('[data-lgtg=night]'),'no night tick mark');
   const sw=v('lgSwap').parentElement;ok(sw.classList.contains('lgswr'),'own row');eq(sw.textContent.trim(),'','no description');ok(!v('lgh_swap'),'no hint');
   ok(sw.previousElementSibling.contains(v('lg_pic'))&&sw.nextElementSibling.contains(v('lg_crew')),'between pilot 1 and 2');W.lgClose()});
@@ -1100,6 +1100,17 @@ describe('Class SET',()=>{
   const csv='pilotlog_date,af_dep,af_arr,time_dep,time_arr,time_total,time_pic,ac_reg,ac_model,ac_power,ldg_day\n2026-05-02,EDDS,EDNY,10:00,11:00,01:00,01:00,D-FABC,TBM9,se - prop/shaft,1\n2026-05-03,EDDS,EDNY,10:00,11:00,01:00,01:00,D-IABC,BE20,me - prop/shaft,1\n2026-05-04,EDDS,EDNY,10:00,11:00,01:00,01:00,D-EABC,C172,se - piston,1';
   const L=W.impBuild(W.impParse(csv)).ok,c=Object.fromEntries(L.map(e=>[e.reg,e.cls]));eq([c['D-FABC'],c['D-IABC'],c['D-EABC']],['SET','MET','SEP']);
   const D=document.getElementById('app').contentDocument;ok(D.querySelector('#lg_cls option[value=SET]'),'form offers SET')});
+});
+describe('Night time in the flight form',()=>{
+ const own=()=>{const F=W.LOG.fields;W.LOG.fields=[{id:'o1',code:'ZZAA',name:'Test A',lat:48.69,lon:9.22},{id:'o2',code:'ZZAB',name:'Test B',lat:49.14,lon:9.79}];return F};
+ test('Proportional night: day flight 0, evening flight from the end of civil twilight, unknown positions give nothing',()=>{const F=own();
+  eq(W.lgNightMin('2026-06-15','1000','1100','ZZAA','ZZAB'),0);const n=W.lgNightMin('2026-12-15','1600','1800','ZZAA','ZZAB');ok(n>=100&&n<=120,'evening night '+n);
+  eq(W.lgNightMin('2026-12-15','2200','2300','ZZAA','ZZAB'),60);eq(W.lgNightMin('2026-12-15','1600','1800','ZZAA','XXXX'),null);W.LOG.fields=F});
+ test('Filled in after the times; a typed value is kept; landings start at 0',()=>{const F=own(),D=document.getElementById('app').contentDocument,$=id=>D.getElementById(id);W.lgOpen();
+  eq($('lg_ldgD').value,'0');eq($('lg_ldgN').value,'0');eq($('lg_fstdLdg').value,'0');
+  $('lg_date').value='2026-12-15';$('lg_dep').value='ZZAA';$('lg_arr').value='ZZAB';$('lg_off').value='2200';$('lg_on').value='2300';$('lg_on').dispatchEvent(new Event('change'));
+  eq($('lg_night').value,'1:00');$('lg_night').value='0:30';$('lg_night').dispatchEvent(new Event('input'));$('lg_on').value='2330';$('lg_on').dispatchEvent(new Event('change'));
+  eq($('lg_night').value,'0:30','typed value kept');W.lgClose();W.LOG.fields=F});
 });
 describe('Account gate',()=>{
  test('The sign-in is required only where the account server accepts the page',()=>{eq(['timmsch.github.io','localhost','127.0.0.1','abc.claudeusercontent.com','claude.ai',''].map(W.accHost),[true,true,true,false,false,false])});
