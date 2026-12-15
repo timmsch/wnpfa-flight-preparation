@@ -36,13 +36,13 @@ Everything lives in `index.html`: open it in a browser, no build step.
 - Automatic day/night from the sun position, light/dark theme, personal minima settings.
 - ICAO flight plan draft (Doc 4444), alternative course of action, share links, briefing as PDF (print button at the end: the briefing alone in A4 portrait, light colours, file named after the route and date).
 - Pilot logbook in the EASA format (FCL.050, AMC1 FCL.050): flights and FSTD sessions, night
-  time and night landings computed from the sun position, brought-forward totals, passenger
+  time filled in from the times (sun more than 6° below the horizon, minute by minute along the
+  route; a typed value is kept), brought-forward totals, passenger
   recency (FCL.060), SEP revalidation by experience (FCL.740.A), rating/medical/LP expiry
   dates with warnings in the pilot check, sections Import / Export (CSV import, CSV export, JSON backup) and Print (EASA logbook pages).
 - Add a flight with the round plus button at the bottom right of every logbook page. It opens a
   full-screen sheet in sections (flight, times, landings, crew, remarks) with a section bar at
-  the bottom: one-tap toggles for the pilot function, IFR and night for the whole block time,
-  steppers for landings, and a button that copies aircraft, crew and departure (the last
+  the bottom: one-tap toggles for the pilot function, steppers for day and night landings (starting at 0, also the take-offs and landings of an FSTD session), and a button that copies aircraft, crew and departure (the last
   arrival) from the last flight.
 - Logbook sections: total hours with filters (period, type, registration, class, pilot function,
   categories such as instruction, night, IFR, VFR, cross-country) and grouping; qualifications
