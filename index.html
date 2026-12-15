@@ -504,12 +504,10 @@ body.scr:not(.lgb):not(.set):not(.acc):not(.locked):not(.modal) .topfab{opacity:
    <label class="f"><span>autorouter password</span><input data-c="arPass" id="c_arPass" type="password" autocomplete="current-password"></label></div>
    <div class="fr"><label class="f"><span>Windy API key</span><input data-c="windyKey" id="c_windyKey" type="password" placeholder="optional" autocomplete="off" spellcheck="false"></label>
    <label class="f"><span>Windy model</span><select data-c="windyModel" id="c_windyModel"><option value="iconD2">ICON-D2 (Germany, Alps, 2 km)</option><option value="iconEu">ICON-EU (Europe, 7 km)</option><option value="arome">AROME (France, 1.3 km)</option><option value="icon">ICON global</option><option value="gfs">GFS global</option></select></label></div>
-   <div class="fr">
-   <label class="f"><span>autorouter aircraft ID</span><input data-c="arAc" id="c_arAc" inputmode="numeric" placeholder="0 = built-in PA-28R"></label></div>
    <div class="fr"><label class="f"><span>En-route corridor NM</span><input data-s="corr" id="s_corr" inputmode="numeric"></label></div>
    <p class="sum">With an autorouter login, NOTAMs come from autorouter (Eurocontrol EAD); without one, from the FAA. The login is stored only in this browser, is never part of a share link and is sent only to your proxy. It is also used to file flight plans with autorouter. Setup: worker/README.md in the repository.</p>
    <p class="sum">Windy needs a <b>Point Forecast API key</b> from api.windy.com/keys; a Windy Premium subscription of the app does not include one, and the free testing key returns randomised data. The key goes straight from this browser to Windy and is saved encrypted in your account, never in a share link. Without a key the model forecast comes from Open-Meteo (ICON-D2, ICON-EU, ECMWF, GFS). METAR, TAF and NOTAMs are not available from Windy and come through the proxy.</p>
-   <p class="sum">VFR route finding uses airspace data from <b>openAIP</b>, which the data proxy loads with its own key for every account; the airspace map comes the same way. Without the data proxy the VFR route is the direct line. IFR routes come from the autorouter router with your autorouter login; the aircraft ID is one of your aircraft at autorouter (empty: its built-in PA-28R).</p>
+   <p class="sum">VFR route finding uses airspace data from <b>openAIP</b>, which the data proxy loads with its own key for every account; the airspace map comes the same way. Without the data proxy the VFR route is the direct line. IFR routes come from the autorouter router with your autorouter login and the aircraft chosen at the top (an autorouter aircraft, otherwise autorouter's built-in one).</p>
    <p><button id="connTest">Test proxy</button> <button id="connForget">Forget login</button> <span class="sum" id="connMsg"></span></p></div>
  </div>
 </div></section>
@@ -804,7 +802,7 @@ const NCAT=[['dep','Departure'],['dst','Destination'],['alt','Alternate'],['enr'
 function catN(n,dep,dst,alt){const a=(n.ad||'').toUpperCase();if(a){for(const [k,v] of [['dep',dep],['dst',dst],['alt',alt]])if(a===(v||'').trim().toUpperCase())return k}return'enr'}
 const nGroups=(list,S)=>NCAT.map(([k,l])=>({k,l,ic:k=='enr'?'':(S[k]||'').trim().toUpperCase(),ns:list.filter(n=>catN(n,S.dep,S.dst,S.alt)===k)}));
 /* ---------- Live data: data proxy (aviationweather.gov, autorouter, FAA) and Open-Meteo ---------- */
-const CKEY='wnpfa-conn';let CONN={proxy:'',arUser:'',arPass:'',arToken:'',arExp:0,windyKey:'',windyModel:'iconEu',arAc:''};
+const CKEY='wnpfa-conn';let CONN={proxy:'',arUser:'',arPass:'',arToken:'',arExp:0,windyKey:'',windyModel:'iconEu'};
 try{const c=JSON.parse(localStorage.getItem(CKEY)||'null');if(c&&typeof c=='object')CONN=Object.assign(CONN,c)}catch(e){}
 const saveC=(sync=true)=>{try{localStorage.setItem(CKEY,JSON.stringify(CONN))}catch(e){}if(sync)markLocal('conn')};
 const FIRS={ED:['EDGG','EDMM','EDWW'],ET:['EDGG','EDMM','EDWW'],LS:['LSAS'],LO:['LOVV'],LK:['LKAA'],EP:['EPWW'],EH:['EHAA'],EB:['EBBU'],EL:['EBBU'],LF:['LFFF','LFEE','LFMM','LFRR','LFBB'],LI:['LIMM','LIRR','LIBB'],EK:['EKDK'],LJ:['LJLA'],LH:['LHCC'],LZ:['LZBB'],EG:['EGTT','EGPX'],EI:['EISN'],ES:['ESAA'],EN:['ENOR'],EF:['EFIN'],LD:['LDZO'],LE:['LECM','LECB']};
@@ -980,7 +978,7 @@ const arCan=()=>!!(proxyUrl()&&CONN.arUser&&CONN.arPass);
 async function decodeRoute(){const key=decKey(),t=userRouteTxt();if(!t||!arCan()||RT.dec===key)return;const dep=String(S.dep||'').toUpperCase(),dst=String(S.dst||'').toUpperCase();
  if(!/^[A-Z]{4}$/.test(dep)||!/^[A-Z]{4}$/.test(dst))return;RT.dec=key;
  try{const auth={user:CONN.arUser,pass:CONN.arPass,token:CONN.arExp>Date.now()?CONN.arToken:''};
-  const j=await px('/route',{autorouter:auth,action:'decode',fpl:fplFlat(fuel()),aircraftid:(isAr()?+S.ac.slice(3):0)||+CONN.arAc||0});
+  const j=await px('/route',{autorouter:auth,action:'decode',fpl:fplFlat(fuel()),aircraftid:isAr()?+S.ac.slice(3):0});
   if(j.token){CONN.arToken=j.token;CONN.arExp=Date.now()+(j.expires_in||3600)*1000-120000;saveC(false)}
   if(decKey()!==key)return;S.route_dec={key,at:Date.now(),pts:(j.pts||[]).map(p=>({n:p.icao||p.name,lat:p.lat,lon:p.lon,via:p.via||''})),err:''}}
  catch(e){if(decKey()===key)S.route_dec={key,at:Date.now(),pts:[],err:String(e.message||e).slice(0,200)}}
@@ -1057,7 +1055,7 @@ async function findRoute(force){const key=routeKey(),m=rMode(),a=apPt('dep'),b=a
   if(!/^[A-Z]{4}$/.test(dep)||!/^[A-Z]{4}$/.test(dst))throw new Error('IFR routing needs ICAO codes for departure and destination');
   const fl=Math.round(cruiseFt()/100),d=etdD(),auth=()=>({user:CONN.arUser,pass:CONN.arPass,token:CONN.arExp>Date.now()?CONN.arToken:''});
   const call=async b2=>{const j=await px('/route',Object.assign({autorouter:auth()},b2));if(j.token){CONN.arToken=j.token;CONN.arExp=Date.now()+(j.expires_in||3600)*1000-120000;saveC(false)}return j};
-  const s=await call({action:'start',departure:dep,destination:dst,alternate:/^[A-Z]{4}$/.test(String(S.alt||'').toUpperCase())?String(S.alt).toUpperCase():'',departuretime:d?Math.round(+d/1000):0,minlevel:Math.max(30,fl-20),maxlevel:Math.max(fl+20,50),aircraftid:(isAr()?+S.ac.slice(3):0)||+CONN.arAc||0});
+  const s=await call({action:'start',departure:dep,destination:dst,alternate:/^[A-Z]{4}$/.test(String(S.alt||'').toUpperCase())?String(S.alt).toUpperCase():'',departuretime:d?Math.round(+d/1000):0,minlevel:Math.max(30,fl-20),maxlevel:Math.max(fl+20,50),aircraftid:isAr()?+S.ac.slice(3):0});
   let best=null,fin=false,err='',last='';const t0=Date.now();
   while(!fin&&Date.now()-t0<6*6e4&&routeKey()===key){const j=await call({action:'poll',id:s.id});
    (j.msgs||[]).forEach(x=>{if(x.error)err=x.error;if(x.cmd=='log'&&x.text)last=x.text;if(x.cmd=='autoroute'&&/stopping|quit|terminate/.test(x.status))fin=true;
@@ -1362,7 +1360,7 @@ const u8=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.cha
 async function deriveKey(pw,email){const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveBits']);
  return bs(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:new TextEncoder().encode('wnpfa-conn|'+email.toLowerCase()),iterations:100000},k,256))}
 const aesKey=k=>crypto.subtle.importKey('raw',u8(k),'AES-GCM',false,['encrypt','decrypt']);
-async function encConn(c,k){const iv=crypto.getRandomValues(new Uint8Array(12)),pt=new TextEncoder().encode(JSON.stringify({proxy:c.proxy||'',arUser:c.arUser||'',arPass:c.arPass||'',windyKey:c.windyKey||'',windyModel:c.windyModel||'iconEu',arAc:c.arAc||''}));
+async function encConn(c,k){const iv=crypto.getRandomValues(new Uint8Array(12)),pt=new TextEncoder().encode(JSON.stringify({proxy:c.proxy||'',arUser:c.arUser||'',arPass:c.arPass||'',windyKey:c.windyKey||'',windyModel:c.windyModel||'iconEu'}));
  return{v:1,iv:bs(iv),ct:bs(await crypto.subtle.encrypt({name:'AES-GCM',iv},await aesKey(k),pt))}}
 async function decConn(o,k){const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:u8(o.iv)},await aesKey(k),u8(o.ct));return JSON.parse(new TextDecoder().decode(pt))}
 async function api(path,method='GET',body){const u=proxyUrl();if(!/^(https:\/\/[^/]+|http:\/\/(localhost|127\.0\.0\.1)(:\d+)?)/.test(u))throw new Error('enter the server (data proxy URL) first');
