@@ -976,6 +976,13 @@ describe('Interactive route map',()=>{
   const ev=(t,x,y)=>M.dispatchEvent(new PE(t,{pointerId:1,clientX:r.left+x,clientY:r.top+y,bubbles:true,button:0}));ev('pointerdown',100,100);ev('pointermove',150,120);ev('pointerup',150,120);
   const u=900/r.width;near(W.MAPV.v.x0,v0.x0-50*u,.5);near(W.MAPV.v.y0,v0.y0-20*u,.5);ok(M.querySelector('svg.rmap .rmline'),'drawn again')});
 });
+describe('Back to the top',()=>{
+ test('Briefing: button bottom right shows after scrolling and brings you to the top; hidden in the logbook',async()=>{const D=document.getElementById('app').contentDocument,w=D.defaultView,b=D.getElementById('topBtn');
+  ok(b,'button');eq(b.getAttribute('aria-label'),'Back to the top');D.body.classList.remove('modal');w.scrollTo(0,0);w.dispatchEvent(new Event('scroll'));eq(w.getComputedStyle(b).pointerEvents,'none','hidden at the top');
+  w.scrollTo(0,3000);w.dispatchEvent(new Event('scroll'));ok(D.body.classList.contains('scr'),'scrolled');eq(w.getComputedStyle(b).pointerEvents,'auto','shown, body: '+D.body.className);
+  b.click();await new Promise(r=>setTimeout(r,900));ok(w.scrollY<50,'at the top: '+w.scrollY);
+  w.location.hash='#logbook';await new Promise(r=>setTimeout(r,50));w.scrollTo(0,3000);w.dispatchEvent(new Event('scroll'));eq(w.getComputedStyle(b).pointerEvents,'none','not in the logbook');w.location.hash='';await new Promise(r=>setTimeout(r,50));w.scrollTo(0,0)});
+});
 describe('Your own route in the route field',()=>{
  const NV=[['WRB','Warburg','VOR-DME',51.5057,9.1109,'DE','113.7'],['DKB','Dinkelsbuehl','VOR-DME',49.1424,10.2386,'DE','117.8'],['WRB','Faraway','NDB',-30,140,'AU','300']];
  const keep=()=>({dep:W.S.dep,dst:W.S.dst,fpl_route:W.S.fpl_route,rules:W.S.rules});
