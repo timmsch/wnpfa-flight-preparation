@@ -23,6 +23,8 @@
  *   GET  /tiles/z/x/y.png        openAIP map tile (airspace, airports, navaids) with OPENAIP_KEY; only for pages from ALLOWED_ORIGINS (Referer)
  *   POST /aircraft               {action:'list'|'get', autorouter, id?} → {rows} | {aircraft}  (the user's autorouter aircraft)
  *   GET  /sigmet                 → {sigmets:[{fir, hazard, qual, from, to, base, top, coords:[[lat,lon]], raw}]}  (Aviation Weather Center)
+ *   POST /aid                    body {base, key} → {at, resources:[{reg,type,status,until,hours,next}], findings:[{id,reg,txt,at,status,rmk,att}], cached?, stale?}
+ *                                Aircraft Info Desk status and open findings; signed-in users only when ACCOUNTS is bound; cached 10 min per key
  *   GET  /                       → {ok:true, faa:boolean, accounts:boolean}
  *   Accounts (Authorization: Bearer <session token> unless noted):
  *   POST /auth/register {email,password,invite} · POST /auth/login {email,password} → {token,email,expires}
@@ -434,6 +436,52 @@ function cors(req, env) {
 }
 const json = (data, status, h) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...h } });
 
+/* ---- Aircraft Info Desk (AID) public API: aircraft status and open findings (defects) ----
+   The browser sends its AID server address and API key (stored encrypted in the user's account).
+   AID allows 100 requests per hour per key and bans repeated overruns, so the answer is cached in KV
+   for 10 minutes per key; if AID fails, the last answer (up to a day old) is returned marked stale. */
+const AID_UA = 'WNPFA-FlightPreparation/1.0';
+const AID_OPEN = ['pending', 'in progress', 'hold item'];
+export function aidBase(u) {
+  let x; try { x = new URL(String(u || '').trim()); } catch { throw new HttpError(400, 'Enter the AID server address.'); }
+  if (x.protocol != 'https:') throw new HttpError(400, 'The AID server address must start with https://.');
+  let p = x.pathname.replace(/\/+$/, '');
+  if (!/\/api\/public\/v1$/.test(p)) p += '/api/public/v1';
+  return x.origin + p;
+}
+async function aidAll(base, key, path) {
+  const out = [];
+  for (let off = 0, i = 0; i < 4; i++) {
+    const r = await fetch(base + path + '?limit=500&offset=' + off, { headers: { 'X-API-Key': key, 'User-Agent': AID_UA, accept: 'application/json' } });
+    if (r.status == 401 || r.status == 403) throw new HttpError(403, 'AID rejected the API key.');
+    if (r.status == 429) throw new HttpError(429, 'AID request limit reached. Try again later.');
+    if (!r.ok) throw new HttpError(502, 'AID answered HTTP ' + r.status + '.');
+    const j = await r.json().catch(() => ({})), d = Array.isArray(j.data) ? j.data : [];
+    out.push(...d); off += d.length;
+    if (!d.length || !j.meta || off >= +j.meta.total) break;
+  }
+  return out;
+}
+export async function aid(body, env) {
+  const key = String(body.key || '').trim();
+  if (!key) throw new HttpError(400, 'Enter the AID API key.');
+  const base = aidBase(body.base), store = env.ACCOUNTS, ck = 'aid:' + await sha(base + '|' + key);
+  const old = store ? await store.get(ck, 'json') : null;
+  if (old && Date.now() - old.at < 600e3) return { ...old, cached: true };
+  try {
+    const res = await aidAll(base, key, '/basics/resources'), fnd = await aidAll(base, key, '/maintenance/findingsfromflight');
+    const num = v => v === null || v === undefined || v === '' || isNaN(+v) ? null : +v;
+    const out = { at: Date.now(),
+      resources: res.map(r => ({ reg: String(r.callsign || ''), type: String(r.resource_type || ''), status: String(r.status || '').toLowerCase(), until: String(r.status_until || ''), hours: num(r.current_hours), next: num(r.next_check_at_hours) })),
+      findings: fnd.filter(f => AID_OPEN.includes(String(f.status || '').toLowerCase())).map(f => ({ id: f.id, reg: String(f.callsign || ''), txt: String(f.incident || ''), at: String(f.reported_at || ''), status: String(f.status || '').toLowerCase(), rmk: String(f.remarks || ''), att: +f.no_of_attachments || 0 })) };
+    if (store) await store.put(ck, JSON.stringify(out), { expirationTtl: 86400 });
+    return out;
+  } catch (e) {
+    if (old) return { ...old, cached: true, stale: e.message };
+    throw e;
+  }
+}
+
 export default {
   async fetch(req, env) {
     const tm = req.method == 'GET' && new URL(req.url).pathname.match(/^\/tiles\/(\d{1,2})\/(\d{1,6})\/(\d{1,6})\.png$/);
@@ -453,6 +501,10 @@ export default {
       if (url.pathname == '/sigmet' && req.method == 'GET') return json(await sigmets(), 200, c.h);
       if (url.pathname == '/aircraft' && req.method == 'POST') return json(await aircraft(await req.json().catch(() => ({}))), 200, c.h);
       if (url.pathname == '/route' && req.method == 'POST') return json(await route(await req.json().catch(() => ({}))), 200, c.h);
+      if (url.pathname == '/aid' && req.method == 'POST') {
+        if (env.ACCOUNTS) await session(req, env);
+        return json(await aid(await req.json().catch(() => ({})), env), 200, c.h);
+      }
       if (url.pathname == '/fpl' && req.method == 'POST') {
         const body = await req.json().catch(() => { throw new HttpError(400, 'Body must be JSON.'); });
         return json(await fpl(body), 200, c.h);

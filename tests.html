@@ -297,7 +297,7 @@ describe('Accounts',()=>{
  const setup=()=>{W.CONN={proxy:'https://p.example',arUser:'me@ar.de',arPass:'s3cr3t-autorouter',arToken:'',arExp:0};localStorage.removeItem('wnpfa-at');localStorage.removeItem('wnpfa-pend')};
  test('The live-data connection is encrypted with a key from the account password',async()=>{
   const k=await W.deriveKey('correct horse','a@b.de'),e=await W.encConn({proxy:'https://p',arUser:'me',arPass:'s3cr3t-autorouter'},k);
-  ok(!JSON.stringify(e).includes('s3cr3t'),'plaintext in ciphertext');eq(await W.decConn(e,k),{proxy:'https://p',arUser:'me',arPass:'s3cr3t-autorouter',windyKey:'',windyModel:'iconEu'});ok(!document.getElementById('app').contentDocument.getElementById('c_arAc'),'no aircraft ID field');
+  ok(!JSON.stringify(e).includes('s3cr3t'),'plaintext in ciphertext');eq(await W.decConn(e,k),{proxy:'https://p',arUser:'me',arPass:'s3cr3t-autorouter',windyKey:'',windyModel:'iconEu',aidUrl:'',aidKey:''});ok(!document.getElementById('app').contentDocument.getElementById('c_arAc'),'no aircraft ID field');
   let bad=false;try{await W.decConn(e,await W.deriveKey('other password','a@b.de'))}catch(x){bad=true}ok(bad,'wrong key decrypted')});
  test('Create account: invite sent, session kept without the password, local data uploaded encrypted',async()=>{setup();
   const m=server({'POST /auth/register':()=>({token:'T1',email:'a@b.de',expires:Date.now()+1e9}),'GET /data':()=>({settings:null,flight:null,conn:null,at:{},flights:[]}),'PUT /data':()=>({ok:true})});
@@ -1132,6 +1132,25 @@ describe('No training-flight switch',()=>{
   const NOW=Date.parse('2026-12-15T12:00:00Z');const r=W.reval([{id:'d',kind:'flight',date:'2026-10-01',cls:'SEP',fn:'DUAL',tot:60,ldgD:1}],'2027-03-31','SEP',{});ok(r.trn,'dual counts as training');
   const L=W.LOG.list;W.LOG.list=[{id:'t1',kind:'flight',date:'2026-10-01',dep:'EDDS',arr:'EDDS',off:'10:00',on:'11:00',tot:60,reg:'D-ELPA',type:'P28A',cls:'SEP',mode:'SE',fn:'DUAL',pic:'FI',ldgD:1,ldgN:0,trn:true}];
   W.lgOpen(Object.assign({},W.LOG.list[0]));eq(W.lgRead().trn,true);W.lgClose();W.LOG.list=L});
+});
+describe('Aircraft Info Desk (AID)',()=>{
+ const J={at:Date.UTC(2026,11,17,9,30),resources:[{reg:'D-ELPA',type:'MOT',status:'airworthy',until:'',hours:812.3,next:850},{reg:'D-EABC',type:'MOT',status:'grounded',until:'until 20.12.',hours:1234.5,next:1235}],
+  findings:[{id:3,reg:'D-ELPA',txt:'Landing light u/s',at:'2026-02-01 10:00:00',status:'hold item',rmk:'MEL',att:0}]};
+ test('Status, hours to the next check and open defects of the chosen aircraft',()=>{W.aidReset();eq(W.aidMsgs('D-ELPA',90),[],'nothing before loading');W.aidSet(J);
+  const m=W.aidMsgs('d-elpa',90);eq(m[0],[0,'AID: D-ELPA airworthy']);eq(m[1],[0,'AID: next check at 850 h, 37.7 h left (now 812.3 h)']);
+  eq(m[2],[1,'Open defect (hold item, reported 2026-02-01): Landing light u/s · MEL']);eq(W.aidLvl('D-ELPA',90),1);W.aidReset()});
+ test('Grounded, check due before landing, maintenance due and unknown aircraft are flagged',()=>{W.aidSet(J);
+  const m=W.aidMsgs('D-EABC',90);eq(m[0],[2,'AID: D-EABC is grounded (until 20.12.)']);eq(m[1][0],2);ok(/less than the planned flight time/.test(m[1][1]));
+  W.aidSet({at:1,resources:[{reg:'D-EXYZ',status:'maintenance due',until:'',hours:10,next:12}],findings:[]});
+  eq(W.aidMsgs('D-EXYZ',60),[[1,'AID: maintenance due on D-EXYZ'],[1,'AID: next check at 12 h, 2 h left (now 10 h)']]);
+  eq(W.aidMsgs('D-ENOT',60),[[1,'AID: D-ENOT is not in Aircraft Info Desk']]);W.aidReset()});
+ test('AID findings reach the aircraft card, open items, the briefing and the text, and are not loaded in tests',()=>{const D=document.getElementById('app').contentDocument;
+  W.aidReset();ok(!W.aidAuto(),'no load in test mode');W.S.ac='delpa';W.CONN.aidUrl='https://aid.example/club';W.CONN.aidKey='k';W.aidSet(J);W.render();
+  ok(/Landing light u\/s/.test(D.getElementById('aidBox').textContent),'card');
+  ok(W.openItems(W.LAST).some(g=>g.k=='A'&&g.ms.some(x=>/Landing light/.test(x[1]))),'open items');
+  ok(/Landing light u\/s/.test(D.getElementById('sheet').textContent),'briefing');ok(/Landing light u\/s/.test(W.sheetText()),'text');
+  W.CONN.aidUrl='';W.CONN.aidKey='';W.aidReset();W.render();ok(/Settings → Live data/.test(D.getElementById('aidBox').textContent),'hint without a key');
+  ok(D.getElementById('c_aidUrl')&&D.getElementById('c_aidKey').type=='password','settings fields')});
 });
 describe('Account gate',()=>{
  test('The sign-in is required only where the account server accepts the page',()=>{eq(['timmsch.github.io','localhost','127.0.0.1','abc.claudeusercontent.com','claude.ai',''].map(W.accHost),[true,true,true,false,false,false])});
