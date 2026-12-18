@@ -325,5 +325,22 @@ await T('AID: rejected key is 403 (does not sign the user out), http and missing
   assert.equal(j.cached, true); assert.match(j.stale, /request limit/); assert.equal(j.resources[0].reg, 'D-EABC');
 });
 
+await T('AID: Retry-After is honoured, a rejected key or IP ban stops further requests, a key without fault-book access still shows the status', async () => {
+  const env = { ACCOUNTS: memKV() }, { aid } = await import('./proxy.js'), body = { base: 'https://aid.example/y', key: 'k2' };
+  mock(() => new Response(JSON.stringify({ error: { code: 'RATE_LIMITED', message: 'Rate limit exceeded.', details: [{ limit: 100, retryAfter: 120 }] } }), { status: 429, headers: { 'retry-after': '120' } }));
+  await assert.rejects(aid(body, env), e => e.status == 429 && /request limit/.test(e.message));
+  assert.equal(calls.length, 1);
+  await assert.rejects(aid(body, env), e => /Next try after/.test(e.message));
+  assert.equal(calls.length, 1, 'no request during Retry-After');
+  const env2 = { ACCOUNTS: memKV() };
+  mock(() => J({ error: { code: 'IP_BANNED', message: 'banned', details: [] } }, 403));
+  await assert.rejects(aid(body, env2), e => e.status == 403 && /banned this server/.test(e.message));
+  await assert.rejects(aid(body, env2)); assert.equal(calls.length, 1, 'no request after a ban');
+  const env3 = { ACCOUNTS: memKV() };
+  mock(u => /resources/.test(u) ? J(AID_RES) : J({ error: { code: 'ROUTE_NOT_ALLOWED', message: 'no', details: [] } }, 403));
+  const j = await aid(body, env3);
+  assert.equal(j.resources.length, 2); assert.deepEqual(j.findings, []); assert.match(j.warn, /fault book/);
+});
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

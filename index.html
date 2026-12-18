@@ -1274,8 +1274,8 @@ function arAcAuto(force){const now=Date.now();if(TESTMODE&&!force||!proxyUrl()||
 /* ---------- Aircraft Info Desk (AID): status and open defects of the chosen aircraft ---------- */
 let AID={at:0,res:[],fnd:[],err:'',stale:'',tried:0,busy:false};
 const aidCan=()=>!!(proxyUrl()&&CONN.aidUrl&&CONN.aidKey);
-function aidReset(){Object.assign(AID,{at:0,res:[],fnd:[],err:'',stale:'',tried:0})}
-function aidSet(j){AID.at=j.at||Date.now();AID.res=j.resources||[];AID.fnd=j.findings||[];AID.err='';AID.stale=j.stale||''}
+function aidReset(){Object.assign(AID,{at:0,res:[],fnd:[],err:'',stale:'',warn:'',tried:0})}
+function aidSet(j){AID.at=j.at||Date.now();AID.res=j.resources||[];AID.fnd=j.findings||[];AID.err='';AID.stale=j.stale||'';AID.warn=j.warn||''}
 function aidAuto(force){const now=Date.now();if(TESTMODE&&!force||!aidCan()||locked()||AID.busy||now-(AID.tried||0)<3e5)return false;
  AID.tried=now;AID.busy=true;api('/aid','POST',{base:CONN.aidUrl,key:CONN.aidKey}).then(aidSet).catch(e=>{AID.err=String(e.message||e).replace(/\.+$/,'')}).finally(()=>{AID.busy=false;render()});return true}
 function aidFor(reg){if(!AID.at||!regK(reg))return null;const k=regK(reg);return{r:AID.res.find(x=>regK(x.reg)==k)||null,f:AID.fnd.filter(x=>regK(x.reg)==k)}}
@@ -1291,7 +1291,7 @@ const aidLvl=(reg,tripMin)=>aidMsgs(reg,tripMin).reduce((l,x)=>Math.max(l,x[0]),
 function aidHtml(reg,tripMin){if(!(CONN.aidUrl&&CONN.aidKey))return'<p class="sum">Add your AID server address and API key under Settings → Live data to see this aircraft\'s status and open defects from Aircraft Info Desk.</p>';
  const m=aidMsgs(reg,tripMin);
  return(m.length?li(m):'<p class="sum">'+(AID.busy?'Loading from Aircraft Info Desk…':AID.err?'':'Not loaded yet.')+'</p>')+
-  '<p class="sum">'+(AID.at?'Updated '+utz(new Date(AID.at))+' UTC'+(AID.stale?' · AID not reachable now: '+esc(AID.stale.replace(/\.+$/,'')):''):'')+(AID.err?' AID: '+esc(AID.err)+'.':'')+(m.length&&!m.some(x=>/^Open defect/.test(x[1]))&&aidFor(reg)&&aidFor(reg).r?' No open defects.':'')+'</p>'}
+  '<p class="sum">'+(AID.at?'Updated '+utz(new Date(AID.at))+' UTC'+(AID.stale?' · AID not reachable now: '+esc(AID.stale.replace(/\.+$/,'')):''):'')+(AID.warn?' '+esc(AID.warn):'')+(AID.err?' AID: '+esc(AID.err.replace(/\.+$/,''))+'.':'')+(m.length&&!m.some(x=>/^Open defect/.test(x[1]))&&aidFor(reg)&&aidFor(reg).r?' No open defects.':'')+'</p>'}
 /* aircraft from autorouter that the logbook does not know yet go into the logbook's aircraft list (ICAO type from the definition) */
 async function arToLog(rows){LOG.aircraft=LOG.aircraft||[];const add=[];
  (rows||[]).forEach(r=>{const reg=arReg(r.callsign);if(regK(reg).length<3||LOG.aircraft.some(a=>regK(a.reg)==regK(reg))||add.some(x=>regK(x[0].reg)==regK(reg)))return;
