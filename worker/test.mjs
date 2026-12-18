@@ -283,5 +283,89 @@ await T('Aircraft: list with performance summary and full definition, token from
   r = await call('/aircraft', { method: 'POST', body: JSON.stringify({ action: 'list' }) }); assert.equal(r.status, 400);
 });
 
+/* ---------- Aircraft Info Desk ---------- */
+const AID_RES = { data: [{ callsign: 'D-EABC', resource_type: 'MOT', status: 'airworthy', status_until: '', current_hours: 1234.5, next_check_at_hours: 1300 },
+  { callsign: 'D-ELPA', resource_type: 'MOT', status: 'Grounded', status_until: 'until 20.12.', current_hours: '812.3', next_check_at_hours: null },
+  { callsign: 'Theorie', resource_type: 'ROOM', status: 'airworthy', status_until: '', current_hours: 0, next_check_at_hours: 50 }], meta: { limit: 500, offset: 0, total: 3 } };
+const AID_FND = { data: [{ id: 1, callsign: 'D-EABC', incident: 'Oil leak observed near cowling', reported_at: '2026-01-15 09:00:00', status: 'pending', remarks: 'To be inspected by mechanic', no_of_attachments: 1, attachments: [] },
+  { id: 2, callsign: 'D-EABC', incident: 'Old one', reported_at: '2025-01-15 09:00:00', status: 'done', remarks: '', no_of_attachments: 0, attachments: [] },
+  { id: 3, callsign: 'D-ELPA', incident: 'Landing light u/s', reported_at: '2026-02-01 10:00:00', status: 'hold item', remarks: '', no_of_attachments: 0, attachments: [] }], meta: { limit: 500, offset: 0, total: 3 } };
+const aidMock = () => mock(u => /resources/.test(u) ? J(AID_RES) : /findingsfromflight/.test(u) ? J(AID_FND) : J({}, 404));
+await T('AID: status and open findings, key in X-API-Key, base completed, signed-in only, cached 10 min', async () => {
+  const env = AENV(), { token } = await reg(env);
+  aidMock();
+  assert.equal((await A(env, '/aid', 'POST', { base: 'https://aid.example/club', key: 'k1' })).status, 401);
+  const j = await (await A(env, '/aid', 'POST', { base: 'https://aid.example/club/', key: 'k1' }, token)).json();
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0].u, 'https://aid.example/club/api/public/v1/basics/resources?limit=500&offset=0');
+  assert.equal(calls[0].init.headers['X-API-Key'], 'k1'); assert.match(calls[0].init.headers['User-Agent'], /WNPFA/);
+  assert.deepEqual(j.resources[1], { reg: 'D-ELPA', type: 'MOT', status: 'grounded', until: 'until 20.12.', hours: 812.3, next: null });
+  assert.deepEqual(j.findings.map(f => f.id), [1, 3]); assert.equal(j.findings[0].att, 1); assert.equal(j.findings[1].status, 'hold item');
+  const k = await (await A(env, '/aid', 'POST', { base: 'https://aid.example/club/api/public/v1', key: 'k1' }, token)).json();
+  assert.equal(calls.length, 2); assert.equal(k.cached, true);
+});
+await T('AID: pages through long lists', async () => {
+  const many = n => Array.from({ length: n }, (_, i) => ({ callsign: 'D-E' + i, status: 'airworthy' }));
+  mock(u => /resources/.test(u) ? J({ data: /offset=0/.test(u) ? many(500) : many(20), meta: { total: 520 } }) : J({ data: [], meta: { total: 0 } }));
+  const j = await (await call('/aid', { method: 'POST', body: JSON.stringify({ base: 'https://aid.example/x', key: 'k' }) })).json();
+  assert.equal(j.resources.length, 520); assert.equal(calls.length, 3); assert.match(calls[1].u, /offset=500/);
+});
+await T('AID: rejected key is 403 (does not sign the user out), http and missing key refused, stale answer when AID fails', async () => {
+  mock(() => J({ error: 'nope' }, 401));
+  let r = await call('/aid', { method: 'POST', body: JSON.stringify({ base: 'https://aid.example/x', key: 'bad' }) });
+  assert.equal(r.status, 403); assert.match((await r.json()).error, /rejected the API key/);
+  assert.equal((await call('/aid', { method: 'POST', body: JSON.stringify({ base: 'http://aid.example/x', key: 'k' }) })).status, 400);
+  assert.equal((await call('/aid', { method: 'POST', body: JSON.stringify({ base: 'https://aid.example/x' }) })).status, 400);
+  const env = { ACCOUNTS: memKV() }; aidMock();
+  const old = { at: Date.now() - 3600e3, resources: [{ reg: 'D-EABC', status: 'airworthy' }], findings: [] };
+  const { aid } = await import('./proxy.js');
+  const ck = 'aid:' + Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('https://aid.example/x/api/public/v1|k')))).map(b => b.toString(16).padStart(2, '0')).join('');
+  await env.ACCOUNTS.put(ck, JSON.stringify(old));
+  mock(() => J({}, 429));
+  const j = await aid({ base: 'https://aid.example/x', key: 'k' }, env);
+  assert.equal(j.cached, true); assert.match(j.stale, /request limit/); assert.equal(j.resources[0].reg, 'D-EABC');
+});
+
+await T('AID: Retry-After is honoured, a rejected key or IP ban stops further requests, a key without fault-book access still shows the status', async () => {
+  const env = { ACCOUNTS: memKV() }, { aid } = await import('./proxy.js'), body = { base: 'https://aid.example/y', key: 'k2' };
+  mock(() => new Response(JSON.stringify({ error: { code: 'RATE_LIMITED', message: 'Rate limit exceeded.', details: [{ limit: 100, retryAfter: 120 }] } }), { status: 429, headers: { 'retry-after': '120' } }));
+  await assert.rejects(aid(body, env), e => e.status == 429 && /request limit/.test(e.message));
+  assert.equal(calls.length, 1);
+  await assert.rejects(aid(body, env), e => /Next try after/.test(e.message));
+  assert.equal(calls.length, 1, 'no request during Retry-After');
+  const env2 = { ACCOUNTS: memKV() };
+  mock(() => J({ error: { code: 'IP_BANNED', message: 'banned', details: [] } }, 403));
+  await assert.rejects(aid(body, env2), e => e.status == 403 && /banned this server/.test(e.message));
+  await assert.rejects(aid(body, env2)); assert.equal(calls.length, 1, 'no request after a ban');
+  const env3 = { ACCOUNTS: memKV() };
+  mock(u => /resources/.test(u) ? J(AID_RES) : J({ error: { code: 'ROUTE_NOT_ALLOWED', message: 'no', details: [] } }, 403));
+  const j = await aid(body, env3);
+  assert.equal(j.resources.length, 2); assert.deepEqual(j.findings, []); assert.match(j.warn, /fault book/);
+});
+
+await T('AID: 400 is not retried, unreadable answers and network errors pause with doubling waits, logs never contain the key, success clears the pause', async () => {
+  const { aid } = await import('./proxy.js'), body = { base: 'https://aid.example/z', key: 'SECRET-KEY-123' }, logs = [], cl = console.log;
+  console.log = (...a) => logs.push(a.join(' '));
+  try {
+    let env = { ACCOUNTS: memKV() };
+    mock(() => J({ error: { code: 'INVALID_PARAMETERS', message: 'limit must be 1..500', details: [{ field: 'limit' }] } }, 400));
+    await assert.rejects(aid(body, env), e => e.status == 400 && /INVALID_PARAMETERS: limit must be 1\.\.500/.test(e.message));
+    await assert.rejects(aid(body, env)); assert.equal(calls.length, 1, 'no blind retry after 400');
+    env = { ACCOUNTS: memKV() };
+    mock(() => new Response('<html>oops</html>', { status: 200 }));
+    await assert.rejects(aid(body, env), e => e.status == 502 && /could not be read/.test(e.message));
+    const h = Object.keys(Object.fromEntries(env.ACCOUNTS.m)).find(k => k.startsWith('aidb:'));
+    let b = JSON.parse(env.ACCOUNTS.m.get(h).v); assert.equal(b.n, 1); assert.ok(b.until - Date.now() > 590e3 && b.until - Date.now() <= 600e3);
+    b.until = 0; await env.ACCOUNTS.put(h, JSON.stringify(b));
+    mock(() => { throw new TypeError('fetch failed'); });
+    await assert.rejects(aid(body, env), e => e.status == 504 && /could not be reached/.test(e.message));
+    b = JSON.parse(env.ACCOUNTS.m.get(h).v); assert.equal(b.n, 2); assert.ok(b.until - Date.now() > 1190e3, 'second failure waits 20 min');
+    b.until = 0; await env.ACCOUNTS.put(h, JSON.stringify(b)); aidMock();
+    const j = await aid(body, env); assert.equal(j.resources.length, 2); assert.equal(env.ACCOUNTS.m.has(h), false, 'pause cleared');
+    assert.ok(logs.length >= 3); assert.ok(logs.every(l => !l.includes('SECRET-KEY-123')), 'no key in logs');
+    assert.equal(calls[0].init.headers.accept, 'application/json'); assert.ok(calls[0].init.signal, 'request has a timeout');
+  } finally { console.log = cl; }
+});
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
