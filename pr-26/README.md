@@ -1,0 +1,115 @@
+# Flight Preparation
+
+Single-page web app for VFR and IFR flight preparation following the WNPFA scheme
+(Weather, NOTAMs, Performance, Fuel, Aircraft). It ends in a briefing laid out as a
+flight preparation record under EASA Part-NCO, SERA and ICAO Annex 2 / Annex 6 Part II.
+
+Everything lives in `index.html`: open it in a browser, no build step.
+
+## Features
+
+- METAR/TAF loaded from aviationweather.gov (or pasted) and decoded, flight category (VFR, MVFR, IFR, LIFR) and approach category
+  (CAT I, II, IIIA–C), checked against personal minima in a ±1 h window around ETD/ETA.
+- NOTAMs loaded for departure, destination, alternate and the en-route FIRs: from autorouter
+  (Eurocontrol EAD) with your login from Settings, otherwise from the FAA. Sorted into
+  departure, destination, alternate and en route by field A); NOTAMs not valid at flight time
+  or outside the route corridor are set aside; others can be hidden as not relevant.
+- Winds aloft from the ICON-D2, ICON-EU, ECMWF and GFS models (Open-Meteo) at departure,
+  midpoint and destination, with the mean wind component for the fuel plan.
+- Takeoff and landing distances for D-ELPA (Piper PA-28-181) from the POH charts,
+  with surface, slope and safety factors.
+- Fuel plan with legal (Part-NCO) and personal reserves.
+- Mass and balance with CG envelope from the D-ELPA weighing report (27.01.2016).
+- European aerodromes by ICAO code or name, with runways, true headings and lengths.
+- Automatic day/night from the sun position, light/dark theme, personal minima settings.
+- ICAO flight plan draft (Doc 4444), alternative course of action, share links, briefing as PDF (print button at the end: the briefing alone in A4 portrait, light colours, file named after the route and date).
+- Pilot logbook in the EASA format (FCL.050, AMC1 FCL.050): flights and FSTD sessions, night
+  time and night landings computed from the sun position, brought-forward totals, passenger
+  recency (FCL.060), SEP revalidation by experience (FCL.740.A), rating/medical/LP expiry
+  dates with warnings in the pilot check, sections Import / Export (CSV import, CSV export, JSON backup) and Print (EASA logbook pages).
+- Logbook sections: total hours with filters (period, type, registration, class, pilot function,
+  categories such as instruction, night, IFR, VFR, cross-country) and grouping; qualifications
+  (licences, ratings, certificates with expiry); limits per Part-FCL/Part-MED (FCL.060,
+  FCL.740.A, FCL.140.A, MED.A.045, FCL.055) with your summed times; pilots, aircraft (a known
+  registration fills in the flight form) and airfields (search, visited airfields, own airfields).
+  The flights list can be filtered by free text, aircraft, pilot and airfield (with the total of
+  the filtered entries); total hours also by pilot and airfield. The pilot, aircraft and
+  qualification lists have a filter and a Flights button; renaming a pilot or a registration
+  changes it in the flights too.
+  Language proficiency is entered as a qualification (category Language proficiency, with the
+  level): level 6 has no expiry, level 4 and 5 are valid 4 and 6 years from the assessment.
+- Professional and instructor use: PICUS (logged as PIC), other crew or student per flight,
+  FFS sessions with the type represented and their take-offs and landings (count for FCL.060
+  per type), recency per class and type, multi-pilot type rating revalidation (FCL.740.A(a):
+  route sectors and proficiency-check window), FI certificate revalidation (FCL.940.FI, 2 of 3),
+  medical class 1 and 2 (MED.A.045), IR expiry (FCL.625.A) and flight time limits
+  (ORO.FTL.210(b): 100 h / 28 days, 1000 h / 12 calendar months, 900 h / calendar year),
+  shown once a CPL, ATPL or MPL is entered. Rule texts checked against the EASA Easy Access Rules
+  for Aircrew (Nov 2025, incl. Reg. (EU) 2024/2076 and 2025/134) and Reg. (EU) No 83/2014.
+  Examiner and cruise relief co-pilot functions (AMC1 FCL.050); a valid IR replaces night
+  recency (FCL.060(b)(2)); no SEP refresher training after a proficiency check, skill test, EBT
+  assessment or assessment of competence (FCL.740.A(b)(1)). Pilots with roles (student, instructor, examiner,
+  captain, first officer) and the time flown together or instructed.
+- Logbook import from other apps' CSV exports (PILOTLOG/mccPILOTLOG, ForeFlight, LogTen,
+  myFlightbook, …): columns recognised by name and adjustable, date and time formats detected,
+  duplicates skipped. From a PILOTLOG export the class follows the engine and power column
+  (single/multi piston, turbine → type rating), co-pilot, PICUS and relief time make it multi-pilot,
+  motor gliders become TMG, simulator rows become FSTD sessions, IATA aerodrome codes become ICAO
+  codes (from the airfield database) and registrations get their hyphen back (DELPA → D-ELPA).
+  The import also adds the aircraft (registration, type, manufacturer, class) and the pilots
+  (name, role, e-mail and phone where the file has them) of the imported flights to the lists.
+  Aerodromes are always shown with their four-letter ICAO code: IATA codes typed in the flight
+  form or the own-airfield list, or saved in earlier flights, are converted too, and searching
+  the airfields for an IATA code finds the ICAO aerodrome. A code not in the database is listed under Airfields → Visited airfields, where it
+  can be assigned the right ICAO code in all flights at once, or added as an own airfield.
+  JSON backup and restore of the whole logbook.
+- Sign-in required on the web version (GitHub Pages): without an account only the sign-in page
+  is open; the briefing, logbook and
+  settings appear once signed in. The account sits behind the account icon in the header.
+  Copies that cannot reach the account server (a Claude artifact, a local file) stay open
+  without an account and keep the data in the browser.
+- Pilot profile in the account: name and a signature (drawn on the screen or uploaded as an
+  image). Both go at the end of the briefing with the UTC date and time it was generated; the
+  signature only when the PIC is the profile pilot.
+- User accounts (invite-only) that sync settings, the current flight, saved flights,
+  the logbook and the live-data connection across devices; see [worker/README.md](worker/README.md).
+
+## Live data
+
+METAR/TAF and NOTAMs go through a small data proxy (a free Cloudflare Worker), because
+those services do not accept calls from a web page and the FAA needs a key. Setup and
+autorouter login: [worker/README.md](worker/README.md). Without a proxy the app still works
+with pasted METAR/TAF; winds aloft need no proxy.
+
+## Tests
+
+`tests.html` loads the app in a hidden frame and checks the calculations against
+hand-computed values: POH charts, METAR/TAF parsing, flight and approach categories,
+weather checks, performance, fuel, mass and balance, runways, sun and night, NOTAMs,
+the ICAO flight plan, the alternative course of action and the briefing (including
+HTML escaping). No install needed:
+
+```
+python -m http.server 8000
+```
+
+then open http://localhost:8000/tests.html. The page shows "N passed, M failed". The tests
+put your saved flight, settings and login back when they finish. The proxy has its own
+tests: `node worker/test.mjs`.
+
+## Data
+
+`airports.json` is the aerodrome data embedded in `index.html`, built from
+[OurAirports](https://ourairports.com/data/) (public domain): European aerodromes with
+an ICAO code, one record per line:
+`[icao, name, lat, lon, elevFt, country, [[le, he, lengthM, leHdgTrue, heHdgTrue, surface, leDisplacedM, heDisplacedM], ...]]`.
+
+`airfields.json` is the airfield database of the logbook (about 49,000 active aerodromes
+worldwide, OurAirports, public domain), loaded when the logbook is opened. Rebuild it with
+`python3 tools/build-airfields.py airports.csv > airfields.json` from the current
+[airports.csv](https://raw.githubusercontent.com/davidmegginson/ourairports-data/main/airports.csv).
+
+## Disclaimer
+
+Planning aid, not an approved flight-planning system. The aircraft flight manual, the AIP
+and official weather and NOTAM sources prevail.
