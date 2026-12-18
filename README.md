@@ -32,6 +32,11 @@ Everything lives in `index.html`: open it in a browser, no build step.
   with surface, slope and safety factors.
 - Fuel plan with legal (Part-NCO) and personal reserves.
 - Mass and balance with CG envelope from the D-ELPA weighing report (27.01.2016).
+- D-EKDM (Reims Cessna F172N, Lycoming O-360-A4M 180 hp, Penn Yan STC SA703GL) as a second built-in
+  aircraft: takeoff and landing from the 172N POH (Fig. 5-4, 5-10) with the Cessna wind rule, cruise TAS from
+  Fig. 5-7 (conservative for 180 hp) with the O-360 fuel flow, MTOM 2550 lb and CG limits from the STC,
+  loading arms from POH Section 6, 40 US gal usable, flight plan type C172 and equipment SDFGY/EB1.
+  The empty mass and arm are entered from the current weighing report; until then mass and balance is no-go.
 - European aerodromes by ICAO code or name, with runways, true headings and lengths.
 - Automatic day/night from the sun position, light/dark theme, personal minima settings.
 - ICAO flight plan draft (Doc 4444), alternative course of action, share links, briefing as PDF (print button at the end: the briefing alone in A4 portrait, light colours, file named after the route and date).

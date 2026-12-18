@@ -149,7 +149,8 @@ details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;alig
 .foot{color:var(--mut);font-size:14px}
 body[data-rules=VFR] .ifr{display:none}
 body[data-rules=IFR] .vfr{display:none}
-body[data-ac=delpa] .own{display:none}
+body[data-ac=delpa] .own,body[data-ac=dekdm] .own{display:none}
+body:not([data-ac=delpa]) .only-delpa,body:not([data-ac=dekdm]) .only-dekdm{display:none}
 body[data-ac=own] .poh{display:none}
 body.set #main,body.set .strip,body.acc #main,body.acc .strip{display:none}
 body:not(.acc) #account{display:none}
@@ -272,7 +273,7 @@ body.scr:not(.lgb):not(.set):not(.acc):not(.locked):not(.modal) .topfab{opacity:
   <div class="top"><h1>Flight Preparation</h1><nav><a href="#" id="navBrf">Briefing</a><a href="#logbook" id="navLog">Logbook</a><a href="#settings" id="navSet">Settings</a><button id="themeBtn" class="themeb" aria-label="Switch colour theme"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="5" fill="currentColor"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span id="themeTxt">Dark</span></button><a href="#account" id="navAcc" class="navic" aria-label="Sign in" title="Sign in"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></a></nav></div>
   <div class="flight">
    <div class="f"><span>Flight rules</span><div class="seg"><label><input type="radio" name="rules" value="VFR" data-k="rules" id="r_vfr"><span>VFR</span></label><label><input type="radio" name="rules" value="IFR" data-k="rules" id="r_ifr"><span>IFR</span></label></div></div>
-   <label class="f"><span>Aircraft</span><select id="ac" data-k="ac"><option value="delpa">D-ELPA · PA-28-181</option><option value="own">Other aircraft (manual data)</option></select><small class="apn" id="acSrc"></small></label>
+   <label class="f"><span>Aircraft</span><select id="ac" data-k="ac"><option value="delpa">D-ELPA · PA-28-181 (POH)</option><option value="dekdm">D-EKDM · C172N 180 hp (POH)</option><option value="own">Other aircraft (manual data)</option></select><small class="apn" id="acSrc"></small></label>
    <label class="f"><span>ETD (local time)</span><input id="etd" type="datetime-local" data-k="etd"><small class="apn" id="dayNight"></small></label>
    <div class="f ap"><label for="dep"><span>Departure (ICAO or name)</span></label><div class="acw"><input id="dep" data-k="dep" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="acl_dep" aria-autocomplete="list"><button type="button" class="acb" data-acb="dep" tabindex="-1" aria-label="Show departure list">▼</button><ul class="acl" id="acl_dep" role="listbox" hidden></ul></div><small class="apn" id="nm_dep"></small></div>
    <div class="f ap"><label for="dst"><span>Destination (ICAO or name)</span></label><div class="acw"><input id="dst" data-k="dst" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="acl_dst" aria-autocomplete="list"><button type="button" class="acb" data-acb="dst" tabindex="-1" aria-label="Show destination list">▼</button><ul class="acl" id="acl_dst" role="listbox" hidden></ul></div><small class="apn" id="nm_dst"></small></div>
@@ -335,13 +336,13 @@ body.scr:not(.lgb):not(.set):not(.acc):not(.locked):not(.modal) .topfab{opacity:
 </div></section>
 
 <section id="performance" class="band sec"><div class="wrap">
- <div class="sh"><span class="big" id="bP">P</span><div><h2>Performance</h2><p class="poh">D-ELPA: distances over a 15 m obstacle from the POH charts (Fig. 5-7, 5-9, 5-35) for pressure altitude, temperature, mass from the loading and runway wind; then surface, slope and your safety factors.</p><p class="own">Manual aircraft: enter the flight-manual distance, or the app estimates from the aircraft data (+10 % takeoff / +5 % landing per 1000 ft density altitude).</p></div></div>
+ <div class="sh"><span class="big" id="bP">P</span><div><h2>Performance</h2><p class="poh only-dekdm">D-EKDM: distances over a 15 m obstacle from the Cessna 172N POH (Fig. 5-4 short field flaps up, Fig. 5-10 short field) for pressure altitude, temperature, mass from the loading and runway wind (Cessna rule: −10 % per 9 kt headwind, +10 % per 2 kt tailwind); landing with the flaps limited to 30° by the STC; then surface, slope and your safety factors.</p><p class="poh only-delpa">D-ELPA: distances over a 15 m obstacle from the POH charts (Fig. 5-7, 5-9, 5-35) for pressure altitude, temperature, mass from the loading and runway wind; then surface, slope and your safety factors.</p><p class="own">Manual aircraft: enter the flight-manual distance, or the app estimates from the aircraft data (+10 % takeoff / +5 % landing per 1000 ft density altitude).</p></div></div>
  <div class="grid" id="pCards"></div>
  <p class="sum" style="margin-top:12px">Pick the aerodrome by ICAO code at the top: elevation, runways, true headings and lengths come from the OurAirports database, and the runway most into wind is chosen automatically until you pick one. Lengths are physical runway lengths minus displaced thresholds for landing: check the declared distances in the AIP. Surface and slope factors are the UK CAA Safety Sense values (dry grass +20 % / +15 %, wet grass +30 % / +35 %, +10 % per 2 % slope), since the POH only says to allow for them. QNH and OAT come from the METAR when left empty.</p>
 </div></section>
 
 <section id="fuel" class="band sec"><div class="wrap">
- <div class="sh"><span class="big" id="bF">F</span><div><h2>Fuel</h2><p>Fuel plan under EASA Part-NCO with your personal reserve from Settings, whichever is larger. <span class="poh">D-ELPA cruise speed and fuel flow from POH Fig. 5-21 and 5-19 (ISA, 1157 kg).</span></p></div></div>
+ <div class="sh"><span class="big" id="bF">F</span><div><h2>Fuel</h2><p>Fuel plan under EASA Part-NCO with your personal reserve from Settings, whichever is larger. <span class="poh only-dekdm">D-EKDM cruise speed from the 172N POH Fig. 5-7 (standard temperature; conservative for the 180 hp engine), fuel flow of the O-360-A4M.</span><span class="poh only-delpa">D-ELPA cruise speed and fuel flow from POH Fig. 5-21 and 5-19 (ISA, 1157 kg).</span></p></div></div>
  <div class="g2">
   <div class="card"><h3>Tank</h3><div class="tank" id="tank"></div><div class="scroll"><table class="t" id="fTab"></table></div></div>
   <div class="card"><h3>Route and cruise</h3>
@@ -356,13 +357,15 @@ body.scr:not(.lgb):not(.set):not(.acc):not(.locked):not(.modal) .topfab{opacity:
 </div></section>
 
 <section id="aircraft" class="band sec"><div class="wrap">
- <div class="sh"><span class="big" id="bA">A</span><div><h2>Aircraft</h2><p class="poh">D-ELPA, Piper PA-28-181, S/N 28-43590. Empty mass 774 kg at 2.20 m (weighing report 27.01.2016), loading arms from POH Fig. 6-9.</p><p class="own">Manual aircraft: enter the data from your weighing report and flight manual below.</p></div></div>
+ <div class="sh"><span class="big" id="bA">A</span><div><h2>Aircraft</h2><p class="poh only-dekdm">D-EKDM, Reims Cessna F172N, S/N F172-01879, Lycoming O-360-A4M 180 hp (Penn Yan STC SA703GL): MTOM 1156 kg (2550 lb), CG 0.889–1.201 m at 884 kg and 1.041–1.201 m at 1156 kg, 151 L usable (standard tanks), loading arms from POH Section 6. Enter the empty mass from the current weighing report below.</p><p class="poh only-delpa">D-ELPA, Piper PA-28-181, S/N 28-43590. Empty mass 774 kg at 2.20 m (weighing report 27.01.2016), loading arms from POH Fig. 6-9.</p><p class="own">Manual aircraft: enter the data from your weighing report and flight manual below.</p></div></div>
  <div class="g2">
   <div class="card"><h3>CG envelope</h3><div class="fig" id="envFig"><svg id="env" role="img" aria-label="CG envelope with takeoff and landing points"></svg></div><p class="sum" id="envNote"></p></div>
   <div class="card"><h3>Loading</h3><div class="scroll"><table class="t" id="wb"></table></div></div>
  </div>
  <div class="grid" style="margin-top:16px">
   <div class="card"><h3>Airworthiness and equipment</h3><ul class="chk" id="chkA"></ul></div>
+  <div class="card only-dekdm"><h3>D-EKDM weighing report</h3><p class="sum">Basic empty mass and its arm from the current weighing report (after the 2024 avionics upgrade). Arm from the firewall datum in metres (inches × 0.0254).</p>
+   <div class="fr"><label class="f"><span>Empty mass kg</span><input id="k_bew" data-k="k_bew" inputmode="decimal"></label><label class="f"><span>Empty-mass arm m</span><input id="k_bewArm" data-k="k_bewArm" inputmode="decimal"></label></div></div>
   <div class="card own"><h3>Aircraft data</h3><p class="sum">From the weighing report and flight manual of your aircraft, or from your autorouter account (loaded each time you open the briefing): registration, ICAO type, equipment, PBN and item 18/19 entries, masses, arms, CG envelope, fuel, cruise table and takeoff/landing distances.</p><p class="sum" id="arAcNote"></p><div class="fr" id="acFields"></div>
    <label class="f"><span>CG limits (arm m, mass kg; separate points with ;)</span><input id="o_env" data-k="o_env"></label></div>
  </div>
@@ -392,7 +395,7 @@ body.scr:not(.lgb):not(.set):not(.acc):not(.locked):not(.modal) .topfab{opacity:
  <p class="sum" id="shareNote">The link opens this briefing as a snapshot: later edits need a new link.</p>
  <article class="sheet" id="sheet"></article>
  <div class="share" style="margin-top:16px"><button class="pri" id="printBrf">Print / save as PDF</button><span class="sum">Opens the print dialog with the briefing only, in A4 portrait. Choose "Save as PDF" (iPhone and iPad: share the preview, then "Save to Files").</span></div>
- <p class="foot" style="margin-top:22px">Planning aid, not an approved flight-planning system. The flight manual, the AIP and official weather and NOTAM sources prevail. Chart values for D-ELPA were read from the scanned POH and reproduce its worked examples within about 2 %. Your entries stay in this browser and, when you are signed in, in your account.</p><p><button id="reset">Clear flight data</button></p>
+ <p class="foot" style="margin-top:22px">Planning aid, not an approved flight-planning system. The flight manual, the AIP and official weather and NOTAM sources prevail. Chart values for D-ELPA were read from the scanned POH and reproduce its worked examples within about 2 %. D-EKDM uses the Cessna 172N POH tables, which the Penn Yan supplement declares valid for the 180 hp conversion. Your entries stay in this browser and, when you are signed in, in your account.</p><p><button id="reset">Clear flight data</button></p>
 </div></section>
 </main>
 
@@ -526,19 +529,37 @@ const CH={
  ldg:{pa:[0,2000,4000,6000,7000],d0:[408,424,447,469,482],s:[1.05,1.07,1.22,1.35,1.42],n:0.67,fig:'Fig. 5-35'}
 };
 const CR={75:{pa:[0,8000],tas:[121,129],rpm:[2530,2640],gph:13.5},65:{pa:[0,10000],tas:[113.7,119.8],rpm:[2400,2515],gph:9.5},55:{pa:[0,10000],tas:[105.4,108.6],rpm:[2275,2370],gph:8.2}};
+/* ---- D-EKDM (Reims Cessna F172N S/N 1879, Lycoming O-360-A4M 180 hp per Penn Yan STC SA703GL; POH 172N 1979 and Penn Yan AFMS) ----
+ MTOM 2550 lb, CG 35.0–47.3 in at 1950 lb and 41.0–47.3 in at 2550 lb (STC), datum firewall; loading arms POH Section 6 (front 37 in, rear 73 in,
+ baggage area 1 95 in, fuel 48 in), 40 US gal usable (standard tanks), max demonstrated crosswind 15 kt. The empty mass comes from the weighing report (entered by the pilot). */
+const DEKDM={name:'D-EKDM',type:'Cessna F172N 180 hp',bew:0,bewArm:0,front:0.940,rear:1.854,bag:2.413,fuelArm:1.219,maxBag:54,mtow:1156,mlw:1156,ramp:1159,cap:151,dens:0.72,xw:15,
+ env:[[0.889,680],[0.889,884],[1.041,1156],[1.201,1156],[1.201,680]]};
+/* POH Fig. 5-4 (2300 lb, short field, flaps up) and 5-10 (short field) over 50 ft, chord 0–40 °C in metres; mass exponent fitted to the 2100/1900 lb sheet */
+const CH_EKDM={
+ to0:{pa:[0,2000,4000,6000,8000],d0:[396,474,573,703,875],s:[3.05,3.81,4.80,6.25,8.53],n:2.15,fig:'Fig. 5-4'},
+ ldg:{pa:[0,2000,4000,6000,8000],d0:[367,386,407,431,457],s:[0.95,1.03,1.11,1.18,1.26],n:1,fig:'Fig. 5-10'}
+};
+/* TAS from POH Fig. 5-7 (160 hp airframe, standard temperature: conservative for the 180 hp engine); fuel flow of the O-360-A4M as for D-ELPA */
+const CR_EKDM={75:{pa:[2000,8000],tas:[116,122],gph:13.5},65:{pa:[2000,10000],tas:[109.3,116.9],gph:9.5},55:{pa:[2000,10000],tas:[101.4,108],gph:8.2}};
+const POHS={
+ delpa:{A:()=>DELPA,ch:CH,cr:CR,ref:1157,wind:'piper',icao:'P28A',eq:'SDFGY/S',reg:'D-ELPA',opt:'D-ELPA · PA-28-181 (POH)',toFlaps:true,ldg:'flaps 40°, 66 KIAS'},
+ dekdm:{A:()=>Object.assign({},DEKDM,{bew:num(S.k_bew),bewArm:num(S.k_bewArm)}),ch:CH_EKDM,cr:CR_EKDM,ref:1043,wind:'cessna',icao:'C172',eq:'SDFGY/EB1',reg:'D-EKDM',opt:'D-EKDM · C172N 180 hp (POH)',toFlaps:false,ldg:'flaps 30° (STC limit), 61 KIAS'}
+};
+const isPoh=()=>!!POHS[S.ac],POH=()=>POHS[S.ac];
 const lin=(x,xs,ys)=>{const t=(x-xs[0])/(xs[1]-xs[0]);return ys[0]+(ys[1]-ys[0])*t};
 function chartD(c,pa,oat){const P=c.pa;let i=0;while(i<P.length-2&&pa>P[i+1])i++;const t=(pa-P[i])/(P[i+1]-P[i]);return c.d0[i]+(c.d0[i+1]-c.d0[i])*t+(c.s[i]+(c.s[i+1]-c.s[i])*t)*oat}
-function chartFull(k,pa,oat,mass,hw){
- const c=CH[k];let d=chartD(c,pa,oat);const r=[['Chart '+c.fig+' at 1157 kg, no wind',d]];
- d*=Math.pow(mass/1157,c.n);r.push(['Mass '+Math.round(mass)+' kg',d]);
+function chartFull(k,pa,oat,mass,hw,P){
+ P=P||POHS.delpa;const c=P.ch[k];let d=chartD(c,pa,oat);const r=[['Chart '+c.fig+' at '+P.ref+' kg, no wind',d]];
+ d*=Math.pow(mass/P.ref,c.n);r.push(['Mass '+Math.round(mass)+' kg',d]);
  const h=Math.min(15,Math.max(-10,hw));
- if(k=='ldg'){d+=h>=0?-4*h:7.5*-h}else{d=h>=0?d-h*(0.00744*d+2.65):d*(1+0.037*-h)}
+ if(P.wind=='cessna'){d*=h>=0?1-0.1*h/9:1+0.1*-h/2}
+ else if(k=='ldg'){d+=h>=0?-4*h:7.5*-h}else{d=h>=0?d-h*(0.00744*d+2.65):d*(1+0.037*-h)}
  r.push([(h>=0?'Headwind ':'Tailwind ')+Math.abs(Math.round(h))+' kt',d]);
  return{d,steps:r};
 }
 const AF=[['o_reg','Registration'],['o_bew','Empty mass kg'],['o_bewArm','Empty-mass arm m'],['o_front','Arm front seats m'],['o_rear','Arm rear seats m'],['o_bag','Arm baggage m'],['o_fuelArm','Arm fuel m'],['o_mtow','MTOM kg'],['o_mlw','Max landing mass kg'],['o_cap','Usable fuel L'],['o_dens','Fuel density kg/L'],['o_xw','Demonstrated crosswind kt'],['o_to','Takeoff 15 m at MSL ISA, m'],['o_ld','Landing 15 m at MSL ISA, m'],['o_vr','Vr kt'],['o_vref','Vref kt']];
 const SDEF={vfrCeil:1500,vfrVis:5000,nCeil:2500,nVis:8000,ifrAddH:0,ifrAddV:0,maxWind:25,maxGust:30,maxXw:15,maxTw:5,resDay:45,resNight:60,resIfr:45,cont:5,minLand:45,sfTo:1.33,sfLdg:1.43,rwyUse:80,flaps:'0',corr:10};
-const DEF=()=>({rules:'VFR',ac:'delpa',dep:'EDDS',dst:'EDNY',alt:'EDTY',etd:'2026-12-09T11:00',
+const DEF=()=>({rules:'VFR',ac:'delpa',k_bew:'',k_bewArm:'',dep:'EDDS',dst:'EDNY',alt:'EDTY',etd:'2026-12-09T11:00',
  m_dep:'METAR EDDS 090950Z 24012G22KT 9999 FEW030 SCT045 06/01 Q1015 NOSIG',
  t_dep:'TAF EDDS 090800Z 0909/1015 24012KT 9999 SCT035 TEMPO 0912/0918 25018G30KT 6000 -SHRA BKN020 BECMG 0920/0923 4000 BR BKN008',
  m_dst:'METAR EDNY 090950Z 23008KT 8000 BKN028 05/02 Q1016',
@@ -678,7 +699,7 @@ const TKEY='wnpfa-theme',root=document.documentElement;
 const effTheme=()=>root.dataset.ui||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
 function themeLabel(){$('themeTxt').textContent=effTheme()=='dark'?'Light':'Dark'}
 try{const t=localStorage.getItem(TKEY);if(t=='dark'||t=='light')root.dataset.ui=t}catch(e){}
-const AC=()=>S.ac=='delpa'?DELPA:{name:S.o_reg,type:'manual data',bew:num(S.o_bew),bewArm:num(S.o_bewArm),front:num(S.o_front),rear:num(S.o_rear),bag:num(S.o_bag),fuelArm:num(S.o_fuelArm),maxBag:0,mtow:num(S.o_mtow),mlw:num(S.o_mlw),ramp:0,cap:num(S.o_cap),dens:num(S.o_dens)||0.72,xw:num(S.o_xw),env:(S.o_env||'').split(';').map(p=>p.split(',').map(num)).filter(p=>p.length==2&&p[0]>0&&p[1]>0)};
+const AC=()=>isPoh()?POH().A():{name:S.o_reg,type:'manual data',bew:num(S.o_bew),bewArm:num(S.o_bewArm),front:num(S.o_front),rear:num(S.o_rear),bag:num(S.o_bag),fuelArm:num(S.o_fuelArm),maxBag:0,mtow:num(S.o_mtow),mlw:num(S.o_mlw),ramp:0,cap:num(S.o_cap),dens:num(S.o_dens)||0.72,xw:num(S.o_xw),env:(S.o_env||'').split(';').map(p=>p.split(',').map(num)).filter(p=>p.length==2&&p[0]>0&&p[1]>0)};
 
 /* ---------- Weather ---------- */
 function parseTok(tk){
@@ -1255,14 +1276,14 @@ function arMap(d){d=d||{};const wb=d.wb||{},kgU=String(wb.massunitname||'lb').to
  const to=at0(dist.takeoff),ld=at0(dist.landing);if(to)o.o_to=Math.round(to);if(ld)o.o_ld=Math.round(ld);if(+dist.vrotate)o.o_vr=Math.round(+dist.vrotate);
  Object.keys(o).forEach(k=>{if(o[k]==null||o[k]===''&&!/^o_i1|o_cruise|o_crName/.test(k))delete o[k]});return o}
 /* cruise TAS and fuel flow from the autorouter table at the cruise altitude */
-function crTab(){if(S.ac=='delpa'||!S.o_cruise)return null;try{const t=JSON.parse(S.o_cruise);const n=t[S.o_crName]?S.o_crName:Object.keys(t)[0];return n&&t[n]&&t[n].length?{name:n,p:t[n]}:null}catch(e){return null}}
+function crTab(){if(isPoh()||!S.o_cruise)return null;try{const t=JSON.parse(S.o_cruise);const n=t[S.o_crName]?S.o_crName:Object.keys(t)[0];return n&&t[n]&&t[n].length?{name:n,p:t[n]}:null}catch(e){return null}}
 function crAt(T,pa){const p=T.p;if(pa<=p[0][0])return{tas:p[0][1],ff:p[0][2],cl:pa<p[0][0]};const L=p[p.length-1];if(pa>=L[0])return{tas:L[1],ff:L[2],cl:pa>L[0]};
  const i=p.findIndex(q=>q[0]>=pa),a=p[i-1],b=p[i],t=(pa-a[0])/(b[0]-a[0]);return{tas:a[1]+t*(b[1]-a[1]),ff:a[2]+t*(b[2]-a[2]),cl:false}}
 async function arCall(path,b){if(!(CONN.arUser&&CONN.arPass))throw new Error('enter your autorouter login under Settings → Live data');
  const j=await px(path,Object.assign({autorouter:{user:CONN.arUser,pass:CONN.arPass,token:CONN.arExp>Date.now()?CONN.arToken:''}},b||{}));
  if(j.token){CONN.arToken=j.token;CONN.arExp=Date.now()+(j.expires_in||3600)*1000-120000;saveC(false)}return j}
 function acOpts(){const el=$('ac');if(!el)return;const rows=ARAC.rows||[],lab=r=>arReg(r.callsign)+' · '+([r.manufacturer,r.model].filter(Boolean).join(' ')||'autorouter');
- el.innerHTML='<option value="delpa">D-ELPA · PA-28-181 (POH)</option><option value="own">Other aircraft (manual data)</option>'+
+ el.innerHTML=Object.keys(POHS).map(k=>'<option value="'+k+'">'+POHS[k].opt+'</option>').join('')+'<option value="own">Other aircraft (manual data)</option>'+
   (rows.length?'<optgroup label="From autorouter">'+rows.map(r=>'<option value="ar:'+r.id+'">'+esc(lab(r))+'</option>').join('')+'</optgroup>':'')+
   (isAr()&&!rows.some(r=>'ar:'+r.id==S.ac)?'<option value="'+esc(S.ac)+'">'+esc((S.o_reg||'autorouter aircraft')+' · autorouter')+'</option>':'');el.value=S.ac}
 function arAcAuto(force){const now=Date.now();if(TESTMODE&&!force||!proxyUrl()||!(CONN.arUser&&CONN.arPass)||locked()||now-(ARAC.tried||0)<6e4)return false;
@@ -1941,13 +1962,14 @@ function afReplace(from,to){from=String(from||'').trim().toUpperCase();to=adIcao
 function lgLists(){const opt=a=>[...new Set(a.filter(Boolean))].map(v=>'<option value="'+esc(v)+'">').join('');
  $('dlReg').innerHTML=opt(LOG.aircraft.map(a=>a.reg));$('dlPilot').innerHTML=opt([LOG.meta.self||'SELF'].concat(LOG.pilots.map(p=>p.name)));
  $('dlAf').innerHTML=opt(LOG.fields.map(f=>String(f.code).toUpperCase()).concat(afVisits(LOG.list).map(v=>v.code)));$('dlQual').innerHTML=opt(QUALN)}
-/* typing a registration fills type, class and operation: your aircraft list, then your last flight in it, then D-ELPA, then your autorouter aircraft */
+/* typing a registration fills type, class and operation: your aircraft list, then your last flight in it, then D-ELPA and D-EKDM, then your autorouter aircraft */
 const regK=r=>String(r||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
 function lgRegInfo(r){const k=regK(r);if(k.length<3)return null;
  const a=(LOG.aircraft||[]).find(x=>regK(x.reg)==k);if(a)return{reg:a.reg,type:a.type||'',cls:a.cls||'',mode:a.mode||'',src:'your aircraft list'};
  const f=[...(LOG.list||[])].filter(x=>x.kind!='fstd'&&x.id!==LGEDIT&&regK(x.reg)==k).sort((x,y)=>String(y.date).localeCompare(String(x.date)))[0];
  if(f)return{reg:f.reg,type:f.type||'',cls:f.cls||'',mode:f.mode||'',src:'your flight on '+f.date};
  if(k=='DELPA')return{reg:'D-ELPA',type:'PA28',cls:'SEP',mode:'SE',src:'D-ELPA (PA-28-181)'};
+ if(k=='DEKDM')return{reg:'D-EKDM',type:'C172',cls:'SEP',mode:'SE',src:'D-EKDM (Cessna F172N)'};
  const g=(ARAC.rows||[]).find(x=>regK(x.callsign)==k);if(g)return{reg:arReg(g.callsign),type:'',cls:'',mode:'',src:'autorouter',ar:g.id,name:[g.manufacturer,g.model].filter(Boolean).join(' ')};
  return null}
 /* a known aircraft fixes the type: the field is locked until the registration changes */
@@ -2030,9 +2052,9 @@ const ckOpen=g=>ckList(g).filter(x=>!ckDone(x[0])).map(x=>x[1]);
 
 /* ---------- Fuel ---------- */
 function fuel(){
- const del=S.ac=='delpa',ms=[];
+ const del=isPoh(),ms=[];
  let tas,burn,rpm=null;
- if(del){const c=CR[S.f_pwr]||CR[65],pa=num(S.f_pa);tas=lin(pa,c.pa,c.tas)-(S.f_fair=='off'?3:0);rpm=lin(pa,c.pa,c.rpm);burn=c.gph*L2G;
+ if(del){const C=POH().cr,c=C[S.f_pwr]||C[65],pa=num(S.f_pa);tas=lin(pa,c.pa,c.tas)-(S.f_fair=='off'?3:0);rpm=c.rpm?lin(pa,c.pa,c.rpm):null;burn=c.gph*L2G;
   if(pa>c.pa[1])ms.push([1,S.f_pwr+' % is charted only up to '+fm(c.pa[1])+' ft']);}
  else{const T=crTab();if(T){const c=crAt(T,num(S.f_pa));tas=c.tas;burn=c.ff;if(c.cl)ms.push([1,'The autorouter cruise table “'+T.name+'” covers '+fm(T.p[0][0])+'–'+fm(T.p[T.p.length-1][0])+' ft'])}else{tas=num(S.f_tas);burn=num(S.f_burn)}}
  const gs=Math.max(30,tas+fWind()),tripMin=fDist()/gs*60;
@@ -2066,6 +2088,7 @@ function wb(F){
  const lm=tm-ft+fl,lmo=tmo-(ft-fl)*A.fuelArm;
  const T={m:tm,cg:tm?tmo/tm:0},L={m:lm,cg:lm?lmo/lm:0},pl=A.env;
  let lvl=0;const ms=[];
+ if(!(A.bew>0&&A.bewArm>0)){lvl=2;ms.push('Empty mass and arm missing: enter them from the weighing report')}
  if(T.m>A.mtow){lvl=2;ms.push('Takeoff mass '+fm(T.m-A.mtow)+' kg over MTOM')}
  if(L.m>A.mlw){lvl=2;ms.push('Landing mass over maximum')}
  if(A.ramp&&T.m+F.taxi*d>A.ramp){lvl=2;ms.push('Ramp mass over '+A.ramp+' kg')}
@@ -2104,9 +2127,9 @@ function perf(k,wx,mass){
  if(wd&&wd.ws!=null){if(wd.vrb){xw=xwg=wd.ws;note='VRB wind: full crosswind assumed'}else{const a=(wd.wd-hdg)*Math.PI/180;hw=wd.ws*Math.cos(a);xw=Math.abs(wd.ws*Math.sin(a));xwg=Math.abs((wd.gs||wd.ws)*Math.sin(a));if(wd.gs&&hw<0)hw=wd.gs*Math.cos(a)}}
  const hwCalc=hw>0?hw*.5:hw;
  const tw=Math.max(0,-hw),ms=[];let base,steps=[],src;
- const flaps=to?((g('flaps')||PS.flaps)=='25'?'25':'0'):'40';
- if(S.ac=='delpa'){const c=chartFull(to?(flaps=='25'?'to25':'to0'):'ldg',Math.max(0,pa),oat,mass,hwCalc);base=c.d;steps=c.steps;src='POH';
-  const dev=oat-isa;if(dev<-15||dev>35)ms.push([1,'Temperature ISA'+(dev>=0?'+':'')+fm(dev)+': outside the chart, extrapolated']);if(pa>(to?8000:7000))ms.push([1,'Pressure altitude above the chart, extrapolated'])}
+ const PO=POH(),flaps=to?(PO&&!PO.toFlaps?'0':(g('flaps')||PS.flaps)=='25'?'25':'0'):PO&&PO.wind=='cessna'?'30':'40';
+ if(PO){const c=chartFull(to?(flaps=='25'?'to25':'to0'):'ldg',Math.max(0,pa),oat,mass,hwCalc,PO);base=c.d;steps=c.steps;src='POH';
+  const dev=oat-isa;if(dev<-15||dev>35)ms.push([1,'Temperature ISA'+(dev>=0?'+':'')+fm(dev)+': outside the chart, extrapolated']);if(pa>PO.ch[to?'to0':'ldg'].pa.slice(-1)[0])ms.push([1,'Pressure altitude above the chart, extrapolated'])}
  else{const poh=opt(g('poh'));src=poh==null?'estimate':'flight manual';base=poh??num(to?S.o_to:S.o_ld)*(1+(to?.10:.05)*Math.max(0,da)/1000);steps=[[poh==null?'Estimate from MSL ISA value':'Flight-manual value',base]];
   if(tw>0){base*=1+2*tw/Math.max(30,num(to?S.o_vr:S.o_vref));steps.push(['Tailwind '+fm(tw)+' kt (+20 % per 10 % of speed)',base])}
   if(poh==null)ms.push([1,'Estimate: enter the flight-manual distance for '+fm(Math.round(pa/100)*100)+' ft PA and '+fm(oat)+' °C'])}
@@ -2127,7 +2150,7 @@ function perf(k,wx,mass){
 /* ---------- Build ---------- */
 function build(){
  $('wxCards').innerHTML=[['dep','Departure'],['dst','Destination'],['alt','Alternate']].map(([k,n])=>'<div class="card"><h3>'+n+' <span id="ic_'+k+'"></span> <span class="pill" id="cat_'+k+'"></span></h3><p class="wxraw" id="mx_'+k+'"></p><p class="wxraw" id="tx_'+k+'"></p><p class="wxraw atis" id="ax_'+k+'" hidden></p><details class="wxed" hidden><summary>Enter by hand</summary><label class="f"><span>METAR</span><textarea id="m_'+k+'" data-k="m_'+k+'" rows="2" spellcheck="false"></textarea></label><label class="f" style="margin-top:8px"><span>TAF</span><textarea id="t_'+k+'" data-k="t_'+k+'" rows="3" spellcheck="false"></textarea></label></details><div class="dec" id="dec_'+k+'"></div></div>').join('');
- $('pCards').innerHTML=[['dep','Takeoff','TODA m'],['dst','Landing','LDA m']].map(([k,n,l])=>'<div class="card"><h3>'+n+' <span class="tag" id="pic_'+k+'"></span></h3><div class="fr rw"><label class="f"><span>Runway</span><select id="p_'+k+'_rwy" data-k="p_'+k+'_rwy"></select></label><label class="f"><span>Heading °true</span><input id="p_'+k+'_hdg" data-k="p_'+k+'_hdg" inputmode="numeric"></label><label class="f"><span>'+l+'</span><input id="p_'+k+'_len" data-k="p_'+k+'_len" inputmode="numeric"></label><label class="f"><span>Elevation ft</span><input id="p_'+k+'_elev" data-k="p_'+k+'_elev" inputmode="numeric"></label></div><p class="sum" id="rsrc_'+k+'" style="margin:-4px 0 8px"></p><div class="fr"><label class="f"><span>Surface</span><select id="p_'+k+'_surf" data-k="p_'+k+'_surf"><option value="asph">Paved</option><option value="gdry">Grass, dry</option><option value="gwet">Grass, wet</option></select></label><label class="f"><span>Slope % (+ uphill)</span><input id="p_'+k+'_slope" data-k="p_'+k+'_slope" inputmode="decimal"></label>'+(k=='dep'?'<label class="f poh"><span>Flaps</span><select id="p_dep_flaps" data-k="p_dep_flaps"><option value="">Default (Settings)</option><option value="0">0°</option><option value="25">25°</option></select></label>':'')+'</div><div class="fr"><label class="f"><span>QNH hPa</span><input id="p_'+k+'_qnh" data-k="p_'+k+'_qnh" inputmode="numeric" placeholder="from METAR"></label><label class="f"><span>OAT °C</span><input id="p_'+k+'_oat" data-k="p_'+k+'_oat" inputmode="numeric" placeholder="from METAR"></label><label class="f own"><span>Flight-manual distance m</span><input id="p_'+k+'_poh" data-k="p_'+k+'_poh" inputmode="numeric" placeholder="estimate"></label></div><div id="pr_'+k+'"></div></div>').join('');
+ $('pCards').innerHTML=[['dep','Takeoff','TODA m'],['dst','Landing','LDA m']].map(([k,n,l])=>'<div class="card"><h3>'+n+' <span class="tag" id="pic_'+k+'"></span></h3><div class="fr rw"><label class="f"><span>Runway</span><select id="p_'+k+'_rwy" data-k="p_'+k+'_rwy"></select></label><label class="f"><span>Heading °true</span><input id="p_'+k+'_hdg" data-k="p_'+k+'_hdg" inputmode="numeric"></label><label class="f"><span>'+l+'</span><input id="p_'+k+'_len" data-k="p_'+k+'_len" inputmode="numeric"></label><label class="f"><span>Elevation ft</span><input id="p_'+k+'_elev" data-k="p_'+k+'_elev" inputmode="numeric"></label></div><p class="sum" id="rsrc_'+k+'" style="margin:-4px 0 8px"></p><div class="fr"><label class="f"><span>Surface</span><select id="p_'+k+'_surf" data-k="p_'+k+'_surf"><option value="asph">Paved</option><option value="gdry">Grass, dry</option><option value="gwet">Grass, wet</option></select></label><label class="f"><span>Slope % (+ uphill)</span><input id="p_'+k+'_slope" data-k="p_'+k+'_slope" inputmode="decimal"></label>'+(k=='dep'?'<label class="f poh only-delpa"><span>Flaps</span><select id="p_dep_flaps" data-k="p_dep_flaps"><option value="">Default (Settings)</option><option value="0">0°</option><option value="25">25°</option></select></label>':'')+'</div><div class="fr"><label class="f"><span>QNH hPa</span><input id="p_'+k+'_qnh" data-k="p_'+k+'_qnh" inputmode="numeric" placeholder="from METAR"></label><label class="f"><span>OAT °C</span><input id="p_'+k+'_oat" data-k="p_'+k+'_oat" inputmode="numeric" placeholder="from METAR"></label><label class="f own"><span>Flight-manual distance m</span><input id="p_'+k+'_poh" data-k="p_'+k+'_poh" inputmode="numeric" placeholder="estimate"></label></div><div id="pr_'+k+'"></div></div>').join('');
  acOpts();
  $('rwx_model').innerHTML=RWM.map(m=>'<option value="'+m[0]+'">'+esc(m[1])+'</option>').join('');
  $('acFields').innerHTML=AF.map(([k,l])=>'<label class="f"><span>'+l+'</span><input id="'+k+'" data-k="'+k+'"'+(k=='o_reg'?'':' inputmode="decimal"')+'></label>').join('');
@@ -2141,7 +2164,7 @@ function sync(){
 /* ---------- Render ---------- */
 let LAST={};
 function render(){
- document.body.dataset.rules=S.rules;document.body.dataset.ac=S.ac=='delpa'?'delpa':'own';document.body.classList.toggle('crt',!!crTab());
+ document.body.dataset.rules=S.rules;document.body.dataset.ac=isPoh()?S.ac:'own';document.body.classList.toggle('crt',!!crTab());
  $('pic_dep').textContent=S.dep||'';$('pic_dst').textContent=S.dst||'';
  ['dep','dst','alt'].forEach(k=>{const a=apOf(k);if(S[k]&&!AP[String(S[k]).toUpperCase()])afLoad();$('nm_'+k).textContent=a?a[1]+(a[4]!=null?' · '+fm(a[4])+' ft':'')+(a[7]&&k!='alt'?' · no runway data, enter it by hand':''):(S[k]&&Object.keys(AP).length?(AFST=='loading'?'looking up …':'not in database'):'')});
  ['dep','dst'].forEach(k=>{fillRwy(k);const a=apOf(k),e=rwyEnds(a).find(x=>x.id==S['p_'+k+'_rwy']);$('rsrc_'+k).textContent=e?'Database: '+(e.tr?'true heading':'heading from runway number (magnetic)')+(S['p_'+k+'_man']?', picked by you':', chosen into wind'):'Manual runway data'});
@@ -2173,15 +2196,15 @@ function render(){
  const pd=perf('dep',wx.dep,B.T.m),pa=perf('dst',wx.dst,B.L.m);
  [pd,pa].forEach(p=>{const pct=Math.min(100,p.req/Math.max(1,p.av)*100);
   $('pr_'+p.k).innerHTML='<div class="rwy'+(p.req>p.av?' over':'')+'"><div class="fill" style="width:'+pct+'%"></div><div class="keys"></div><div class="rl"><div class="cl"></div><div class="lab nu">'+fm(p.req)+' / '+fm(p.av)+' m</div></div><div class="keys end"></div></div>'+
-  '<dl class="dl"><dt>Pressure alt.</dt><dd class="nu">'+fm(p.pa)+' ft (QNH '+Math.round(p.qnh)+')</dd><dt>Density alt.</dt><dd class="nu">'+fm(p.da)+' ft (OAT '+fm(p.oat)+' °C, ISA'+(p.oat-p.isa>=0?'+':'')+fm(p.oat-p.isa)+')</dd><dt>Wind rwy '+String(Math.round(p.hdg)).padStart(3,'0')+'°</dt><dd class="nu">'+(p.hw>=0?'head ':'tail ')+fm(Math.abs(p.hw))+' kt · cross '+fm(p.xw)+(p.xwg>p.xw+.5?' (gust '+fm(p.xwg)+')':'')+' kt</dd><dt>Wind from</dt><dd>'+esc(p.wsrc)+'</dd>'+(S.ac=='delpa'?'<dt>Mass</dt><dd class="nu">'+fm(p.mass)+' kg'+(p.to?' · flaps '+p.flaps+'°':' · flaps 40°, 66 KIAS')+'</dd>':'')+'</dl>'+
-  '<p class="sum">'+p.steps.map(s=>esc(s[0])+': '+fm(s[1])+' m').join(' → ')+(p.hw>0&&S.ac=='delpa'?' (50 % of headwind credited)':'')+'<br>× '+p.f.map(x=>fm(x[1],2)+' '+x[0]).join(' × ')+' = <b>'+fm(p.req)+' m</b></p><ul class="msgs">'+p.ms.map(([l,t])=>'<li class="m'+l+'">'+esc(t)+'</li>').join('')+'</ul>'});
+  '<dl class="dl"><dt>Pressure alt.</dt><dd class="nu">'+fm(p.pa)+' ft (QNH '+Math.round(p.qnh)+')</dd><dt>Density alt.</dt><dd class="nu">'+fm(p.da)+' ft (OAT '+fm(p.oat)+' °C, ISA'+(p.oat-p.isa>=0?'+':'')+fm(p.oat-p.isa)+')</dd><dt>Wind rwy '+String(Math.round(p.hdg)).padStart(3,'0')+'°</dt><dd class="nu">'+(p.hw>=0?'head ':'tail ')+fm(Math.abs(p.hw))+' kt · cross '+fm(p.xw)+(p.xwg>p.xw+.5?' (gust '+fm(p.xwg)+')':'')+' kt</dd><dt>Wind from</dt><dd>'+esc(p.wsrc)+'</dd>'+(isPoh()?'<dt>Mass</dt><dd class="nu">'+fm(p.mass)+' kg'+(p.to?' · flaps '+p.flaps+'°':' · '+POH().ldg)+'</dd>':'')+'</dl>'+
+  '<p class="sum">'+p.steps.map(s=>esc(s[0])+': '+fm(s[1])+' m').join(' → ')+(p.hw>0&&isPoh()?' (50 % of headwind credited)':'')+'<br>× '+p.f.map(x=>fm(x[1],2)+' '+x[0]).join(' × ')+' = <b>'+fm(p.req)+' m</b></p><ul class="msgs">'+p.ms.map(([l,t])=>'<li class="m'+l+'">'+esc(t)+'</li>').join('')+'</ul>'});
  const lP=Math.max(pd.lvl,pa.lvl);
  // Fuel
  const sc=Math.max(F.cap,F.req,F.fob)||1;
  $('tank').innerHTML=F.rows.filter(r=>r[2]>0).map(r=>'<div title="'+esc(r[0])+'" style="width:'+(r[2]/sc*100)+'%;background:'+r[3]+'"></div>').join('')+'<i class="fob" style="left:calc('+Math.min(100,F.fob/sc*100)+'% - 2px)"><span>FOB '+fm(F.fob)+' L</span></i>';
  $('fTab').innerHTML='<thead><tr><th>Item</th><th class="n">Time</th><th class="n">Litres</th><th class="n">US gal</th></tr></thead><tbody>'+F.rows.map(r=>'<tr><td><span class="sw" style="background:'+r[3]+'"></span>'+esc(r[0])+'</td><td class="n">'+(r[1]!=null?hm(r[1]):'')+'</td><td class="n">'+fm(r[2])+'</td><td class="n">'+fm(r[4])+'</td></tr>').join('')+
   '<tr class="tot"><td>Minimum fuel</td><td class="n"></td><td class="n">'+fm(F.req)+'</td><td class="n">'+fm(F.gal.req)+'</td></tr><tr><td>On board · endurance</td><td class="n">'+hm(F.end)+'</td><td class="n">'+fm(F.fob)+'</td><td class="n">'+fm(F.gal.fob)+'</td></tr><tr><td><b>'+(F.fob>=F.req?'Above minimum':'Short')+'</b></td><td class="n">'+(F.burn?hm(Math.abs(F.fob-F.req)/F.burn*60):'')+'</td><td class="n" style="color:'+(F.fob>=F.req?'var(--ok)':'var(--bad)')+'"><b>'+(F.fob>=F.req?'+':'−')+fm(Math.abs(F.fob-F.req))+'</b></td><td class="n" style="color:'+(F.fob>=F.req?'var(--ok)':'var(--bad)')+'"><b>'+(F.gal.fob>=F.gal.req?'+':'−')+fm(Math.abs(F.gal.fob-F.gal.req))+'</b></td></tr><tr><td>At destination</td><td class="n">'+hm(F.landMin)+'</td><td class="n">'+fm(F.land)+'</td><td class="n">'+fm(F.gal.land)+'</td></tr></tbody>';
- $('fCruise').textContent=(S.ac=='delpa'?'POH cruise '+S.f_pwr+' % at '+fm(num(S.f_pa))+' ft: '+fm(F.tas)+' KTAS, '+fm(F.rpm,0)+' RPM (ISA), '+fm(Math.ceil(F.burn-1e-6))+' L/h. ':'Cruise '+fm(F.tas)+' KTAS, '+fm(Math.ceil(F.burn-1e-6))+' L/h. ')+'Ground speed '+fm(F.gs)+' kt, trip '+hm(F.tripMin)+' h. Final reserve '+F.resM+' min ('+(F.pers>F.legal?'personal':'legal')+').';
+ $('fCruise').textContent=(isPoh()?'POH cruise '+S.f_pwr+' % at '+fm(num(S.f_pa))+' ft: '+fm(F.tas)+' KTAS'+(F.rpm?', '+fm(F.rpm,0)+' RPM':'')+' (ISA), '+fm(Math.ceil(F.burn-1e-6))+' L/h. ':'Cruise '+fm(F.tas)+' KTAS, '+fm(Math.ceil(F.burn-1e-6))+' L/h. ')+'Ground speed '+fm(F.gs)+' kt, trip '+hm(F.tripMin)+' h. Final reserve '+F.resM+' min ('+(F.pers>F.legal?'personal':'legal')+').';
  $('fMsgs').innerHTML=F.ms.map(([l,t])=>'<li class="m'+l+'">'+esc(t)+'</li>').join('');
  // W&B
  $('wb').innerHTML='<thead><tr><th>Station</th><th class="n">Mass kg</th><th class="n">Arm m</th><th class="n">Moment</th></tr></thead><tbody>'+B.rows.map(r=>'<tr><td>'+esc(r[0])+'</td><td class="n">'+(r[3]?'<input id="in_'+r[3]+'" data-k="'+r[3]+'" inputmode="decimal" value="'+esc(S[r[3]])+'" aria-label="'+esc(r[0])+' kg">':fm(r[1]))+'</td><td class="n">'+fm(r[2],2)+'</td><td class="n">'+fm(r[1]*r[2],1)+'</td></tr>').join('')+
@@ -2198,7 +2221,7 @@ function render(){
  $('acoaAuto').hidden=!!S.acoa_auto;
  const PC=pilotCheck();$('fplPre').textContent=fplText(F);$('fplStat').hidden=$('fplCan').hidden=!S.fpl_ar;$('fplFile').hidden=!!S.fpl_ar;if(S.fpl_ar&&!$('fplMsg').textContent)$('fplMsg').textContent=fplArTxt();
  $('fplNeedTxt').textContent=PC.need.length?'Flight plan required: '+PC.need.join('; ')+'.':'No flight plan required by SERA.4001(b) for this flight (check national rules and controlled airspace).';
- $('fpl_id').placeholder=acReg().replace('-','');$('fpl_type').placeholder=S.ac=='delpa'?'P28A':'';$('fpl_eq').placeholder=S.ac=='delpa'?'SDFGY/S':'e.g. SY/C';
+ $('fpl_id').placeholder=acReg().replace('-','');$('fpl_type').placeholder=isPoh()?POH().icao:'';$('fpl_eq').placeholder=isPoh()?POH().eq:'e.g. SY/C';
  const all=Math.max(PC.lvl,...T.map(t=>t[3]));
  $('tiles').innerHTML=T.map(t=>'<a class="tile l'+t[3]+'" href="'+t[2]+'" aria-label="'+t[1]+': '+LV[t[3]]+'"><b>'+t[0]+'</b><i>'+t[1]+'</i><small>'+esc(t[4])+'</small></a>').join('')+'<a class="res" href="#briefing">Result<small>jump to briefing</small></a>';
  T.forEach(t=>{$('b'+t[0]).className='big l'+t[3]});
@@ -2212,10 +2235,10 @@ function render(){
 const p2=n=>String(n).padStart(2,'0');
 const utz=d=>d?p2(d.getUTCHours())+':'+p2(d.getUTCMinutes())+'Z':'–';
 const hhmm4=m=>{m=Math.max(0,Math.round(m));return p2(Math.floor(m/60))+p2(m%60)};
-const acReg=()=>S.ac=='delpa'?'D-ELPA':(S.o_reg||'');
+const acReg=()=>isPoh()?POH().reg:(S.o_reg||'');
 const fplId=()=>(S.fpl_id||acReg()).toUpperCase().replace(/[^A-Z0-9]/g,'');
-const fplType=()=>(S.fpl_type||(S.ac=='delpa'?'P28A':S.o_icao||'ZZZZ')).toUpperCase();
-const fplEq=()=>((S.fpl_eq||'').trim()||(S.ac=='delpa'?'SDFGY/S':S.o_eq||'')).toUpperCase();
+const fplType=()=>(S.fpl_type||(isPoh()?POH().icao:S.o_icao||'ZZZZ')).toUpperCase();
+const fplEq=()=>((S.fpl_eq||'').trim()||(isPoh()?POH().eq:S.o_eq||'')).toUpperCase();
 function fplNeed(){
  const r=[],a=apOf('dep'),b=apOf('dst');
  if(S.rules=='IFR')r.push('IFR flight (SERA.4001(b)(2))');
@@ -2235,8 +2258,8 @@ function fplText(F){
   '\n-'+ic(S.dep)+(d?p2(d.getUTCHours())+p2(d.getUTCMinutes()):'')+
   '\n-'+spd+lvl+' '+fplRoute()+
   '\n-'+ic(S.dst)+hhmm4(F.tripMin)+(S.alt?' '+ic(S.alt):'')+
-  '\n-'+(S.ac!='delpa'&&S.o_i18a?S.o_i18a+' ':'')+'DOF/'+dof+(fplType()=='ZZZZ'?' TYP/'+(S.o_type||''):'')+[['dep','DEP'],['dst','DEST'],['alt','ALTN']].map(([k,t])=>S[k]&&ic(S[k])=='ZZZZ'?' '+t+'/'+fplPlace(S[k]):'').join('')+(S.ac!='delpa'&&S.o_i18b?' '+S.o_i18b:'')+
-  '\n-E/'+hhmm4(F.end)+' P/'+String(Math.max(1,Math.round(num(S.pob)||1))).padStart(3,'0')+(S.ac!='delpa'&&S.o_i19?' '+S.o_i19:'')+')';
+  '\n-'+(!isPoh()&&S.o_i18a?S.o_i18a+' ':'')+'DOF/'+dof+(fplType()=='ZZZZ'?' TYP/'+(S.o_type||''):'')+[['dep','DEP'],['dst','DEST'],['alt','ALTN']].map(([k,t])=>S[k]&&ic(S[k])=='ZZZZ'?' '+t+'/'+fplPlace(S[k]):'').join('')+(!isPoh()&&S.o_i18b?' '+S.o_i18b:'')+
+  '\n-E/'+hhmm4(F.end)+' P/'+String(Math.max(1,Math.round(num(S.pob)||1))).padStart(3,'0')+(!isPoh()&&S.o_i19?' '+S.o_i19:'')+')';
 }
 /* ---------- filing with autorouter through the proxy (login from Settings → Live data) ---------- */
 async function arFpl(action,extra){if(!(CONN.arUser&&CONN.arPass))throw new Error('enter your autorouter login under Settings → Live data');
@@ -2343,7 +2366,7 @@ function sheet(L){
  if((S.enr||'').trim())h+='<p style="margin:10px 0 2px"><b>Route notes</b></p><pre>'+esc(S.enr.trim())+'</pre>';
  // P
  h+='<h3>'+lt(2)+'Performance</h3>'+ref('NCO.POL.110, aircraft flight manual Section 5')+'<div class="scroll"><table class="t"><thead><tr><th></th><th>Takeoff '+esc(S.dep)+' rwy '+esc(S.p_dep_rwy)+'</th><th>Landing '+esc(S.dst)+' rwy '+esc(S.p_dst_rwy)+'</th></tr></thead><tbody>'+
-  [['Pressure / density alt.',p=>fm(p.pa)+' / '+fm(p.da)+' ft'],['OAT, QNH',p=>fm(p.oat)+' °C, '+Math.round(p.qnh)+' hPa'],['Wind',p=>(p.hw>=0?'head ':'tail ')+fm(Math.abs(p.hw))+', cross '+fm(p.xwg)+' kt'],['Mass, config',p=>fm(p.mass)+' kg, flaps '+p.flaps+'°'],['Base distance ('+(S.ac=='delpa'?'POH':'manual')+')',p=>fm(p.base)+' m'],['Factors',p=>p.f.map(x=>fm(x[1],2)).join(' × ')],['Required / available',p=>'<b>'+fm(p.req)+' / '+fm(p.av)+' m</b> ('+fm(p.use)+' %)']].map(r=>'<tr><td>'+r[0]+'</td><td class="nu">'+r[1](pd)+'</td><td class="nu">'+r[1](pa)+'</td></tr>').join('')+'</tbody></table></div>'+li([...pd.ms.map(x=>[x[0],'Takeoff: '+x[1]]),...pa.ms.map(x=>[x[0],'Landing: '+x[1]])]);
+  [['Pressure / density alt.',p=>fm(p.pa)+' / '+fm(p.da)+' ft'],['OAT, QNH',p=>fm(p.oat)+' °C, '+Math.round(p.qnh)+' hPa'],['Wind',p=>(p.hw>=0?'head ':'tail ')+fm(Math.abs(p.hw))+', cross '+fm(p.xwg)+' kt'],['Mass, config',p=>fm(p.mass)+' kg, flaps '+p.flaps+'°'],['Base distance ('+(isPoh()?'POH':'manual')+')',p=>fm(p.base)+' m'],['Factors',p=>p.f.map(x=>fm(x[1],2)).join(' × ')],['Required / available',p=>'<b>'+fm(p.req)+' / '+fm(p.av)+' m</b> ('+fm(p.use)+' %)']].map(r=>'<tr><td>'+r[0]+'</td><td class="nu">'+r[1](pd)+'</td><td class="nu">'+r[1](pa)+'</td></tr>').join('')+'</tbody></table></div>'+li([...pd.ms.map(x=>[x[0],'Takeoff: '+x[1]]),...pa.ms.map(x=>[x[0],'Landing: '+x[1]])]);
  // F
  h+='<h3>'+lt(3)+'Fuel planning</h3>'+ref('NCO.OP.125'+(S.rules=='IFR'?', NCO.OP.140':'')+', SERA.2010(b). Final reserve VFR day 30 min, VFR night and IFR 45 min, or your personal reserve if larger')+'<p>'+esc($('fCruise').textContent)+'</p><div class="scroll"><table class="t"><tbody>'+F.rows.map(r=>'<tr><td>'+esc(r[0])+'</td><td class="n">'+(r[1]!=null?hm(r[1]):'')+'</td><td class="n">'+fm(r[2])+' L</td><td class="n">'+fm(r[4])+' gal</td></tr>').join('')+'<tr class="tot"><td>Minimum fuel</td><td class="n"></td><td class="n">'+fm(F.req)+' L</td><td class="n">'+fm(F.gal.req)+' gal</td></tr><tr><td>On board, endurance</td><td class="n">'+hm(F.end)+'</td><td class="n">'+fm(F.fob)+' L</td><td class="n">'+fm(F.gal.fob)+' gal</td></tr><tr><td>At destination</td><td class="n">'+hm(F.landMin)+'</td><td class="n">'+fm(F.land)+' L</td><td class="n">'+fm(F.gal.land)+' gal</td></tr></tbody></table></div>'+li(F.ms);
  // A
@@ -2382,7 +2405,7 @@ function sheetText(){
 const SHARE_RE=/^#b-([a-z0-9]{6,16})$/;
 function route(){const L=locked(),s=!L&&location.hash=='#settings',a=L||location.hash=='#account',g=!L&&/^#logbook(\/[a-z]+)?$/.test(location.hash);document.body.classList.toggle('locked',L);if(g){const t=location.hash.split('/')[1]||'flights';LGTAB=LTABS.some(x=>x[0]==t)?t:'flights';afLoad()}document.body.classList.toggle('set',s);document.body.classList.toggle('acc',a);document.body.classList.toggle('lgb',g);$('navSet').classList.toggle('on',s);$('navAcc').classList.toggle('on',a);$('navLog').classList.toggle('on',g);$('navBrf').classList.toggle('on',!s&&!a&&!g);$('navBrf').toggleAttribute('aria-current',!s&&!a&&!g);if(!s&&!a&&!g)arAcAuto();if(a||g)window.scrollTo(0,0);if(g)renderLog();if(g&&!s)lgTabsShow();if(s)window.scrollTo(0,0);const m=!L&&location.hash.match(SHARE_RE);if(m&&SHARED!==m[1])openShared(m[1])}
 function clean(s){
- if(!['VFR','IFR'].includes(s.rules))s.rules='VFR';if(!['delpa','own'].includes(s.ac)&&!/^ar:\d+$/.test(String(s.ac||'')))s.ac='delpa';if(!['55','65','75'].includes(String(s.f_pwr)))s.f_pwr='65';
+ if(!['VFR','IFR'].includes(s.rules))s.rules='VFR';if(!['delpa','dekdm','own'].includes(s.ac)&&!/^ar:\d+$/.test(String(s.ac||'')))s.ac='delpa';if(!['55','65','75'].includes(String(s.f_pwr)))s.f_pwr='65';
  s.nhide=s.nhide&&typeof s.nhide=='object'?s.nhide:{};s.chk=s.chk&&typeof s.chk=='object'?s.chk:{};
  if(typeof s.acoa_auto!='boolean')s.acoa_auto=!(s.acoa||'').trim()||/^Weather below minima en route or at [\w-]+: divert to [\w-]+ or return to [\w-]+\.$/.test(s.acoa.trim());
  delete s.route_mode;if(String(s.fpl_route||'').trim().toUpperCase()=='DCT')s.fpl_route='';if(!RWM.some(m=>m[0]==s.rwx_model))s.rwx_model='auto';
@@ -2570,7 +2593,7 @@ twoStep($('a_del'),'Delete account',accRun('pwMsg',async()=>{if(!$('a_pw0').valu
 /* Test hook for tests.html: read access to state and the calculation functions */
 window.__wnpfa={get S(){return S},set S(v){S=v},get PS(){return PS},set PS(v){PS=v},get AP(){return AP},
  DEF,SDEF,DELPA,CH,CR,chartFull,esc,num,fm,hm,hmz,fold,isPIC,isCOP,irValid,paHpa,hpaFt,yBefore,daysTo,ymd,tafTime,nTime,visTxt,windTxt,expTxt,lgTime,lgSorted,regStats,impDateFmt,impDurFmt,impYes,fplId,fplType,etdD,etaD,parseMetar,parseTaf,catOf,apCat,evalWx,minima,fuel,wb,inPoly,perf,sunEl,nightInfo,
- fplText,fplNeed,pilotCheck,acoaGen,splitN,catN,nGroups,firAuto,firList,qPos,nWhy,segNM,applyWx,applyNotams,loadNotams,loadWx,lvlFor,brg,aloftUrl,aloftParse,aloftWind,loadAloft,get CONN(){return CONN},set CONN(v){CONN=v},get ACCT(){return ACCT},set ACCT(v){ACCT=v;saveA()},get GATEOFF(){return GATEOFF},set GATEOFF(v){GATEOFF=v},route,locked,accHost,picName,profName,sigFor,genTime,sheetText,renderProf,get FLIGHTS(){return FLIGHTS},get LOG(){return LOG},set LOG(v){LOG=normLog(v)},pMin,blockMin,utcAt,nightCalc,lgTotals,recency,reval,expState,lgCsv,normLog,ftl,fiReval,typeReval,recMatch,afIndex,afGet,afSearch,afVisits,lgPeriod,lgFilter,lgAgg,lgGroup,lgTotalsData,lapl,limitsData,regRead,regSave,regDelete,regFill,regFromLog,lgRegFill,get LGF(){return LGF},set LGF(v){LGF=v},get LGTAB(){return LGTAB},csvRows,impParse,impReg,impSim,adIcao,afReplace,afVisitedHtml,lgAuto,arToLog,t4,routeCountries,isFI,isFE,lgFnNorm,fnLabel,lgTimeErr,lgSwap,hhmmOk,fmtT,lgRegInfo,lgRegFill,lgAdCheck,lgVisited,regK,arMap,arReg,arAcAuto,crTab,crAt,acOpts,isAr,routeMap,mapView,mapViewOf,mapViewZ,mapZoomAt,mapPan,mapKey,mapRender,MAPV,thinLL,asTxt,arAcTxt,rMode,routeKey,routeCur,apPt,parseRoute,userRoute,navIndex,rtCoord,rtDest,userRouteTxt,routeLegs,decodeRoute,lgIfrFill,lgTypeLock,lgNightMin,lgCheck,lgCheckHtml,mfrOnly,normLog,atisParse,atisFor,atisLab,loadAtis,decKey,routeItem15,fplCoord,fplRoute,hull,thin,grow,cuts,pIn,asAvoid,asFt,vfrPath,findRoute,regionModel,rSamples,rwxUrl,rwxParse,rwxKey,rwxCur,rAt,rwxWind,rwxHints,rwxSvg,rwxHtml,cbEst,terrAt,sigHits,sigTxt,sigLvl,ptInPoly,metTime,windFor,routeSrcTxt,fWind,gcNM,distAuto,fDist,fAltd,wxKey,windyParse,windyBody,windyFetch,fzLevel,windyHints,windyHtml,windyInto,windAuto,aloftKey,autoRun,AUTO,fplBlock,fplFlat,fplArTxt,fplDo,arFpl,get WMODELS(){return WMODELS},lgClose,lgSync,lgStep,pilotNames,pilotSug,sugShow,lgCopyLast,apGet,apFromAf,acFind,fplPlace,get LGSHOW(){return LGSHOW},set LGSHOW(v){LGSHOW=v},lgChartData,drawLgChart,niceStep,get LGCH(){return LGCH},set LGCH(v){LGCH=v},ckAuto,ckDone,picIsMe,notify,notifyClose,isLP,lpLevel,lpList,lpDate,lgMatch,lgFltHtml,lgShow,regMatch,get LGS(){return LGS},set LGS(v){LGS=v},RGQ,regTableHtml,lgTableHtml,lgStatHtml,openItems,openCount,brfTitle,printBrf,printDone,ckList,ckOpen,get LAST(){return LAST},lgIcaoFix,afSearch,impDate,impClock,impDur,impRow,impBuild,impApply,lgKey,lgBackup,lgRestore,impLoad,get IMP(){return IMP},lgPrintHtml,lgOpen,lgRead,lgSave,lgDelete,renderLog,pilotCheck,clearSync(){clearTimeout(SYNC.timer);SYNC.dirty={}},deriveKey,encConn,decConn,signIn,pull,flushSync,markLocal,signOut,syncPick,pend,saveFlightAs,openFlight,deleteFlight,changePw,deleteAccount,renderAcc,rwyEnds,autoRwy,clean,acFind,render,sheetText};
+ fplText,fplNeed,pilotCheck,acoaGen,splitN,catN,nGroups,firAuto,firList,qPos,nWhy,segNM,applyWx,applyNotams,loadNotams,loadWx,lvlFor,brg,aloftUrl,aloftParse,aloftWind,loadAloft,get CONN(){return CONN},set CONN(v){CONN=v},get ACCT(){return ACCT},set ACCT(v){ACCT=v;saveA()},get GATEOFF(){return GATEOFF},set GATEOFF(v){GATEOFF=v},route,locked,accHost,picName,profName,sigFor,genTime,sheetText,renderProf,get FLIGHTS(){return FLIGHTS},get LOG(){return LOG},set LOG(v){LOG=normLog(v)},pMin,blockMin,utcAt,nightCalc,lgTotals,recency,reval,expState,lgCsv,normLog,ftl,fiReval,typeReval,recMatch,afIndex,afGet,afSearch,afVisits,lgPeriod,lgFilter,lgAgg,lgGroup,lgTotalsData,lapl,limitsData,regRead,regSave,regDelete,regFill,regFromLog,lgRegFill,get LGF(){return LGF},set LGF(v){LGF=v},get LGTAB(){return LGTAB},csvRows,impParse,impReg,impSim,adIcao,afReplace,afVisitedHtml,lgAuto,arToLog,t4,routeCountries,isFI,isFE,lgFnNorm,fnLabel,lgTimeErr,lgSwap,hhmmOk,fmtT,lgRegInfo,lgRegFill,lgAdCheck,lgVisited,regK,arMap,arReg,arAcAuto,crTab,crAt,acOpts,isAr,routeMap,mapView,mapViewOf,mapViewZ,mapZoomAt,mapPan,mapKey,mapRender,MAPV,thinLL,asTxt,arAcTxt,rMode,routeKey,routeCur,apPt,parseRoute,userRoute,navIndex,rtCoord,rtDest,userRouteTxt,routeLegs,decodeRoute,AC,fplEq,acReg,POHS,isPoh,lgIfrFill,lgTypeLock,lgNightMin,lgCheck,lgCheckHtml,mfrOnly,normLog,atisParse,atisFor,atisLab,loadAtis,decKey,routeItem15,fplCoord,fplRoute,hull,thin,grow,cuts,pIn,asAvoid,asFt,vfrPath,findRoute,regionModel,rSamples,rwxUrl,rwxParse,rwxKey,rwxCur,rAt,rwxWind,rwxHints,rwxSvg,rwxHtml,cbEst,terrAt,sigHits,sigTxt,sigLvl,ptInPoly,metTime,windFor,routeSrcTxt,fWind,gcNM,distAuto,fDist,fAltd,wxKey,windyParse,windyBody,windyFetch,fzLevel,windyHints,windyHtml,windyInto,windAuto,aloftKey,autoRun,AUTO,fplBlock,fplFlat,fplArTxt,fplDo,arFpl,get WMODELS(){return WMODELS},lgClose,lgSync,lgStep,pilotNames,pilotSug,sugShow,lgCopyLast,apGet,apFromAf,acFind,fplPlace,get LGSHOW(){return LGSHOW},set LGSHOW(v){LGSHOW=v},lgChartData,drawLgChart,niceStep,get LGCH(){return LGCH},set LGCH(v){LGCH=v},ckAuto,ckDone,picIsMe,notify,notifyClose,isLP,lpLevel,lpList,lpDate,lgMatch,lgFltHtml,lgShow,regMatch,get LGS(){return LGS},set LGS(v){LGS=v},RGQ,regTableHtml,lgTableHtml,lgStatHtml,openItems,openCount,brfTitle,printBrf,printDone,ckList,ckOpen,get LAST(){return LAST},lgIcaoFix,afSearch,impDate,impClock,impDur,impRow,impBuild,impApply,lgKey,lgBackup,lgRestore,impLoad,get IMP(){return IMP},lgPrintHtml,lgOpen,lgRead,lgSave,lgDelete,renderLog,pilotCheck,clearSync(){clearTimeout(SYNC.timer);SYNC.dirty={}},deriveKey,encConn,decConn,signIn,pull,flushSync,markLocal,signOut,syncPick,pend,saveFlightAs,openFlight,deleteFlight,changePw,deleteAccount,renderAcc,rwyEnds,autoRwy,clean,acFind,render,sheetText};
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
 }
 </script>

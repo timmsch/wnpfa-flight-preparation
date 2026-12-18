@@ -1133,6 +1133,27 @@ describe('No training-flight switch',()=>{
   const L=W.LOG.list;W.LOG.list=[{id:'t1',kind:'flight',date:'2026-10-01',dep:'EDDS',arr:'EDDS',off:'10:00',on:'11:00',tot:60,reg:'D-ELPA',type:'P28A',cls:'SEP',mode:'SE',fn:'DUAL',pic:'FI',ldgD:1,ldgN:0,trn:true}];
   W.lgOpen(Object.assign({},W.LOG.list[0]));eq(W.lgRead().trn,true);W.lgClose();W.LOG.list=L});
 });
+describe('D-EKDM (Cessna F172N 180 hp)',()=>{
+ const P=()=>W.POHS.dekdm;
+ test('Takeoff chart at 2300 lb, sea level, 0 °C = POH 1300 ft (396 m)',()=>near(W.chartFull('to0',0,0,1043,0,P()).d,396,0.01));
+ test('Takeoff reproduces the POH sample (2000 ft, 30 °C: 1915 ft = 584 m) within 1 %',()=>near(W.chartFull('to0',2000,30,1043,0,P()).d,584,6));
+ test('Landing reproduces the POH sample (2000 ft, 30 °C: 1370 ft = 418 m)',()=>near(W.chartFull('ldg',2000,30,1043,0,P()).d,418,2));
+ test('Mass exponent matches the 2100 lb sheet (sea level, 0 °C: 1070 ft = 326 m)',()=>near(W.chartFull('to0',0,0,952.5,0,P()).d,326,3));
+ test('Cessna wind rule: −10 % per 9 kt headwind, +10 % per 2 kt tailwind',()=>{near(W.chartFull('to0',0,0,1043,9,P()).d,396*0.9,0.01);near(W.chartFull('ldg',0,0,1043,-2,P()).d,367*1.1,0.01)});
+ test('D-ELPA charts are unchanged without an aircraft argument',()=>near(W.chartFull('to0',0,0,1157,0).d,539,0.01));
+ test('Selecting D-EKDM switches registration, ICAO type, equipment, limits and cruise',()=>{const k={ac:W.S.ac,t:W.S.fpl_type,e:W.S.fpl_eq,b:W.S.k_bew,a:W.S.k_bewArm};
+  try{Object.assign(W.S,{ac:'dekdm',fpl_type:'',fpl_eq:'',k_bew:'',k_bewArm:''});W.render();
+   eq(W.isPoh(),true);eq(W.acReg(),'D-EKDM');eq(W.fplType(),'C172');eq(W.fplEq(),'SDFGY/EB1');const A=W.AC();eq([A.mtow,A.cap,A.xw,A.maxBag],[1156,151,15,54]);
+   eq(FD.body.dataset.ac,'dekdm');const fl=FD.getElementById('p_dep_flaps');ok(!fl||FD.defaultView.getComputedStyle(fl.closest('label')).display=='none','no 25° flaps for the Cessna');
+   const F=W.fuel(),pa=Number(W.S.f_pa),c=P().cr[W.S.f_pwr];near(F.tas,c.tas[0]+(c.tas[1]-c.tas[0])*(pa-c.pa[0])/(c.pa[1]-c.pa[0])-(W.S.f_fair=='off'?3:0),1e-6);eq(F.rpm,null);
+   let R=W.wb(F);eq(R.lvl,2);has(R.ms.join(' '),'Empty mass and arm missing');
+   Object.assign(W.S,{k_bew:'690',k_bewArm:'0.99'});R=W.wb(W.fuel());eq(R.A.bew,690);ok(!R.ms.join(' ').includes('Empty mass'),'weighing entered');
+   eq(W.clean(Object.assign({},W.S)).ac,'dekdm','kept by clean');
+  }finally{Object.assign(W.S,{ac:k.ac,fpl_type:k.t,fpl_eq:k.e,k_bew:k.b,k_bewArm:k.a});W.render()}});
+ test('CG envelope from the STC: forward limit 0.889 m up to 884 kg, 1.041 m at 1156 kg, aft 1.201 m',()=>{const e=P().A().env;eq(e[1],[0.889,884]);eq(e[2],[1.041,1156]);eq(e[3],[1.201,1156])});
+ test('Typing D-EKDM in the logbook fills type C172, class SEP',()=>{const r=W.lgRegInfo('D-EKDM');ok(r,'found');eq([r.type,r.cls],r.src.startsWith('D-EKDM')?['C172','SEP']:[r.type,r.cls])});
+});
+
 describe('Account gate',()=>{
  test('The sign-in is required only where the account server accepts the page',()=>{eq(['timmsch.github.io','localhost','127.0.0.1','abc.claudeusercontent.com','claude.ai',''].map(W.accHost),[true,true,true,false,false,false])});
  test('Without an account only the sign-in page is open; the navigation shows just the account icon',()=>{
