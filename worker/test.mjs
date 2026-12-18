@@ -342,5 +342,29 @@ await T('AID: Retry-After is honoured, a rejected key or IP ban stops further re
   assert.equal(j.resources.length, 2); assert.deepEqual(j.findings, []); assert.match(j.warn, /fault book/);
 });
 
+await T('AID: 400 is not retried, unreadable answers and network errors pause with doubling waits, logs never contain the key, success clears the pause', async () => {
+  const { aid } = await import('./proxy.js'), body = { base: 'https://aid.example/z', key: 'SECRET-KEY-123' }, logs = [], cl = console.log;
+  console.log = (...a) => logs.push(a.join(' '));
+  try {
+    let env = { ACCOUNTS: memKV() };
+    mock(() => J({ error: { code: 'INVALID_PARAMETERS', message: 'limit must be 1..500', details: [{ field: 'limit' }] } }, 400));
+    await assert.rejects(aid(body, env), e => e.status == 400 && /INVALID_PARAMETERS: limit must be 1\.\.500/.test(e.message));
+    await assert.rejects(aid(body, env)); assert.equal(calls.length, 1, 'no blind retry after 400');
+    env = { ACCOUNTS: memKV() };
+    mock(() => new Response('<html>oops</html>', { status: 200 }));
+    await assert.rejects(aid(body, env), e => e.status == 502 && /could not be read/.test(e.message));
+    const h = Object.keys(Object.fromEntries(env.ACCOUNTS.m)).find(k => k.startsWith('aidb:'));
+    let b = JSON.parse(env.ACCOUNTS.m.get(h).v); assert.equal(b.n, 1); assert.ok(b.until - Date.now() > 590e3 && b.until - Date.now() <= 600e3);
+    b.until = 0; await env.ACCOUNTS.put(h, JSON.stringify(b));
+    mock(() => { throw new TypeError('fetch failed'); });
+    await assert.rejects(aid(body, env), e => e.status == 504 && /could not be reached/.test(e.message));
+    b = JSON.parse(env.ACCOUNTS.m.get(h).v); assert.equal(b.n, 2); assert.ok(b.until - Date.now() > 1190e3, 'second failure waits 20 min');
+    b.until = 0; await env.ACCOUNTS.put(h, JSON.stringify(b)); aidMock();
+    const j = await aid(body, env); assert.equal(j.resources.length, 2); assert.equal(env.ACCOUNTS.m.has(h), false, 'pause cleared');
+    assert.ok(logs.length >= 3); assert.ok(logs.every(l => !l.includes('SECRET-KEY-123')), 'no key in logs');
+    assert.equal(calls[0].init.headers.accept, 'application/json'); assert.ok(calls[0].init.signal, 'request has a timeout');
+  } finally { console.log = cl; }
+});
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

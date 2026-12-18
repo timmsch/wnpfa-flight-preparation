@@ -450,27 +450,35 @@ export function aidBase(u) {
   return x.origin + p;
 }
 /* AID errors are {error:{code,message,details}}. After an error the worker stops asking AID for this key
-   for a while (Retry-After for 429/503, a day for a rejected or blocked key, a week for an IP ban),
-   so a broken key or a busy server never turns into repeated requests that AID would ban. */
-const AID_WAIT = { 429: 600, 503: 300, 401: 86400, 403: 86400, 500: 600 };
+   for a while, so a broken key or a busy server never turns into repeated requests that AID would ban:
+   400 a day (client-side problem, no blind retry), 401/403 a day, IP ban a week, 429/503 the Retry-After time,
+   500/502/network/timeout/unreadable answers 10 min doubling with each failure in a row (at most a day).
+   Events are logged with status, code and wait time, never with the key. */
+const AID_WAIT = { 400: 86400, 401: 86400, 403: 86400, 429: 600, 503: 300 };
+const AID_TIMEOUT = 15000;
+function aidErr(status, code, msg, wait) { const e = new HttpError(status, msg); e.code = code; e.wait = wait; e.transient = !(status == 400 || status == 403); return e; }
 async function aidGet(base, key, path) {
   const out = [];
   for (let off = 0, i = 0; i < 4; i++) {
-    const r = await fetch(base + path + '?limit=500&offset=' + off, { headers: { 'X-API-Key': key, 'User-Agent': AID_UA, accept: 'application/json' } });
+    let r;
+    try { r = await fetch(base + path + '?limit=500&offset=' + off, { headers: { 'X-API-Key': key, 'User-Agent': AID_UA, accept: 'application/json' }, signal: AbortSignal.timeout(AID_TIMEOUT) }); }
+    catch (x) { throw aidErr(504, 'NETWORK', x && x.name == 'TimeoutError' ? 'AID did not answer within 15 s.' : 'AID could not be reached.', 0); }
     if (!r.ok) {
       const j = await r.json().catch(() => ({})), er = (j && j.error) || {}, code = String(er.code || ''), ra = parseInt(r.headers.get('retry-after') || '', 10);
-      const e = new HttpError(r.status == 429 ? 429 : r.status == 401 || r.status == 403 ? 403 : 502,
-        code == 'IP_BANNED' ? 'AID has banned this server\'s IP address. Contact info@aircraft-info.de.'
+      const msg = code == 'IP_BANNED' ? 'AID has banned this server\'s IP address. Contact info@aircraft-info.de.'
         : code == 'KEY_DEACTIVATED' ? 'The AID API key is deactivated.'
-        : code == 'ROUTE_NOT_ALLOWED' || code == 'ACCESS_DENIED' ? 'The AID API key is not allowed to read ' + path + '.'
+        : code == 'ROUTE_NOT_ALLOWED' || r.status == 403 && code == 'ACCESS_DENIED' ? 'The AID API key is not allowed to read ' + path + '.'
         : r.status == 401 || r.status == 403 ? 'AID rejected the API key.'
+        : r.status == 400 ? 'AID refused the request (' + (code || 'HTTP 400') + (er.message ? ': ' + String(er.message).slice(0, 200) : '') + ').'
         : r.status == 429 ? 'AID request limit reached.'
         : r.status == 503 ? 'AID is in maintenance.'
-        : 'AID answered HTTP ' + r.status + '.');
-      e.code = code; e.wait = code == 'IP_BANNED' ? 7 * 86400 : ra > 0 ? Math.min(ra, 86400) : AID_WAIT[r.status] || AID_WAIT[500];
-      throw e;
+        : 'AID answered HTTP ' + r.status + (code ? ' (' + code + ')' : '') + '.';
+      throw aidErr(r.status == 429 ? 429 : r.status == 400 ? 400 : r.status == 401 || r.status == 403 ? 403 : 502, code, msg,
+        code == 'IP_BANNED' ? 7 * 86400 : ra > 0 ? Math.min(ra, 86400) : AID_WAIT[r.status] || 0);
     }
-    const j = await r.json().catch(() => ({})), d = Array.isArray(j.data) ? j.data : [];
+    const j = await r.json().catch(() => null);
+    if (!j || !Array.isArray(j.data)) throw aidErr(502, 'BAD_RESPONSE', 'AID sent an answer that could not be read.', 0);
+    const d = j.data;
     out.push(...d); off += d.length;
     if (!d.length || !j.meta || off >= +j.meta.total) break;
   }
@@ -498,10 +506,14 @@ export async function aid(body, env) {
       resources: res.map(r => ({ reg: String(r.callsign || ''), type: String(r.resource_type || ''), status: String(r.status || '').toLowerCase(), until: String(r.status_until || ''), hours: num(r.current_hours), next: num(r.next_check_at_hours) })),
       findings: fnd.filter(f => AID_OPEN.includes(String(f.status || '').toLowerCase())).map(f => ({ id: f.id, reg: String(f.callsign || ''), txt: String(f.incident || ''), at: String(f.reported_at || ''), status: String(f.status || '').toLowerCase(), rmk: String(f.remarks || ''), att: +f.no_of_attachments || 0 })) };
     if (warn) out.warn = warn;
-    if (store) await store.put(ck, JSON.stringify(out), { expirationTtl: 86400 });
+    if (store) { await store.put(ck, JSON.stringify(out), { expirationTtl: 86400 }); if (blk) await store.delete(bk); }
     return out;
   } catch (e) {
-    if (store && e.wait) await store.put(bk, JSON.stringify({ until: Date.now() + e.wait * 1000, msg: e.message, status: e.status }), { expirationTtl: Math.max(60, e.wait) });
+    if (e.code !== undefined) {
+      const n = (blk && blk.n || 0) + 1, wait = e.wait || Math.min(86400, 600 * 2 ** (n - 1));
+      console.log(JSON.stringify({ aid: new URL(base).host, status: e.status, code: e.code, wait, n }));
+      if (store) await store.put(bk, JSON.stringify({ until: Date.now() + wait * 1000, msg: e.message, status: e.status, n }), { expirationTtl: 86400 * 8 });
+    }
     if (old) return { ...old, cached: true, stale: e.message };
     throw e;
   }
