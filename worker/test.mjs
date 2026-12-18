@@ -367,5 +367,34 @@ await T('AID: 400 is not retried, unreadable answers and network errors pause wi
   } finally { console.log = cl; }
 });
 
+const PHOTO = 'iVBORw0KGgo=';
+const phAnswer = (flights, extra = {}) => J({ stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify({ flights, note: '' }) }], ...extra });
+await T('Photo import: signed-in only, sends images with schema to Claude, returns cleaned flights', async () => {
+  const env = { ...AENV(), ANTHROPIC_KEY: 'sk-test' }, { token } = await reg(env);
+  mock(() => phAnswer([{ date: '2024-05-01', dep: 'EDNY', arr: 'EDTY', off: '09:10', on: '10:05', tot: '0:55', reg: 'D-ELPA', type: 'P28A', picName: 'SELF', ldgD: '1', ldgN: '', unsure: ['on', 'bogus'], extra: 'x' }]));
+  assert.equal((await A(env, '/photolog', 'POST', { images: [{ type: 'image/jpeg', data: PHOTO }] })).status, 401);
+  const r = await A(env, '/photolog', 'POST', { images: [{ type: 'image/jpeg', data: PHOTO }], year: 2024 }, token), j = await r.json();
+  assert.equal(r.status, 200);
+  const c = calls.find(x => /anthropic/.test(x.u)), b = JSON.parse(c.init.body);
+  assert.equal(c.u, 'https://api.anthropic.com/v1/messages'); assert.equal(c.init.headers['x-api-key'], 'sk-test');
+  assert.equal(b.model, 'claude-opus-5-5'); assert.equal(b.output_config.format.type, 'json_schema'); assert.equal(b.fallbacks, 'default');
+  assert.equal(b.messages[0].content[0].type, 'image'); assert.equal(b.messages[0].content[0].source.data, PHOTO); assert.match(b.messages[0].content[1].text, /2024/);
+  assert.equal(j.flights.length, 1); assert.equal(j.flights[0].dep, 'EDNY'); assert.equal(j.flights[0].ldgN, ''); assert.deepEqual(j.flights[0].unsure, ['on']); assert.equal(j.flights[0].extra, undefined);
+});
+await T('Photo import: refuses bad input, missing key, refusals and the daily limit', async () => {
+  const env = { ...AENV(), ANTHROPIC_KEY: 'sk-test' }, { token } = await reg(env), P = b => A(env, '/photolog', 'POST', b, token);
+  mock(() => phAnswer([]));
+  assert.equal((await P({ images: [] })).status, 400);
+  assert.equal((await P({ images: [{ type: 'application/pdf', data: PHOTO }] })).status, 400);
+  assert.equal((await P({ images: Array(5).fill({ type: 'image/jpeg', data: PHOTO }) })).status, 400);
+  const e2 = AENV(), t2 = (await reg(e2)).token;
+  assert.equal((await A(e2, '/photolog', 'POST', { images: [{ type: 'image/jpeg', data: PHOTO }] }, t2)).status, 503);
+  mock(() => J({ stop_reason: 'refusal', content: [] }));
+  assert.equal((await P({ images: [{ type: 'image/jpeg', data: PHOTO }] })).status, 422);
+  mock(() => phAnswer([]));
+  for (let i = 0; i < 14; i++) await P({ images: Array(4).fill({ type: 'image/jpeg', data: PHOTO }) });
+  assert.equal((await P({ images: Array(4).fill({ type: 'image/jpeg', data: PHOTO }) })).status, 429);
+});
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

@@ -19,6 +19,10 @@ those three services. Winds aloft come from Open-Meteo directly and need no prox
 4a. **openAIP key (VFR routes and the airspace map, for every account)**: create a free API
    client at openaip.net. In the worker: Settings → Variables and Secrets → Add, type Secret:
    `OPENAIP_KEY`. The key never reaches the browser; map tiles come through `/tiles/`.
+   Optional, for the logbook import from photos: an Anthropic API key from console.anthropic.com
+   as Secret `ANTHROPIC_KEY`. `/photolog` (signed-in users only) sends the photos to the Claude API
+   and returns the flights it reads; at most 4 photos per request and 60 per user and day.
+   `PHOTO_MODEL` (plain text) changes the model, default `claude-opus-5-5`.
 5. **App address**: the worker answers only `https://timmsch.github.io`. For another
    address, add a variable `ALLOWED_ORIGINS` (comma-separated, without a path).
 6. **In the app**: Settings → Live data → Data proxy URL = the address from step 3.
