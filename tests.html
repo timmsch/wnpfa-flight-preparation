@@ -842,7 +842,10 @@ describe('Route finding and weather along the route',()=>{
  test('Vertical section and table render with terrain, freezing level and the profile',()=>{W.S.route=null;const R=W.routeCur(),F=W.fuel(),pts=W.rSamples(R).map(p=>Object.assign(p,{t:Date.parse('2026-12-09T10:00Z'),m:'icon_d2'}));
   const Wx={key:W.rwxKey(),at:Date.now(),pts:W.rwxParse(pts.map(()=>OM(['icon_d2','icon_eu','gfs_seamless'])),pts,['icon_d2','icon_eu','gfs_seamless']),terr:[[0,1276],[30,2500],[R.dist,1367]]};
   const svg=W.rwxSvg(Wx,R,F);has(svg,'<svg class="vsec"');has(svg,'polygon');has(svg,'stroke-dasharray="6 4"');W.S.rwx=Wx;ok(W.rwxCur(),'current');const h=W.rwxHtml(Wx,R,F);has(h,'ICON-D2');has(h,'Cloud L/M/H %');
-  const wa=W.windAuto();ok(wa&&wa.route,'route wind in the fuel plan');W.render();has(document.getElementById('app').contentDocument.getElementById('rwx').innerHTML,'vsec')});
+  const wa=W.windAuto();ok(wa&&wa.route,'route wind in the fuel plan');W.render();has(document.getElementById('app').contentDocument.getElementById('rwx').innerHTML,'vsec');
+  const D=document.getElementById('app').contentDocument,el=D.getElementById('rwx'),d=el.querySelector('details#rwxDet');ok(el.querySelector('svg.vsec'),'GRAMET graphic shown');ok(d&&d.querySelector('table'),'data table inside a details block');eq(d.open,false,'data folded');
+  ok(![...el.querySelectorAll('table')].some(x=>!d.contains(x)),'no table outside');has(d.querySelector('summary').textContent,'Data along the route');
+  d.open=true;d.dispatchEvent(new Event('toggle'));has(W.rwxHtml(Wx,R,F),'class="rwxdet" open','stays open when drawn again');d.open=false;d.dispatchEvent(new Event('toggle'));ok(!W.rwxHtml(Wx,R,F).includes('class="rwxdet" open'),'folded again')});
  test('SIGMETs: only those valid during the flight, low enough and touching the route',()=>{W.S.route=null;const R=W.routeCur(),F=W.fuel(),t0=Date.parse('2026-12-09T10:00Z')/1000;
   const sg=(o)=>Object.assign({fir:'EDGG',hazard:'TS',qual:'EMBD',from:t0-3600,to:t0+7200,base:0,top:30000,coords:[[48,9],[48,9.8],[48.4,9.8],[48.4,9]],raw:'EDGG SIGMET 1'},o);
   W.S.sig={key:'x',at:Date.now(),list:[sg(),sg({from:t0+20000,to:t0+30000}),sg({base:12000}),sg({coords:[[52,9],[52,10],[53,10]]}),sg({hazard:'TURB',qual:'MOD',coords:[[46,8],[46,8.5],[46.5,8.5]]})]};
