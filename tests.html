@@ -1173,7 +1173,10 @@ describe('Aircraft Info Desk (AID)',()=>{
   ok(D.getElementById('c_aidUrl')&&D.getElementById('c_aidKey').type=='password','settings fields')});
 });
 describe('Aircraft picker labels',()=>{
- test('Picker shows registration and type only',()=>{const o=[...FD.getElementById('ac').options].map(x=>x.textContent);eq(o.slice(0,2).join('|'),'D-ELPA · PA-28-181|D-EKDM · C172N');ok(!o.some(x=>/POH|180 hp/.test(x)),'no POH or hp');});
+ test('autorouter aircraft show registration and ICAO type',()=>{const A=W.arac(),k=A.rows;try{A.rows=[{id:7,callsign:'DEABC',icaotypename:'c182',manufacturer:'Cessna',model:'182T'},{id:8,callsign:'DEXYZ',manufacturer:'Piper',model:'PA-28'}];W.acOpts();
+  const o=[...FD.getElementById('ac').options].map(x=>x.textContent);ok(o.includes('D-EABC · C182'),o.join('|'));ok(o.includes('D-EXYZ'),'no type when autorouter gives none');ok(!o.some(x=>/Cessna|Piper/.test(x)),'no manufacturer');
+ }finally{A.rows=k;W.acOpts()}});
+ test('Picker shows registration and ICAO type only',()=>{const o=[...FD.getElementById('ac').options].map(x=>x.textContent);eq(o.slice(0,2).join('|'),'D-ELPA · P28A|D-EKDM · C172');ok(!o.some(x=>/POH|180 hp/.test(x)),'no POH or hp');});
 });
 describe('Account gate',()=>{
  test('The sign-in is required only where the account server accepts the page',()=>{eq(['timmsch.github.io','localhost','127.0.0.1','abc.claudeusercontent.com','claude.ai',''].map(W.accHost),[true,true,true,false,false,false])});
