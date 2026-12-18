@@ -364,8 +364,6 @@ body.scr:not(.lgb):not(.set):not(.acc):not(.locked):not(.modal) .topfab{opacity:
  </div>
  <div class="grid" style="margin-top:16px">
   <div class="card"><h3>Airworthiness and equipment</h3><ul class="chk" id="chkA"></ul></div>
-  <div class="card only-dekdm"><h3>D-EKDM weighing report</h3><p class="sum">Basic empty mass and its arm from the current weighing report (after the 2024 avionics upgrade). Arm from the firewall datum in metres (inches × 0.0254).</p>
-   <div class="fr"><label class="f"><span>Empty mass kg</span><input id="k_bew" data-k="k_bew" inputmode="decimal"></label><label class="f"><span>Empty-mass arm m</span><input id="k_bewArm" data-k="k_bewArm" inputmode="decimal"></label></div></div>
   <div class="card" id="aidCard"><h3>Aircraft Info Desk</h3><div id="aidBox"></div></div>
   <div class="card own"><h3>Aircraft data</h3><p class="sum">From the weighing report and flight manual of your aircraft, or from your autorouter account (loaded each time you open the briefing): registration, ICAO type, equipment, PBN and item 18/19 entries, masses, arms, CG envelope, fuel, cruise table and takeoff/landing distances.</p><p class="sum" id="arAcNote"></p><div class="fr" id="acFields"></div>
    <label class="f"><span>CG limits (arm m, mass kg; separate points with ;)</span><input id="o_env" data-k="o_env"></label></div>
@@ -536,7 +534,7 @@ const CR={75:{pa:[0,8000],tas:[121,129],rpm:[2530,2640],gph:13.5},65:{pa:[0,1000
 /* ---- D-EKDM (Reims Cessna F172N S/N 1879, Lycoming O-360-A4M 180 hp per Penn Yan STC SA703GL; POH 172N 1979 and Penn Yan AFMS) ----
  MTOM 2550 lb, CG 35.0–47.3 in at 1950 lb and 41.0–47.3 in at 2550 lb (STC), datum firewall; loading arms POH Section 6 (front 37 in, rear 73 in,
  baggage area 1 95 in, fuel 48 in), 40 US gal usable (standard tanks), max demonstrated crosswind 15 kt. The empty mass comes from the weighing report (entered by the pilot). */
-const DEKDM={name:'D-EKDM',type:'Cessna F172N 180 hp',bew:0,bewArm:0,front:0.940,rear:1.854,bag:2.413,fuelArm:1.219,maxBag:54,mtow:1156,mlw:1156,ramp:1159,cap:151,dens:0.72,xw:15,
+const DEKDM={name:'D-EKDM',type:'Cessna F172N 180 hp',bew:728.0,bewArm:1.108,front:0.940,rear:1.854,bag:2.413,fuelArm:1.219,maxBag:54,mtow:1156,mlw:1156,ramp:1159,cap:151,dens:0.72,xw:15,
  env:[[0.889,680],[0.889,884],[1.041,1156],[1.201,1156],[1.201,680]]};
 /* POH Fig. 5-4 (2300 lb, short field, flaps up) and 5-10 (short field) over 50 ft, chord 0–40 °C in metres; mass exponent fitted to the 2100/1900 lb sheet */
 const CH_EKDM={
@@ -547,7 +545,7 @@ const CH_EKDM={
 const CR_EKDM={75:{pa:[2000,8000],tas:[116,122],gph:13.5},65:{pa:[2000,10000],tas:[109.3,116.9],gph:9.5},55:{pa:[2000,10000],tas:[101.4,108],gph:8.2}};
 const POHS={
  delpa:{A:()=>DELPA,ch:CH,cr:CR,ref:1157,wind:'piper',icao:'P28A',eq:'SDFGY/S',reg:'D-ELPA',opt:'D-ELPA · PA-28-181',toFlaps:true,ldg:'flaps 40°, 66 KIAS'},
- dekdm:{A:()=>Object.assign({},DEKDM,{bew:num(S.k_bew),bewArm:num(S.k_bewArm)}),ch:CH_EKDM,cr:CR_EKDM,ref:1043,wind:'cessna',icao:'C172',eq:'SDFGY/EB1',reg:'D-EKDM',opt:'D-EKDM · C172N',toFlaps:false,ldg:'flaps 30° (STC limit), 61 KIAS'}
+ dekdm:{A:()=>DEKDM,ch:CH_EKDM,cr:CR_EKDM,ref:1043,wind:'cessna',icao:'C172',eq:'SDFGY/EB1',reg:'D-EKDM',opt:'D-EKDM · C172N',toFlaps:false,ldg:'flaps 30° (STC limit), 61 KIAS'}
 };
 const isPoh=()=>!!POHS[S.ac],POH=()=>POHS[S.ac];
 const lin=(x,xs,ys)=>{const t=(x-xs[0])/(xs[1]-xs[0]);return ys[0]+(ys[1]-ys[0])*t};
@@ -563,7 +561,7 @@ function chartFull(k,pa,oat,mass,hw,P){
 }
 const AF=[['o_reg','Registration'],['o_bew','Empty mass kg'],['o_bewArm','Empty-mass arm m'],['o_front','Arm front seats m'],['o_rear','Arm rear seats m'],['o_bag','Arm baggage m'],['o_fuelArm','Arm fuel m'],['o_mtow','MTOM kg'],['o_mlw','Max landing mass kg'],['o_cap','Usable fuel L'],['o_dens','Fuel density kg/L'],['o_xw','Demonstrated crosswind kt'],['o_to','Takeoff 15 m at MSL ISA, m'],['o_ld','Landing 15 m at MSL ISA, m'],['o_vr','Vr kt'],['o_vref','Vref kt']];
 const SDEF={vfrCeil:1500,vfrVis:5000,nCeil:2500,nVis:8000,ifrAddH:0,ifrAddV:0,maxWind:25,maxGust:30,maxXw:15,maxTw:5,resDay:45,resNight:60,resIfr:45,cont:5,minLand:45,sfTo:1.33,sfLdg:1.43,rwyUse:80,flaps:'0',corr:10};
-const DEF=()=>({rules:'VFR',ac:'delpa',k_bew:'',k_bewArm:'',dep:'EDDS',dst:'EDNY',alt:'EDTY',etd:'2026-12-09T11:00',
+const DEF=()=>({rules:'VFR',ac:'delpa',dep:'EDDS',dst:'EDNY',alt:'EDTY',etd:'2026-12-09T11:00',
  m_dep:'METAR EDDS 090950Z 24012G22KT 9999 FEW030 SCT045 06/01 Q1015 NOSIG',
  t_dep:'TAF EDDS 090800Z 0909/1015 24012KT 9999 SCT035 TEMPO 0912/0918 25018G30KT 6000 -SHRA BKN020 BECMG 0920/0923 4000 BR BKN008',
  m_dst:'METAR EDNY 090950Z 23008KT 8000 BKN028 05/02 Q1016',
