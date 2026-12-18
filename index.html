@@ -416,7 +416,7 @@ body.scr:not(.lgb):not(.set):not(.acc):not(.locked):not(.modal) .topfab{opacity:
   <p><button id="aidf_read">Load flights from AID</button> <span class="sum" id="aidfMsg"></span></p>
   <div id="aidRes" class="phres"></div></div>
  <div class="card" id="lgPhC"><h3>Import from photos</h3>
-  <p class="sum" style="margin-top:0">Photograph pages of a paper logbook or a printed or on-screen flight list. The server reads the flights from the photos; you check and correct them below before they go into the logbook. Up to 4 photos at a time, one page each, flat and well lit. Needs sign-in.</p>
+  <p class="sum" style="margin-top:0">Photograph pages of a paper logbook or a printed or on-screen flight list. Your server reads the flights from the photos (free with Cloudflare Workers AI, or with Claude if an Anthropic key is set there); you check and correct them below before they go into the logbook. Up to 4 photos at a time, one page each, flat and well lit. Needs sign-in.</p>
   <div class="fr"><label class="f"><span>Photos</span><input type="file" id="ph_file" accept="image/*" multiple></label><label class="f"><span>Year of the pages (if not written)</span><input id="ph_year" inputmode="numeric" maxlength="4" autocomplete="off"></label></div>
   <p><button id="ph_read">Read photos</button> <span class="sum" id="phMsg"></span></p>
   <div id="phRes" class="phres"></div></div>
@@ -1815,7 +1815,7 @@ function phRender(){['phRes','aidRes'].forEach(id=>{if(!PH||PH.at!=id)$(id).inne
 async function phRead(){const fs=[...($('ph_file').files||[])],msg=$('phMsg');if(!fs.length){msg.textContent='Choose one or more photos first.';return}if(fs.length>4){msg.textContent='At most 4 photos at a time.';return}
  const b=$('ph_read');b.disabled=true;msg.textContent='Reading '+fs.length+' photo'+(fs.length>1?'s':'')+' … this takes up to a minute.';
  try{const images=await Promise.all(fs.map(phShrink)),y=$('ph_year').value.trim();const j=await api('/photolog','POST',{images,...(/^\d{4}$/.test(y)?{year:y}:{})});
-  phSet(j);msg.textContent=PH.rows.length?'':'No flights found on '+(fs.length>1?'these photos':'this photo')+'.'}
+  phSet(j);msg.textContent=PH?(j.engine=='workers-ai'?'Read with the free reader (Cloudflare Workers AI): check handwritten values carefully.':''):'No flights found on '+(fs.length>1?'these photos':'this photo')+'.'}
  catch(e){msg.textContent='Could not read the photos: '+String(e.message||e).replace(/\.+$/,'')+'.'}finally{b.disabled=false}}
 function phSet(j,at){const rows=(j&&Array.isArray(j.flights)?j.flights:[]).map(f=>{const r={};PHF.forEach(k=>{r[k]=String(f[k]||'')});r.unsure=Array.isArray(f.unsure)?f.unsure.slice():[];if(f.aid){r.aid=String(f.aid);if(!r.type){const g=lgRegInfo(r.reg);if(g&&g.type)r.type=g.type;else r.unsure.push('type')}}return r});
  PH=rows.length?{rows,use:rows.map(()=>true),note:String(j.note||''),at:at||'phRes'}:null;phRender()}

@@ -600,8 +600,34 @@ const PH_SCHEMA = { type: 'object', additionalProperties: false, required: ['fli
   note: { type: 'string', description: 'Short note about the photos, e.g. pages cut off or unreadable; empty if none.' },
   flights: { type: 'array', items: { type: 'object', additionalProperties: false, required: [...PH_FIELDS, 'unsure'],
     properties: Object.assign(Object.fromEntries(PH_FIELDS.map(k => [k, { type: 'string' }])), { unsure: { type: 'array', items: { type: 'string', enum: PH_FIELDS } } }) } } } };
+const phClean = list => (Array.isArray(list) ? list : []).map(f => { const o = {}; PH_FIELDS.forEach(k => { o[k] = String(f && f[k] != null ? f[k] : '').trim().slice(0, 200); }); o.unsure = (Array.isArray(f && f.unsure) ? f.unsure : []).filter(k => PH_FIELDS.includes(k)); return o; });
+/* free path: Cloudflare Workers AI (vision model, JSON schema), one photo per call; uses the account's free daily allowance */
+const WAI_MODEL = '@cf/meta/llama-4-scout-17b-16e-instruct';
+async function photoWai(imgs, ask, env) {
+  const flights = [], notes = [];
+  for (let i = 0; i < imgs.length; i++) {
+    const im = imgs[i];
+    let r;
+    try {
+      r = await env.AI.run(env.PHOTO_WAI_MODEL || WAI_MODEL, { max_tokens: 6000, temperature: 0,
+        response_format: { type: 'json_schema', json_schema: PH_SCHEMA },
+        messages: [{ role: 'system', content: PH_PROMPT }, { role: 'user', content: [{ type: 'text', text: imgs.length > 1 ? 'Copy every flight from this photo (photo ' + (i + 1) + ' of ' + imgs.length + ').' + ask.replace(/^[^.]*\./, '') : ask }, { type: 'image_url', image_url: { url: 'data:' + im.type + ';base64,' + im.data } }] }] });
+    } catch (e) {
+      const m = String(e && e.message || e);
+      console.log(JSON.stringify({ photo: 'workers-ai', err: m.slice(0, 200) }));
+      if (/neuron|limit|quota|4006|capacity/i.test(m)) throw new HttpError(429, 'The free daily allowance for reading photos is used up. Try again tomorrow (it resets at 00:00 UTC).');
+      throw new HttpError(502, 'The photo reader failed (' + m.slice(0, 160) + ').');
+    }
+    let out = r && r.response;
+    if (typeof out == 'string') { const t = out.replace(/^```(?:json)?\s*|\s*```$/g, '').trim(); try { out = JSON.parse(t); } catch (e) { const a = t.indexOf('{'), b = t.lastIndexOf('}'); try { out = JSON.parse(t.slice(a, b + 1)); } catch (x) { out = null; } } }
+    if (!out || typeof out != 'object') { notes.push('Photo ' + (i + 1) + ' could not be read.'); continue; }
+    flights.push(...phClean(out.flights));
+    if (out.note) notes.push(String(out.note));
+  }
+  return { flights, note: notes.join(' ').slice(0, 500), engine: 'workers-ai' };
+}
 export async function photoLog(body, env, who) {
-  if (!env.ANTHROPIC_KEY) throw new HttpError(503, 'Photo import is not set up on the server yet (ANTHROPIC_KEY is missing).');
+  if (!env.ANTHROPIC_KEY && !env.AI) throw new HttpError(503, 'Photo import is not set up on the server yet (no Workers AI binding and no ANTHROPIC_KEY).');
   const imgs = Array.isArray(body.images) ? body.images : [];
   if (!imgs.length) throw new HttpError(400, 'Choose at least one photo.');
   if (imgs.length > PH_MAX_IMG) throw new HttpError(400, 'At most ' + PH_MAX_IMG + ' photos at a time.');
@@ -617,6 +643,7 @@ export async function photoLog(body, env, who) {
   const used = store ? +(await store.get(ck) || 0) : 0;
   if (used + imgs.length > PH_DAY) throw new HttpError(429, 'Daily limit of ' + PH_DAY + ' photos reached. Try again tomorrow.');
   if (store) await store.put(ck, String(used + imgs.length), { expirationTtl: 2 * 86400 });
+  if (!env.ANTHROPIC_KEY) return { ...(await photoWai(imgs, content[content.length - 1].text, env)), left: PH_DAY - used - imgs.length };
   let r;
   try {
     r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', signal: AbortSignal.timeout(120e3),
@@ -634,8 +661,7 @@ export async function photoLog(body, env, who) {
   if (j.stop_reason == 'max_tokens') throw new HttpError(422, 'Too many flights in one go. Import fewer pages at a time.');
   const txt = (j.content || []).filter(b => b.type == 'text').map(b => b.text).join('');
   let out; try { out = JSON.parse(txt); } catch (e) { throw new HttpError(502, 'The photo reader gave no readable answer.'); }
-  const flights = (Array.isArray(out.flights) ? out.flights : []).map(f => { const o = {}; PH_FIELDS.forEach(k => { o[k] = String(f && f[k] != null ? f[k] : '').trim().slice(0, 200); }); o.unsure = (Array.isArray(f && f.unsure) ? f.unsure : []).filter(k => PH_FIELDS.includes(k)); return o; });
-  return { flights, note: String(out.note || '').slice(0, 500), left: PH_DAY - used - imgs.length };
+  return { flights: phClean(out.flights), note: String(out.note || '').slice(0, 500), left: PH_DAY - used - imgs.length, engine: 'claude' };
 }
 
 export default {
@@ -647,7 +673,7 @@ export default {
     if (req.method == 'OPTIONS') return new Response(null, { status: 204, headers: c.h });
     const url = new URL(req.url);
     try {
-      if (url.pathname == '/' && req.method == 'GET') return json({ ok: true, faa: !!(env.FAA_CLIENT_ID && env.FAA_CLIENT_SECRET), accounts: !!env.ACCOUNTS, openaip: !!env.OPENAIP_KEY, photo: !!env.ANTHROPIC_KEY }, 200, c.h);
+      if (url.pathname == '/' && req.method == 'GET') return json({ ok: true, faa: !!(env.FAA_CLIENT_ID && env.FAA_CLIENT_SECRET), accounts: !!env.ACCOUNTS, openaip: !!env.OPENAIP_KEY, photo: env.ANTHROPIC_KEY ? 'claude' : env.AI ? 'workers-ai' : '' }, 200, c.h);
       if (url.pathname == '/wx' && req.method == 'GET') return json(await wx(url.searchParams.get('ids')), 200, c.h);
       if (url.pathname == '/notams' && req.method == 'POST') {
         const body = await req.json().catch(() => { throw new HttpError(400, 'Body must be JSON.'); });

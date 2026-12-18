@@ -396,6 +396,20 @@ await T('Photo import: refuses bad input, missing key, refusals and the daily li
   assert.equal((await P({ images: Array(4).fill({ type: 'image/jpeg', data: PHOTO }) })).status, 429);
 });
 
+await T('Photo import without an Anthropic key: Workers AI reads each photo with the JSON schema, free allowance errors are clear', async () => {
+  const seen = [], AI = { run: async (m, inp) => { seen.push({ m, inp }); return seen.length == 1 ? { response: { flights: [{ date: '2024-05-01', dep: 'EDNY', arr: 'EDTY', tot: '0:55', unsure: [] }], note: '' } } : { response: '```json\n{"flights":[{"date":"2024-05-02","dep":"EDTY","arr":"EDNY","tot":"1:05","unsure":["tot"]}],"note":"blurred"}\n```' }; } };
+  const env = { ...AENV(), AI }, { token } = await reg(env);
+  mock(() => J({}, 500));
+  const j = await (await A(env, '/photolog', 'POST', { images: [{ type: 'image/jpeg', data: PHOTO }, { type: 'image/png', data: PHOTO }], year: 2024 }, token)).json();
+  assert.equal(calls.filter(c => /anthropic/.test(c.u)).length, 0, 'no paid API call');
+  assert.equal(seen.length, 2); assert.equal(seen[0].m, '@cf/meta/llama-4-scout-17b-16e-instruct'); assert.equal(seen[0].inp.response_format.type, 'json_schema');
+  const u = seen[1].inp.messages[1].content; assert.equal(u[1].image_url.url, 'data:image/png;base64,' + PHOTO); assert.match(u[0].text, /photo 2 of 2.*2024/);
+  assert.equal(j.engine, 'workers-ai'); assert.deepEqual(j.flights.map(f => f.date), ['2024-05-01', '2024-05-02']); assert.deepEqual(j.flights[1].unsure, ['tot']); assert.equal(j.note, 'blurred');
+  const env2 = { ...AENV(), AI: { run: async () => { throw new Error('4006: you have used up your daily free allocation of 10,000 neurons'); } } }, t2 = (await reg(env2)).token;
+  const r = await A(env2, '/photolog', 'POST', { images: [{ type: 'image/jpeg', data: PHOTO }] }, t2);
+  assert.equal(r.status, 429); assert.match((await r.json()).error, /free daily allowance/);
+});
+
 const AIDF = { data: [
   { id: '1', callsign: 'D-EKDM', flightDate: '2026-11-02', customerNoCrew1: '500', customerNoCrew2: '', customerNoInstructor: '', picOnBoard: 'crew1', departureLoc: 'EDDR', landingLoc: 'EDDR', blockOffTime: '09:25:00', blockOnTime: '10:50:00', blockTime: '01:25:00', ifrTime: '00:00', nightTime: '00:00', landings: 3, landingsNight: 0, flightType: 'Reiseflug', comment: '', lessons: [], licCheckFlight: false, licProficiencyCheck: false },
   { id: '2', callsign: 'D-EKDM', flightDate: '2026-11-03', customerNoCrew1: '777', customerNoCrew2: '', customerNoInstructor: '500', picOnBoard: 'instructor', departureLoc: 'EDDR', landingLoc: 'EDRZ', blockOffTime: '17:00:00', blockOnTime: '18:10:00', blockTime: '01:10:00', ifrTime: '00:00', nightTime: '00:40', landings: 2, landingsNight: 2, flightType: 'Schulung', comment: 'ok', lessons: [{ abbreviation: 'N1' }], licCheckFlight: false, licProficiencyCheck: false },
