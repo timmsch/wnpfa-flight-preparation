@@ -87,7 +87,7 @@ Everything lives in `index.html`: open it in a browser, no build step.
   role, names of the other crew looked up in AID; the same review table as the photo import; the AID flight id
   prevents importing a flight twice.
 - Logbook import from photos (Import / Export): pages of a paper logbook or a printed or on-screen list are read
-  on the server by Claude (worker route `/photolog`, secret `ANTHROPIC_KEY`); every line is shown for checking,
+  on the server (worker route `/photolog`): free with Cloudflare Workers AI (Llama 4 Scout, binding `AI`), or with Claude when the secret `ANTHROPIC_KEY` is set; every line is shown for checking,
   with hard-to-read fields in yellow, unreadable lines in red and duplicates greyed out, and is editable
   before the ticked lines are added. The lines go through the same parser as the CSV import.
 - Logbook import from other apps' CSV exports (PILOTLOG/mccPILOTLOG, ForeFlight, LogTen,
