@@ -462,7 +462,7 @@ async function aidGet(base, key, path) {
   const out = [];
   for (let off = 0, i = 0; i < 4; i++) {
     let r;
-    try { r = await fetch(base + path + '?limit=500&offset=' + off, { headers: { 'X-API-Key': key, 'User-Agent': AID_UA, accept: 'application/json' }, signal: AbortSignal.timeout(AID_TIMEOUT) }); }
+    try { r = await fetch(base + path + (path.includes('?') ? '&' : '?') + 'limit=500&offset=' + off, { headers: { 'X-API-Key': key, 'User-Agent': AID_UA, accept: 'application/json' }, signal: AbortSignal.timeout(AID_TIMEOUT) }); }
     catch (x) { throw aidErr(504, 'NETWORK', x && x.name == 'TimeoutError' ? 'AID did not answer within 15 s.' : 'AID could not be reached.', 0); }
     if (!r.ok) {
       const j = await r.json().catch(() => ({})), er = (j && j.error) || {}, code = String(er.code || ''), ra = parseInt(r.headers.get('retry-after') || '', 10);
@@ -518,6 +518,64 @@ export async function aid(body, env) {
     if (old) return { ...old, cached: true, stale: e.message };
     throw e;
   }
+}
+
+/* ---------- AID flights for the logbook: only the signed-in pilot's own flights (by customer number), names of the other crew only ---------- */
+const hhmm = v => { const m = String(v || '').match(/^(\d{1,3}):(\d{2})/); return m ? +m[1] + ':' + m[2] : ''; };
+const clk = v => { const m = String(v || '').match(/^(\d{1,2}):(\d{2})/); return m && +m[1] < 24 ? m[1].padStart(2, '0') + ':' + m[2] : ''; };
+async function aidUser(base, key, no) {
+  let r;
+  try { r = await fetch(base + '/basics/users/' + encodeURIComponent(no), { headers: { 'X-API-Key': key, 'User-Agent': AID_UA, accept: 'application/json' }, signal: AbortSignal.timeout(AID_TIMEOUT) }); }
+  catch (x) { return ''; }
+  if (!r.ok) return '';
+  const j = await r.json().catch(() => null), u = j && (j.data && !Array.isArray(j.data) ? j.data : j);
+  return u ? [u.firstName, u.lastName].map(x => String(x || '').trim()).filter(Boolean).join(' ') : '';
+}
+export async function aidFlights(body, env) {
+  const key = String(body.key || '').trim(), me = String(body.cust || '').trim();
+  if (!key) throw new HttpError(400, 'Enter the AID API key.');
+  if (!/^[A-Za-z0-9_-]{1,20}$/.test(me)) throw new HttpError(400, 'Enter your AID customer number under Settings → Live data.');
+  const from = String(body.from || ''), to = String(body.to || ''), d = /^\d{4}-\d{2}-\d{2}$/;
+  if (!d.test(from) || !d.test(to) || from > to) throw new HttpError(400, 'Choose a valid date range.');
+  if ((Date.parse(to) - Date.parse(from)) / 864e5 > 366) throw new HttpError(400, 'At most one year at a time.');
+  const base = aidBase(body.base), store = env.ACCOUNTS, h = await sha(base + '|' + key), bk = 'aidb:' + h;
+  const blk = store ? await store.get(bk, 'json') : null;
+  if (blk && blk.until > Date.now()) throw new HttpError(blk.status || 503, blk.msg + ' Next try after ' + new Date(blk.until).toISOString().slice(11, 16) + ' UTC.');
+  let all;
+  try { all = await aidGet(base, key, '/basics/flights?from_date=' + from + '&to_date=' + to); }
+  catch (e) {
+    if (e.code !== undefined) {
+      const n = (blk && blk.n || 0) + 1, wait = e.wait || Math.min(86400, 600 * 2 ** (n - 1));
+      console.log(JSON.stringify({ aid: new URL(base).host, route: 'flights', status: e.status, code: e.code, wait, n }));
+      if (store) await store.put(bk, JSON.stringify({ until: Date.now() + wait * 1000, msg: e.message, status: e.status, n }), { expirationTtl: 86400 * 8 });
+    }
+    throw e;
+  }
+  const mine = all.filter(f => [f.customerNoCrew1, f.customerNoCrew2, f.customerNoInstructor].map(x => String(x || '').trim()).includes(me));
+  /* names of the other crew: looked up once each (at most 15 per request), kept for 30 days */
+  const others = [...new Set(mine.flatMap(f => [f.customerNoCrew1, f.customerNoCrew2, f.customerNoInstructor].map(x => String(x || '').trim())).filter(x => x && x != me))];
+  const names = {}; let looked = 0;
+  for (const no of others) {
+    const nk = 'aidn:' + h + ':' + no, c = store ? await store.get(nk) : null;
+    if (c !== null) { names[no] = c; continue; }
+    if (looked >= 15) continue;
+    looked++; names[no] = await aidUser(base, key, no);
+    if (store) await store.put(nk, names[no], { expirationTtl: 30 * 86400 });
+  }
+  const nm = no => { no = String(no || '').trim(); return !no ? '' : no == me ? 'SELF' : names[no] || ('AID ' + no); };
+  const flights = mine.map(f => {
+    const c1 = String(f.customerNoCrew1 || '').trim(), c2 = String(f.customerNoCrew2 || '').trim(), fi = String(f.customerNoInstructor || '').trim(), picIsFi = f.picOnBoard == 'instructor' && fi;
+    const role = fi == me ? 'fi' : c1 == me ? 'c1' : 'c2';
+    const fn = role == 'fi' ? (picIsFi ? 'PIC INSTR' : '') : role == 'c1' ? (picIsFi ? 'DUAL' : 'PIC') : '';
+    const pic = picIsFi ? nm(fi) : nm(c1), crew = [c1, c2, fi].filter(x => x && x != me && nm(x) != pic).map(nm).join(', ');
+    const lt = Math.max(0, +f.landings || 0), ln = Math.min(lt, Math.max(0, +f.landingsNight || 0));
+    const rmk = [f.flightType, f.licProficiencyCheck ? 'Proficiency check' : f.licCheckFlight ? 'Check flight' : '', (f.lessons || []).map(l => l && l.abbreviation).filter(Boolean).join(' '), f.comment].map(x => String(x || '').trim()).filter(Boolean).join(' · ');
+    return { aid: String(f.id || ''), date: String(f.flightDate || ''), dep: String(f.departureLoc || ''), off: clk(f.blockOffTime), arr: String(f.landingLoc || ''), on: clk(f.blockOnTime),
+      reg: String(f.callsign || ''), tot: hhmm(f.blockTime), night: hhmm(f.nightTime), ifr: hhmm(f.ifrTime), ldgD: String(lt - ln), ldgN: String(ln), picName: pic, crew, fnRaw: fn, rmk: rmk.slice(0, 300),
+      unsure: fn ? [] : ['fnRaw'] };
+  });
+  if (store && blk) await store.delete(bk);
+  return { flights, total: all.length, skipped: looked >= 15 && others.length > looked ? others.length - looked : 0 };
 }
 
 /* ---------- Logbook photos: Claude reads flights from photos of logbook pages or printed lists ---------- */
@@ -599,6 +657,10 @@ export default {
       if (url.pathname == '/sigmet' && req.method == 'GET') return json(await sigmets(), 200, c.h);
       if (url.pathname == '/aircraft' && req.method == 'POST') return json(await aircraft(await req.json().catch(() => ({}))), 200, c.h);
       if (url.pathname == '/route' && req.method == 'POST') return json(await route(await req.json().catch(() => ({}))), 200, c.h);
+      if (url.pathname == '/aid/flights' && req.method == 'POST') {
+        if (env.ACCOUNTS) await session(req, env);
+        return json(await aidFlights(await req.json().catch(() => ({})), env), 200, c.h);
+      }
       if (url.pathname == '/aid' && req.method == 'POST') {
         if (env.ACCOUNTS) await session(req, env);
         return json(await aid(await req.json().catch(() => ({})), env), 200, c.h);

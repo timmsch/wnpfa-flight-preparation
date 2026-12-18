@@ -297,7 +297,7 @@ describe('Accounts',()=>{
  const setup=()=>{W.CONN={proxy:'https://p.example',arUser:'me@ar.de',arPass:'s3cr3t-autorouter',arToken:'',arExp:0};localStorage.removeItem('wnpfa-at');localStorage.removeItem('wnpfa-pend')};
  test('The live-data connection is encrypted with a key from the account password',async()=>{
   const k=await W.deriveKey('correct horse','a@b.de'),e=await W.encConn({proxy:'https://p',arUser:'me',arPass:'s3cr3t-autorouter'},k);
-  ok(!JSON.stringify(e).includes('s3cr3t'),'plaintext in ciphertext');eq(await W.decConn(e,k),{proxy:'https://p',arUser:'me',arPass:'s3cr3t-autorouter',windyKey:'',windyModel:'iconEu',aidUrl:'',aidKey:''});ok(!document.getElementById('app').contentDocument.getElementById('c_arAc'),'no aircraft ID field');
+  ok(!JSON.stringify(e).includes('s3cr3t'),'plaintext in ciphertext');eq(await W.decConn(e,k),{proxy:'https://p',arUser:'me',arPass:'s3cr3t-autorouter',windyKey:'',windyModel:'iconEu',aidUrl:'',aidKey:'',aidCust:''});ok(!document.getElementById('app').contentDocument.getElementById('c_arAc'),'no aircraft ID field');
   let bad=false;try{await W.decConn(e,await W.deriveKey('other password','a@b.de'))}catch(x){bad=true}ok(bad,'wrong key decrypted')});
  test('Create account: invite sent, session kept without the password, local data uploaded encrypted',async()=>{setup();
   const m=server({'POST /auth/register':()=>({token:'T1',email:'a@b.de',expires:Date.now()+1e9}),'GET /data':()=>({settings:null,flight:null,conn:null,at:{},flights:[]}),'PUT /data':()=>({ok:true})});
@@ -1329,16 +1329,28 @@ describe('Logbook import and backup',()=>{
   const R=W.phEval(W.ph().rows);eq(R[0].e.reg,'D-ELPA');eq([R[0].e.tot,R[0].e.off,R[0].e.on],[55,'09:10','10:05']);eq(R[1].dup,true);has(R[2].err,'date');has(R[3].w.join(' '),'total differs');
   const el=FD.getElementById('phRes');has(el.textContent,'Bottom of page 2 cut off');has(el.textContent,'already in the logbook');
   ok(el.querySelector('input[data-ph="0:on"]').closest('td').classList.contains('uns'),'unsure field marked');ok(el.querySelector('input[data-ph="2:date"]').closest('td').classList.contains('err'),'missing date marked');
-  eq(el.querySelector('input[data-phuse="1"]').disabled,true);has(FD.getElementById('ph_go').textContent,'Add 2 flights');
+  eq(el.querySelector('[data-phone="1"]').disabled,true);eq(el.querySelector('[data-phone="2"]').disabled,true);eq(el.querySelector('[data-phone="0"]').disabled,false);has(FD.getElementById('ph_go').textContent,'Add all 2 flights');
  });
  test('Photo import: corrections are re-checked, only ticked valid lines are added',()=>{
   W.LOG.list=[{id:'x1',kind:'flight',date:'2024-05-02',dep:'EDTY',arr:'EDNY',off:'11:00',on:'11:50',reg:'D-ELPA',tot:50,cls:'SEP',mode:'SE',fn:'PIC',pic:'SELF',ldgD:1,ldgN:0,night:0,ifr:0}];W.phRender();
   const el=()=>FD.getElementById('phRes'),set=(q,v)=>{const i=el().querySelector(q);i.value=v;i.dispatchEvent(new Event('change',{bubbles:true}))};
-  set('input[data-ph="2:date"]','2024-05-02');has(FD.getElementById('ph_go').textContent,'Add 3 flights');
+  set('input[data-ph="2:date"]','2024-05-02');has(FD.getElementById('ph_go').textContent,'Add all 3 flights');
   set('input[data-ph="0:on"]','10:06');ok(!el().querySelector('input[data-ph="0:on"]').closest('td').classList.contains('uns'),'corrected field no longer marked');
-  const c=el().querySelector('input[data-phuse="3"]');c.checked=false;c.dispatchEvent(new Event('change',{bubbles:true}));has(FD.getElementById('ph_go').textContent,'Add 2 flights');
-  FD.getElementById('ph_go').click();eq(W.LOG.list.length,3);const e=W.LOG.list.find(x=>x.date=='2024-05-01');eq([e.reg,e.on,e.tot,e.fn,e.ldgD],['D-ELPA','10:06',55,'PIC',1]);
+  el().querySelector('[data-phone="0"]').click();eq(W.LOG.list.length,2);has(FD.getElementById('phMsg').textContent,'1 flight added');eq(W.ph().rows.length,3);has(FD.getElementById('ph_go').textContent,'Add all 2 flights');
+  FD.getElementById('ph_go').click();eq(W.LOG.list.length,4);const e=W.LOG.list.find(x=>x.date=='2024-05-01');eq([e.reg,e.on,e.tot,e.fn,e.ldgD],['D-ELPA','10:06',55,'PIC',1]);
   eq(W.ph(),null);has(FD.getElementById('phMsg').textContent,'2 flights added');eq(el().innerHTML,'');
+ });
+ test('AID import: own flights go through the same review, type from known aircraft, AID id prevents a second import',()=>{
+  W.LOG.list=[];W.LOG.aircraft=[{id:'a1',reg:'D-EKDM',type:'C172',cls:'SEP',mode:'SE',mfr:'Cessna',rmk:''}];W.LOG.meta.self='SELF';delete W.LOG.meta.aidLast;
+  const F=(o)=>Object.assign({date:'2026-11-02',dep:'EDDR',off:'09:25',arr:'EDDR',on:'10:50',reg:'D-EKDM',tot:'1:25',night:'0:00',ifr:'0:00',ldgD:'3',ldgN:'0',picName:'SELF',crew:'',fnRaw:'PIC',rmk:'Reiseflug',unsure:[]},o);
+  W.phSet({flights:[F({aid:'1'}),F({aid:'2',date:'2026-11-03',off:'17:00',on:'18:10',tot:'1:10',night:'0:40',ldgD:'0',ldgN:'2',fnRaw:'PIC INSTR',crew:'Stu Dent',reg:'D-EXYZ'}),F({aid:'3',date:'2026-11-04',fnRaw:'',unsure:['fnRaw']})]},'aidRes');
+  const el=FD.getElementById('aidRes');eq(FD.getElementById('phRes').innerHTML,'');has(el.textContent,'3 lines loaded');has(el.textContent,'against AID');
+  eq(W.ph().rows[0].type,'C172');ok(W.ph().rows[1].unsure.includes('type'),'unknown type to check');ok(el.querySelector('input[data-ph="2:fnRaw"]').closest('td').classList.contains('uns'),'function to check');
+  const R=W.phEval(W.ph().rows);eq([R[1].e.fn,R[1].e.fi,R[1].e.night,R[1].e.ldgN],['PIC',true,40,2]);
+  FD.getElementById('ph_go').click();eq(W.LOG.list.length,3);eq(W.LOG.list.map(e=>e.aid).sort(),['1','2','3']);eq(W.LOG.meta.aidLast,'2026-11-04');has(FD.getElementById('aidfMsg').textContent,'3 flights added');
+  W.phSet({flights:[F({aid:'1',tot:'1:26'})]},'aidRes');eq(W.phEval(W.ph().rows)[0].dup,true);has(FD.getElementById('aidRes').textContent,'already in the logbook');W.phSet({flights:[]});
+  FD.getElementById('aidf_from').value='';FD.getElementById('aidf_to').value='';W.aidfDates();eq(FD.getElementById('aidf_from').value,'2026-11-05');
+  ok(FD.getElementById('c_aidCust'),'customer number in the settings');
  });
  test('JSON backup restores entries and empty settings, keeps existing data',()=>{
   W.LOG.list=[{id:'a',kind:'flight',date:'2026-10-03',dep:'EDDS',arr:'EDNY',off:'09:10',reg:'D-ELPA',tot:48}];W.LOG.meta.expSEP='2027-06-30';W.LOG.meta.bf={tot:'124:30'};
