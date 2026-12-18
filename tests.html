@@ -1329,15 +1329,15 @@ describe('Logbook import and backup',()=>{
   const R=W.phEval(W.ph().rows);eq(R[0].e.reg,'D-ELPA');eq([R[0].e.tot,R[0].e.off,R[0].e.on],[55,'09:10','10:05']);eq(R[1].dup,true);has(R[2].err,'date');has(R[3].w.join(' '),'total differs');
   const el=FD.getElementById('phRes');has(el.textContent,'Bottom of page 2 cut off');has(el.textContent,'already in the logbook');
   ok(el.querySelector('input[data-ph="0:on"]').closest('td').classList.contains('uns'),'unsure field marked');ok(el.querySelector('input[data-ph="2:date"]').closest('td').classList.contains('err'),'missing date marked');
-  eq(el.querySelector('input[data-phuse="1"]').disabled,true);has(FD.getElementById('ph_go').textContent,'Add 2 flights');
+  eq(el.querySelector('[data-phone="1"]').disabled,true);eq(el.querySelector('[data-phone="2"]').disabled,true);eq(el.querySelector('[data-phone="0"]').disabled,false);has(FD.getElementById('ph_go').textContent,'Add all 2 flights');
  });
  test('Photo import: corrections are re-checked, only ticked valid lines are added',()=>{
   W.LOG.list=[{id:'x1',kind:'flight',date:'2024-05-02',dep:'EDTY',arr:'EDNY',off:'11:00',on:'11:50',reg:'D-ELPA',tot:50,cls:'SEP',mode:'SE',fn:'PIC',pic:'SELF',ldgD:1,ldgN:0,night:0,ifr:0}];W.phRender();
   const el=()=>FD.getElementById('phRes'),set=(q,v)=>{const i=el().querySelector(q);i.value=v;i.dispatchEvent(new Event('change',{bubbles:true}))};
-  set('input[data-ph="2:date"]','2024-05-02');has(FD.getElementById('ph_go').textContent,'Add 3 flights');
+  set('input[data-ph="2:date"]','2024-05-02');has(FD.getElementById('ph_go').textContent,'Add all 3 flights');
   set('input[data-ph="0:on"]','10:06');ok(!el().querySelector('input[data-ph="0:on"]').closest('td').classList.contains('uns'),'corrected field no longer marked');
-  const c=el().querySelector('input[data-phuse="3"]');c.checked=false;c.dispatchEvent(new Event('change',{bubbles:true}));has(FD.getElementById('ph_go').textContent,'Add 2 flights');
-  FD.getElementById('ph_go').click();eq(W.LOG.list.length,3);const e=W.LOG.list.find(x=>x.date=='2024-05-01');eq([e.reg,e.on,e.tot,e.fn,e.ldgD],['D-ELPA','10:06',55,'PIC',1]);
+  el().querySelector('[data-phone="0"]').click();eq(W.LOG.list.length,2);has(FD.getElementById('phMsg').textContent,'1 flight added');eq(W.ph().rows.length,3);has(FD.getElementById('ph_go').textContent,'Add all 2 flights');
+  FD.getElementById('ph_go').click();eq(W.LOG.list.length,4);const e=W.LOG.list.find(x=>x.date=='2024-05-01');eq([e.reg,e.on,e.tot,e.fn,e.ldgD],['D-ELPA','10:06',55,'PIC',1]);
   eq(W.ph(),null);has(FD.getElementById('phMsg').textContent,'2 flights added');eq(el().innerHTML,'');
  });
  test('AID import: own flights go through the same review, type from known aircraft, AID id prevents a second import',()=>{
