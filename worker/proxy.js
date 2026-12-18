@@ -520,6 +520,66 @@ export async function aid(body, env) {
   }
 }
 
+/* ---------- Logbook photos: Claude reads flights from photos of logbook pages or printed lists ---------- */
+const PH_FIELDS = ['date', 'dep', 'off', 'arr', 'on', 'type', 'reg', 'tot', 'se', 'me', 'mp', 'night', 'ifr', 'picName', 'ldgD', 'ldgN', 'picTime', 'cop', 'dual', 'instr', 'crew', 'fnRaw', 'rmk', 'sim', 'fstdType', 'fstdTime'];
+const PH_MAX_IMG = 4, PH_MAX_B64 = 5.2e6, PH_DAY = 60;
+const PH_PROMPT = `You read pilot logbook pages and printed or on-screen flight lists from photos and copy every flight into JSON.
+Rules:
+- One object per flight line, in the order they appear. Copy what is written; do not invent values. Leave a field as "" when the line has no value for it.
+- Skip header lines, column titles, "total this page", "brought forward" and "total to date" lines.
+- date: YYYY-MM-DD. If a line repeats the previous date with ditto marks or leaves it out, use the date above. If only day and month are written, take the year from the page.
+- dep, arr: aerodrome codes as written (ICAO preferred).
+- off, on: block or take-off/landing times as HH:MM. They are UTC in EASA logbooks.
+- tot, se, me, mp, night, ifr, picTime, cop, dual, instr, fstdTime: durations as H:MM. Paper logbooks split hours and minutes into two columns: join them ("1" and "35" → "1:35"). Decimal hours stay decimal ("1.5").
+- picName: name of the pilot in command as written ("SELF" stays "SELF"). crew: other crew or student names.
+- fnRaw: pilot function if a column or remark says so (PIC, COP, DUAL, INSTR, PICUS).
+- ldgD, ldgN: day and night landings as whole numbers.
+- sim: "1" for a simulator (FSTD) session, then fstdType is the device and fstdTime its time.
+- rmk: remarks as written.
+- unsure: names of the fields of this line you could not read with confidence (smudged, ambiguous digits, cut off).
+Answer with the JSON only.`;
+const PH_SCHEMA = { type: 'object', additionalProperties: false, required: ['flights', 'note'], properties: {
+  note: { type: 'string', description: 'Short note about the photos, e.g. pages cut off or unreadable; empty if none.' },
+  flights: { type: 'array', items: { type: 'object', additionalProperties: false, required: [...PH_FIELDS, 'unsure'],
+    properties: Object.assign(Object.fromEntries(PH_FIELDS.map(k => [k, { type: 'string' }])), { unsure: { type: 'array', items: { type: 'string', enum: PH_FIELDS } } }) } } } };
+export async function photoLog(body, env, who) {
+  if (!env.ANTHROPIC_KEY) throw new HttpError(503, 'Photo import is not set up on the server yet (ANTHROPIC_KEY is missing).');
+  const imgs = Array.isArray(body.images) ? body.images : [];
+  if (!imgs.length) throw new HttpError(400, 'Choose at least one photo.');
+  if (imgs.length > PH_MAX_IMG) throw new HttpError(400, 'At most ' + PH_MAX_IMG + ' photos at a time.');
+  const content = [];
+  for (const im of imgs) {
+    const type = String(im && im.type || ''), data = String(im && im.data || '');
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(type) || !/^[A-Za-z0-9+/]+=*$/.test(data)) throw new HttpError(400, 'Photos must be JPEG, PNG or WebP.');
+    if (data.length > PH_MAX_B64) throw new HttpError(413, 'A photo is too large.');
+    content.push({ type: 'image', source: { type: 'base64', media_type: type, data } });
+  }
+  content.push({ type: 'text', text: 'Copy every flight from ' + (imgs.length > 1 ? 'these ' + imgs.length + ' photos' : 'this photo') + '.' + (body.year ? ' The logbook is from about ' + String(body.year).slice(0, 4) + '.' : '') });
+  const store = env.ACCOUNTS, day = new Date().toISOString().slice(0, 10), ck = 'phq:' + (who || 'anon') + ':' + day;
+  const used = store ? +(await store.get(ck) || 0) : 0;
+  if (used + imgs.length > PH_DAY) throw new HttpError(429, 'Daily limit of ' + PH_DAY + ' photos reached. Try again tomorrow.');
+  if (store) await store.put(ck, String(used + imgs.length), { expirationTtl: 2 * 86400 });
+  let r;
+  try {
+    r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', signal: AbortSignal.timeout(120e3),
+      headers: { 'content-type': 'application/json', 'x-api-key': env.ANTHROPIC_KEY, 'anthropic-version': '2026-10-21', 'anthropic-beta': 'server-side-fallback-2026-07-01' },
+      body: JSON.stringify({ model: env.PHOTO_MODEL || 'claude-opus-5-5', max_tokens: 16000, fallbacks: 'default',
+        output_config: { effort: 'medium', format: { type: 'json_schema', schema: PH_SCHEMA } },
+        system: PH_PROMPT, messages: [{ role: 'user', content }] }) });
+  } catch (e) { throw new HttpError(504, 'The photo reader did not answer in time. Try fewer photos at once.'); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    console.log(JSON.stringify({ photo: r.status, type: j.error && j.error.type }));
+    throw new HttpError(r.status == 429 || r.status == 529 ? 503 : 502, r.status == 429 || r.status == 529 ? 'The photo reader is busy. Try again in a minute.' : 'The photo reader failed (' + ((j.error && j.error.message) || 'HTTP ' + r.status) + ').');
+  }
+  if (j.stop_reason == 'refusal') throw new HttpError(422, 'The photo reader declined these photos.');
+  if (j.stop_reason == 'max_tokens') throw new HttpError(422, 'Too many flights in one go. Import fewer pages at a time.');
+  const txt = (j.content || []).filter(b => b.type == 'text').map(b => b.text).join('');
+  let out; try { out = JSON.parse(txt); } catch (e) { throw new HttpError(502, 'The photo reader gave no readable answer.'); }
+  const flights = (Array.isArray(out.flights) ? out.flights : []).map(f => { const o = {}; PH_FIELDS.forEach(k => { o[k] = String(f && f[k] != null ? f[k] : '').trim().slice(0, 200); }); o.unsure = (Array.isArray(f && f.unsure) ? f.unsure : []).filter(k => PH_FIELDS.includes(k)); return o; });
+  return { flights, note: String(out.note || '').slice(0, 500), left: PH_DAY - used - imgs.length };
+}
+
 export default {
   async fetch(req, env) {
     const tm = req.method == 'GET' && new URL(req.url).pathname.match(/^\/tiles\/(\d{1,2})\/(\d{1,6})\/(\d{1,6})\.png$/);
@@ -529,7 +589,7 @@ export default {
     if (req.method == 'OPTIONS') return new Response(null, { status: 204, headers: c.h });
     const url = new URL(req.url);
     try {
-      if (url.pathname == '/' && req.method == 'GET') return json({ ok: true, faa: !!(env.FAA_CLIENT_ID && env.FAA_CLIENT_SECRET), accounts: !!env.ACCOUNTS, openaip: !!env.OPENAIP_KEY }, 200, c.h);
+      if (url.pathname == '/' && req.method == 'GET') return json({ ok: true, faa: !!(env.FAA_CLIENT_ID && env.FAA_CLIENT_SECRET), accounts: !!env.ACCOUNTS, openaip: !!env.OPENAIP_KEY, photo: !!env.ANTHROPIC_KEY }, 200, c.h);
       if (url.pathname == '/wx' && req.method == 'GET') return json(await wx(url.searchParams.get('ids')), 200, c.h);
       if (url.pathname == '/notams' && req.method == 'POST') {
         const body = await req.json().catch(() => { throw new HttpError(400, 'Body must be JSON.'); });
@@ -542,6 +602,10 @@ export default {
       if (url.pathname == '/aid' && req.method == 'POST') {
         if (env.ACCOUNTS) await session(req, env);
         return json(await aid(await req.json().catch(() => ({})), env), 200, c.h);
+      }
+      if (url.pathname == '/photolog' && req.method == 'POST') {
+        const s = env.ACCOUNTS ? await session(req, env) : null;
+        return json(await photoLog(await req.json().catch(() => ({})), env, s && s.uid), 200, c.h);
       }
       if (url.pathname == '/fpl' && req.method == 'POST') {
         const body = await req.json().catch(() => { throw new HttpError(400, 'Body must be JSON.'); });

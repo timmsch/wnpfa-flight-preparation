@@ -1318,6 +1318,28 @@ describe('Logbook import and backup',()=>{
   const sel=r.querySelector('select[data-imp="dep"]');eq(sel.value,'-1');sel.value='1';sel.dispatchEvent(new Event('change',{bubbles:true}));
   const s2=FD.querySelector('select[data-imp="arr"]');s2.value='2';s2.dispatchEvent(new Event('change',{bubbles:true}));
   has(FD.getElementById('lgImpRes').textContent,'EDNY');FD.getElementById('imp_go').click();eq(W.LOG.list.length,1);eq([W.LOG.list[0].dep,W.LOG.list[0].arr,W.LOG.list[0].tot],['EDDS','EDNY',48]);has(FD.getElementById('impMsg').textContent,'1 entry imported')});
+ test('Photo import: lines read from photos go through the CSV parser and show what to check',()=>{
+  W.LOG.list=[{id:'x1',kind:'flight',date:'2024-05-02',dep:'EDTY',arr:'EDNY',off:'11:00',on:'11:50',reg:'D-ELPA',tot:50,cls:'SEP',mode:'SE',fn:'PIC',pic:'SELF',ldgD:1,ldgN:0,night:0,ifr:0}];W.LOG.meta.self='SELF';
+  const L=(o)=>Object.assign({date:'',dep:'',off:'',arr:'',on:'',type:'',reg:'',tot:'',picName:'',ldgD:'',ldgN:'',night:'',ifr:'',rmk:'',unsure:[]},o);
+  W.phSet({note:'Bottom of page 2 cut off',flights:[
+   L({date:'2024-05-01',dep:'EDNY',off:'09:10',arr:'EDTY',on:'10:05',type:'P28A',reg:'DELPA',tot:'0:55',picName:'SELF',ldgD:'1',unsure:['on']}),
+   L({date:'2024-05-02',dep:'EDTY',off:'11:00',arr:'EDNY',on:'11:50',type:'P28A',reg:'D-ELPA',tot:'0:50',picName:'SELF',ldgD:'1'}),
+   L({date:'',dep:'EDNY',arr:'EDNY',tot:'1:00'}),
+   L({date:'2024-05-03',dep:'EDNY',off:'08:00',arr:'EDNY',on:'09:30',reg:'D-ELPA',tot:'0:40',ldgD:'3'})]});
+  const R=W.phEval(W.ph().rows);eq(R[0].e.reg,'D-ELPA');eq([R[0].e.tot,R[0].e.off,R[0].e.on],[55,'09:10','10:05']);eq(R[1].dup,true);has(R[2].err,'date');has(R[3].w.join(' '),'total differs');
+  const el=FD.getElementById('phRes');has(el.textContent,'Bottom of page 2 cut off');has(el.textContent,'already in the logbook');
+  ok(el.querySelector('input[data-ph="0:on"]').closest('td').classList.contains('uns'),'unsure field marked');ok(el.querySelector('input[data-ph="2:date"]').closest('td').classList.contains('err'),'missing date marked');
+  eq(el.querySelector('input[data-phuse="1"]').disabled,true);has(FD.getElementById('ph_go').textContent,'Add 2 flights');
+ });
+ test('Photo import: corrections are re-checked, only ticked valid lines are added',()=>{
+  W.LOG.list=[{id:'x1',kind:'flight',date:'2024-05-02',dep:'EDTY',arr:'EDNY',off:'11:00',on:'11:50',reg:'D-ELPA',tot:50,cls:'SEP',mode:'SE',fn:'PIC',pic:'SELF',ldgD:1,ldgN:0,night:0,ifr:0}];W.phRender();
+  const el=()=>FD.getElementById('phRes'),set=(q,v)=>{const i=el().querySelector(q);i.value=v;i.dispatchEvent(new Event('change',{bubbles:true}))};
+  set('input[data-ph="2:date"]','2024-05-02');has(FD.getElementById('ph_go').textContent,'Add 3 flights');
+  set('input[data-ph="0:on"]','10:06');ok(!el().querySelector('input[data-ph="0:on"]').closest('td').classList.contains('uns'),'corrected field no longer marked');
+  const c=el().querySelector('input[data-phuse="3"]');c.checked=false;c.dispatchEvent(new Event('change',{bubbles:true}));has(FD.getElementById('ph_go').textContent,'Add 2 flights');
+  FD.getElementById('ph_go').click();eq(W.LOG.list.length,3);const e=W.LOG.list.find(x=>x.date=='2024-05-01');eq([e.reg,e.on,e.tot,e.fn,e.ldgD],['D-ELPA','10:06',55,'PIC',1]);
+  eq(W.ph(),null);has(FD.getElementById('phMsg').textContent,'2 flights added');eq(el().innerHTML,'');
+ });
  test('JSON backup restores entries and empty settings, keeps existing data',()=>{
   W.LOG.list=[{id:'a',kind:'flight',date:'2026-10-03',dep:'EDDS',arr:'EDNY',off:'09:10',reg:'D-ELPA',tot:48}];W.LOG.meta.expSEP='2027-06-30';W.LOG.meta.bf={tot:'124:30'};
   const b=W.lgBackup();W.LOG.list=[{id:'b',kind:'flight',date:'2026-12-01',dep:'EDDS',arr:'EDDS',off:'10:00',reg:'D-ELPA',tot:30}];W.LOG.meta.expSEP='';W.LOG.meta.bf={tot:'1:00'};
