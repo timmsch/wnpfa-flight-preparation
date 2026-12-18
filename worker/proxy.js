@@ -442,6 +442,7 @@ const json = (data, status, h) => new Response(JSON.stringify(data), { status, h
    for 10 minutes per key; if AID fails, the last answer (up to a day old) is returned marked stale. */
 const AID_UA = 'WNPFA-FlightPreparation/1.0';
 const AID_OPEN = ['pending', 'in progress', 'hold item'];
+const AID_NOT_AC = ['ROOM', 'CAR'];   /* bookable resources that are not aircraft or simulators */
 export function aidBase(u) {
   let x; try { x = new URL(String(u || '').trim()); } catch { throw new HttpError(400, 'Enter the AID server address.'); }
   if (x.protocol != 'https:') throw new HttpError(400, 'The AID server address must start with https://.');
@@ -503,7 +504,7 @@ export async function aid(body, env) {
     try { fnd = await aidGet(base, key, '/maintenance/findingsfromflight'); }
     catch (e) { if (e.code == 'ROUTE_NOT_ALLOWED' || e.code == 'ACCESS_DENIED') warn = 'This AID key may not read the fault book, so defects are not shown.'; else throw e; }
     const out = { at: Date.now(),
-      resources: res.map(r => ({ reg: String(r.callsign || ''), type: String(r.resource_type || ''), status: String(r.status || '').toLowerCase(), until: String(r.status_until || ''), hours: num(r.current_hours), next: num(r.next_check_at_hours) })),
+      resources: res.filter(r => !AID_NOT_AC.includes(String(r.resource_type || '').toUpperCase())).map(r => ({ reg: String(r.callsign || ''), type: String(r.resource_type || ''), status: String(r.status || '').toLowerCase(), until: String(r.status_until || ''), hours: num(r.current_hours), next: num(r.next_check_at_hours) })),
       findings: fnd.filter(f => AID_OPEN.includes(String(f.status || '').toLowerCase())).map(f => ({ id: f.id, reg: String(f.callsign || ''), txt: String(f.incident || ''), at: String(f.reported_at || ''), status: String(f.status || '').toLowerCase(), rmk: String(f.remarks || ''), att: +f.no_of_attachments || 0 })) };
     if (warn) out.warn = warn;
     if (store) { await store.put(ck, JSON.stringify(out), { expirationTtl: 86400 }); if (blk) await store.delete(bk); }

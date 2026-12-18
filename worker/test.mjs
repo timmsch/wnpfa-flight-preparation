@@ -285,7 +285,8 @@ await T('Aircraft: list with performance summary and full definition, token from
 
 /* ---------- Aircraft Info Desk ---------- */
 const AID_RES = { data: [{ callsign: 'D-EABC', resource_type: 'MOT', status: 'airworthy', status_until: '', current_hours: 1234.5, next_check_at_hours: 1300 },
-  { callsign: 'D-ELPA', resource_type: 'MOT', status: 'Grounded', status_until: 'until 20.12.', current_hours: '812.3', next_check_at_hours: null }], meta: { limit: 500, offset: 0, total: 2 } };
+  { callsign: 'D-ELPA', resource_type: 'MOT', status: 'Grounded', status_until: 'until 20.12.', current_hours: '812.3', next_check_at_hours: null },
+  { callsign: 'Theorie', resource_type: 'ROOM', status: 'airworthy', status_until: '', current_hours: 0, next_check_at_hours: 50 }], meta: { limit: 500, offset: 0, total: 3 } };
 const AID_FND = { data: [{ id: 1, callsign: 'D-EABC', incident: 'Oil leak observed near cowling', reported_at: '2026-01-15 09:00:00', status: 'pending', remarks: 'To be inspected by mechanic', no_of_attachments: 1, attachments: [] },
   { id: 2, callsign: 'D-EABC', incident: 'Old one', reported_at: '2025-01-15 09:00:00', status: 'done', remarks: '', no_of_attachments: 0, attachments: [] },
   { id: 3, callsign: 'D-ELPA', incident: 'Landing light u/s', reported_at: '2026-02-01 10:00:00', status: 'hold item', remarks: '', no_of_attachments: 0, attachments: [] }], meta: { limit: 500, offset: 0, total: 3 } };
