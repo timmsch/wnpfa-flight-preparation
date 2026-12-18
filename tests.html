@@ -1173,6 +1173,9 @@ describe('Aircraft Info Desk (AID)',()=>{
   W.CONN.aidUrl='';W.CONN.aidKey='';W.aidReset();W.render();ok(/Settings → Live data/.test(D.getElementById('aidBox').textContent),'hint without a key');
   ok(D.getElementById('c_aidUrl')&&D.getElementById('c_aidKey').type=='password','settings fields')});
 });
+describe('Aircraft picker labels',()=>{
+ test('Picker shows registration and type only',()=>{const o=[...FD.getElementById('ac').options].map(x=>x.textContent);eq(o.slice(0,2).join('|'),'D-ELPA · PA-28-181|D-EKDM · C172N');ok(!o.some(x=>/POH|180 hp/.test(x)),'no POH or hp');});
+});
 describe('Account gate',()=>{
  test('The sign-in is required only where the account server accepts the page',()=>{eq(['timmsch.github.io','localhost','127.0.0.1','abc.claudeusercontent.com','claude.ai',''].map(W.accHost),[true,true,true,false,false,false])});
  test('Without an account only the sign-in page is open; the navigation shows just the account icon',()=>{
