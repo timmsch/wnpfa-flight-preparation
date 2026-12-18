@@ -82,6 +82,10 @@ Everything lives in `index.html`: open it in a browser, no build step.
   recency (FCL.060(b)(2)); no SEP refresher training after a proficiency check, skill test, EBT
   assessment or assessment of competence (FCL.740.A(b)(1)). Pilots with roles (student, instructor, examiner,
   captain, first officer) and the time flown together or instructed.
+- Logbook import from Aircraft Info Desk (Import / Export): flights in a date range where the pilot's AID customer
+  number (Settings → Live data) is pilot, co-pilot or instructor (worker route `/aid/flights`); function from the crew
+  role, names of the other crew looked up in AID; the same review table as the photo import; the AID flight id
+  prevents importing a flight twice.
 - Logbook import from photos (Import / Export): pages of a paper logbook or a printed or on-screen list are read
   on the server by Claude (worker route `/photolog`, secret `ANTHROPIC_KEY`); every line is shown for checking,
   with hard-to-read fields in yellow, unreadable lines in red and duplicates greyed out, and is editable

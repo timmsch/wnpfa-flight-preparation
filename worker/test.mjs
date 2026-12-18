@@ -396,5 +396,31 @@ await T('Photo import: refuses bad input, missing key, refusals and the daily li
   assert.equal((await P({ images: Array(4).fill({ type: 'image/jpeg', data: PHOTO }) })).status, 429);
 });
 
+const AIDF = { data: [
+  { id: '1', callsign: 'D-EKDM', flightDate: '2026-11-02', customerNoCrew1: '500', customerNoCrew2: '', customerNoInstructor: '', picOnBoard: 'crew1', departureLoc: 'EDDR', landingLoc: 'EDDR', blockOffTime: '09:25:00', blockOnTime: '10:50:00', blockTime: '01:25:00', ifrTime: '00:00', nightTime: '00:00', landings: 3, landingsNight: 0, flightType: 'Reiseflug', comment: '', lessons: [], licCheckFlight: false, licProficiencyCheck: false },
+  { id: '2', callsign: 'D-EKDM', flightDate: '2026-11-03', customerNoCrew1: '777', customerNoCrew2: '', customerNoInstructor: '500', picOnBoard: 'instructor', departureLoc: 'EDDR', landingLoc: 'EDRZ', blockOffTime: '17:00:00', blockOnTime: '18:10:00', blockTime: '01:10:00', ifrTime: '00:00', nightTime: '00:40', landings: 2, landingsNight: 2, flightType: 'Schulung', comment: 'ok', lessons: [{ abbreviation: 'N1' }], licCheckFlight: false, licProficiencyCheck: false },
+  { id: '3', callsign: 'D-ECVK', flightDate: '2026-11-03', customerNoCrew1: '888', customerNoCrew2: '', customerNoInstructor: '', picOnBoard: 'crew1', departureLoc: 'EDDR', landingLoc: 'EDDR', blockOffTime: '12:00:00', blockOnTime: '12:30:00', blockTime: '00:30:00', landings: 1, landingsNight: 0 }],
+  meta: { limit: 500, offset: 0, total: 3 } };
+await T('AID flights: only own flights, function from the crew role, other crew by name, signed-in only', async () => {
+  const env = AENV(), { token } = await reg(env);
+  mock(u => /basics\/flights/.test(u) ? J(AIDF) : /basics\/users\/777/.test(u) ? J({ customerNo: '777', firstName: 'Stu', lastName: 'Dent', email: 'x@y', phoneMobile: '1' }) : J({}, 404));
+  const q = { base: 'https://aid.example/club', key: 'k1', cust: '500', from: '2026-11-01', to: '2026-11-30' };
+  assert.equal((await A(env, '/aid/flights', 'POST', q)).status, 401);
+  const j = await (await A(env, '/aid/flights', 'POST', q, token)).json();
+  assert.equal(calls[0].u, 'https://aid.example/club/api/public/v1/basics/flights?from_date=2026-11-01&to_date=2026-11-30&limit=500&offset=0');
+  assert.equal(j.flights.length, 2); assert.equal(j.total, 3);
+  const [a, b] = j.flights;
+  assert.deepEqual([a.date, a.dep, a.off, a.on, a.reg, a.tot, a.ldgD, a.ldgN, a.picName, a.fnRaw, a.crew], ['2026-11-02', 'EDDR', '09:25', '10:50', 'D-EKDM', '1:25', '3', '0', 'SELF', 'PIC', '']);
+  assert.deepEqual([b.picName, b.fnRaw, b.crew, b.night, b.ldgD, b.ldgN, b.rmk], ['SELF', 'PIC INSTR', 'Stu Dent', '0:40', '0', '2', 'Schulung · N1 · ok']);
+  assert.ok(!JSON.stringify(j).includes('x@y'), 'no contact data of others');
+  const n = calls.length; await A(env, '/aid/flights', 'POST', q, token); assert.equal(calls.filter(c => /users/.test(c.u)).length, 1, 'names cached'); assert.ok(calls.length > n);
+});
+await T('AID flights: checks customer number and date range', async () => {
+  const env = AENV(), { token } = await reg(env), P = b => A(env, '/aid/flights', 'POST', { base: 'https://aid.example/club', key: 'k1', cust: '500', from: '2026-01-01', to: '2026-01-31', ...b }, token);
+  mock(() => J(AIDF));
+  assert.equal((await P({ cust: '' })).status, 400); assert.equal((await P({ from: '2026-02-01' })).status, 400); assert.equal((await P({ from: '2024-01-01' })).status, 400);
+  assert.equal(calls.length, 0);
+});
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
