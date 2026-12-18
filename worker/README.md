@@ -83,6 +83,7 @@ API access. Then enter your autorouter e-mail and password in Settings → Live 
 | `POST /route` | Body `{action:'start'\|'poll'\|'stop'\|'close'\|'decode', autorouter, departure, destination, alternate?, eobt?, level?, aircraft?, id?, fpl?}` → autorouter IFR route finding (`{id}` or `{msgs}`); `decode` reads your own flight plan route with current navdata (`{pts, dist}`) |
 | `POST /aircraft` | Body `{action:'list'\|'get', autorouter, id?}` → the aircraft in your autorouter account (`{rows}`) or one full definition (`{aircraft}`) |
 | `POST /airspace` | Body `{bbox:[s,w,n,e]}` → openAIP airspaces `{airspaces:[{name,type,cls,lo,hi,poly}]}` (VFR route finding, key from the secret `OPENAIP_KEY`) |
+| `POST /aid` | Body `{base,key}` → Aircraft Info Desk `{at,resources:[{reg,type,status,until,hours,next}],findings:[open ones]}`; signed-in users only when `ACCOUNTS` is bound; cached 10 minutes per key (AID allows 100 requests per hour) |
 | `GET /tiles/z/x/y.png` | openAIP map tile (airspace layer) with `OPENAIP_KEY`; only for pages from `ALLOWED_ORIGINS` (Referer) |
 | `GET /sigmet` | International SIGMETs from aviationweather.gov |
 | `POST /auth/register`, `/auth/login`, `/auth/logout`, `/auth/password`, `/auth/delete` | Accounts |

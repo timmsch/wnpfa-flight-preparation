@@ -23,6 +23,8 @@
  *   GET  /tiles/z/x/y.png        openAIP map tile (airspace, airports, navaids) with OPENAIP_KEY; only for pages from ALLOWED_ORIGINS (Referer)
  *   POST /aircraft               {action:'list'|'get', autorouter, id?} → {rows} | {aircraft}  (the user's autorouter aircraft)
  *   GET  /sigmet                 → {sigmets:[{fir, hazard, qual, from, to, base, top, coords:[[lat,lon]], raw}]}  (Aviation Weather Center)
+ *   POST /aid                    body {base, key} → {at, resources:[{reg,type,status,until,hours,next}], findings:[{id,reg,txt,at,status,rmk,att}], cached?, stale?}
+ *                                Aircraft Info Desk status and open findings; signed-in users only when ACCOUNTS is bound; cached 10 min per key
  *   GET  /                       → {ok:true, faa:boolean, accounts:boolean}
  *   Accounts (Authorization: Bearer <session token> unless noted):
  *   POST /auth/register {email,password,invite} · POST /auth/login {email,password} → {token,email,expires}
@@ -434,6 +436,90 @@ function cors(req, env) {
 }
 const json = (data, status, h) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...h } });
 
+/* ---- Aircraft Info Desk (AID) public API: aircraft status and open findings (defects) ----
+   The browser sends its AID server address and API key (stored encrypted in the user's account).
+   AID allows 100 requests per hour per key and bans repeated overruns, so the answer is cached in KV
+   for 10 minutes per key; if AID fails, the last answer (up to a day old) is returned marked stale. */
+const AID_UA = 'WNPFA-FlightPreparation/1.0';
+const AID_OPEN = ['pending', 'in progress', 'hold item'];
+const AID_NOT_AC = ['ROOM', 'CAR'];   /* bookable resources that are not aircraft or simulators */
+export function aidBase(u) {
+  let x; try { x = new URL(String(u || '').trim()); } catch { throw new HttpError(400, 'Enter the AID server address.'); }
+  if (x.protocol != 'https:') throw new HttpError(400, 'The AID server address must start with https://.');
+  let p = x.pathname.replace(/\/+$/, '');
+  if (!/\/api\/public\/v1$/.test(p)) p += '/api/public/v1';
+  return x.origin + p;
+}
+/* AID errors are {error:{code,message,details}}. After an error the worker stops asking AID for this key
+   for a while, so a broken key or a busy server never turns into repeated requests that AID would ban:
+   400 a day (client-side problem, no blind retry), 401/403 a day, IP ban a week, 429/503 the Retry-After time,
+   500/502/network/timeout/unreadable answers 10 min doubling with each failure in a row (at most a day).
+   Events are logged with status, code and wait time, never with the key. */
+const AID_WAIT = { 400: 86400, 401: 86400, 403: 86400, 429: 600, 503: 300 };
+const AID_TIMEOUT = 15000;
+function aidErr(status, code, msg, wait) { const e = new HttpError(status, msg); e.code = code; e.wait = wait; e.transient = !(status == 400 || status == 403); return e; }
+async function aidGet(base, key, path) {
+  const out = [];
+  for (let off = 0, i = 0; i < 4; i++) {
+    let r;
+    try { r = await fetch(base + path + '?limit=500&offset=' + off, { headers: { 'X-API-Key': key, 'User-Agent': AID_UA, accept: 'application/json' }, signal: AbortSignal.timeout(AID_TIMEOUT) }); }
+    catch (x) { throw aidErr(504, 'NETWORK', x && x.name == 'TimeoutError' ? 'AID did not answer within 15 s.' : 'AID could not be reached.', 0); }
+    if (!r.ok) {
+      const j = await r.json().catch(() => ({})), er = (j && j.error) || {}, code = String(er.code || ''), ra = parseInt(r.headers.get('retry-after') || '', 10);
+      const msg = code == 'IP_BANNED' ? 'AID has banned this server\'s IP address. Contact info@aircraft-info.de.'
+        : code == 'KEY_DEACTIVATED' ? 'The AID API key is deactivated.'
+        : code == 'ROUTE_NOT_ALLOWED' || r.status == 403 && code == 'ACCESS_DENIED' ? 'The AID API key is not allowed to read ' + path + '.'
+        : r.status == 401 || r.status == 403 ? 'AID rejected the API key.'
+        : r.status == 400 ? 'AID refused the request (' + (code || 'HTTP 400') + (er.message ? ': ' + String(er.message).slice(0, 200) : '') + ').'
+        : r.status == 429 ? 'AID request limit reached.'
+        : r.status == 503 ? 'AID is in maintenance.'
+        : 'AID answered HTTP ' + r.status + (code ? ' (' + code + ')' : '') + '.';
+      throw aidErr(r.status == 429 ? 429 : r.status == 400 ? 400 : r.status == 401 || r.status == 403 ? 403 : 502, code, msg,
+        code == 'IP_BANNED' ? 7 * 86400 : ra > 0 ? Math.min(ra, 86400) : AID_WAIT[r.status] || 0);
+    }
+    const j = await r.json().catch(() => null);
+    if (!j || !Array.isArray(j.data)) throw aidErr(502, 'BAD_RESPONSE', 'AID sent an answer that could not be read.', 0);
+    const d = j.data;
+    out.push(...d); off += d.length;
+    if (!d.length || !j.meta || off >= +j.meta.total) break;
+  }
+  return out;
+}
+export async function aid(body, env) {
+  const key = String(body.key || '').trim();
+  if (!key) throw new HttpError(400, 'Enter the AID API key.');
+  const base = aidBase(body.base), store = env.ACCOUNTS, h = await sha(base + '|' + key), ck = 'aid:' + h, bk = 'aidb:' + h;
+  const old = store ? await store.get(ck, 'json') : null;
+  if (old && Date.now() - old.at < 600e3) return { ...old, cached: true };
+  const blk = store ? await store.get(bk, 'json') : null;
+  if (blk && blk.until > Date.now()) {
+    const msg = blk.msg + ' Next try after ' + new Date(blk.until).toISOString().slice(11, 16) + ' UTC.';
+    if (old) return { ...old, cached: true, stale: msg };
+    throw new HttpError(blk.status || 503, msg);
+  }
+  const num = v => v === null || v === undefined || v === '' || isNaN(+v) ? null : +v;
+  try {
+    const res = await aidGet(base, key, '/basics/resources');
+    let fnd = [], warn = '';
+    try { fnd = await aidGet(base, key, '/maintenance/findingsfromflight'); }
+    catch (e) { if (e.code == 'ROUTE_NOT_ALLOWED' || e.code == 'ACCESS_DENIED') warn = 'This AID key may not read the fault book, so defects are not shown.'; else throw e; }
+    const out = { at: Date.now(),
+      resources: res.filter(r => !AID_NOT_AC.includes(String(r.resource_type || '').toUpperCase())).map(r => ({ reg: String(r.callsign || ''), type: String(r.resource_type || ''), status: String(r.status || '').toLowerCase(), until: String(r.status_until || ''), hours: num(r.current_hours), next: num(r.next_check_at_hours) })),
+      findings: fnd.filter(f => AID_OPEN.includes(String(f.status || '').toLowerCase())).map(f => ({ id: f.id, reg: String(f.callsign || ''), txt: String(f.incident || ''), at: String(f.reported_at || ''), status: String(f.status || '').toLowerCase(), rmk: String(f.remarks || ''), att: +f.no_of_attachments || 0 })) };
+    if (warn) out.warn = warn;
+    if (store) { await store.put(ck, JSON.stringify(out), { expirationTtl: 86400 }); if (blk) await store.delete(bk); }
+    return out;
+  } catch (e) {
+    if (e.code !== undefined) {
+      const n = (blk && blk.n || 0) + 1, wait = e.wait || Math.min(86400, 600 * 2 ** (n - 1));
+      console.log(JSON.stringify({ aid: new URL(base).host, status: e.status, code: e.code, wait, n }));
+      if (store) await store.put(bk, JSON.stringify({ until: Date.now() + wait * 1000, msg: e.message, status: e.status, n }), { expirationTtl: 86400 * 8 });
+    }
+    if (old) return { ...old, cached: true, stale: e.message };
+    throw e;
+  }
+}
+
 export default {
   async fetch(req, env) {
     const tm = req.method == 'GET' && new URL(req.url).pathname.match(/^\/tiles\/(\d{1,2})\/(\d{1,6})\/(\d{1,6})\.png$/);
@@ -453,6 +539,10 @@ export default {
       if (url.pathname == '/sigmet' && req.method == 'GET') return json(await sigmets(), 200, c.h);
       if (url.pathname == '/aircraft' && req.method == 'POST') return json(await aircraft(await req.json().catch(() => ({}))), 200, c.h);
       if (url.pathname == '/route' && req.method == 'POST') return json(await route(await req.json().catch(() => ({}))), 200, c.h);
+      if (url.pathname == '/aid' && req.method == 'POST') {
+        if (env.ACCOUNTS) await session(req, env);
+        return json(await aid(await req.json().catch(() => ({})), env), 200, c.h);
+      }
       if (url.pathname == '/fpl' && req.method == 'POST') {
         const body = await req.json().catch(() => { throw new HttpError(400, 'Body must be JSON.'); });
         return json(await fpl(body), 200, c.h);
