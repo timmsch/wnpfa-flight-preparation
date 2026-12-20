@@ -610,6 +610,11 @@ describe('Logbook filters and editing',()=>{
  test('Flights button in a list opens the flights filtered',async()=>{seed();W.LOG.aircraft=[{id:'x',reg:'D-EFGH',type:'P28A',cls:'SEP',mode:'SE'}];W.RGQ.aircraft='';FD.defaultView.location.hash='#logbook/aircraft';W.route();W.renderLog();
   FD.getElementById('rgL_aircraft').querySelector('[data-lgshow]').click();await new Promise(r=>setTimeout(r,50));eq(W.LGS.reg,'D-EFGH');eq(FD.getElementById('lgTable').querySelectorAll('tbody tr').length,1);
   W.LGS={q:'',reg:'',pilot:'',af:''};FD.defaultView.location.hash=''});
+ test('Copy button in the aircraft list fills the form as a new aircraft without registration',()=>{seed();W.LOG.aircraft=[{id:'x',reg:'D-EFGH',type:'P28A',mfr:'Piper',cls:'SEP',mode:'SE',rmk:'club'}];W.RGQ.aircraft='';FD.defaultView.location.hash='#logbook/aircraft';W.route();W.renderLog();
+  const b=FD.getElementById('rgL_aircraft').querySelector('[data-rgcopy="aircraft|x"]');ok(b,'copy button');ok(!FD.getElementById('rgL_pilots').querySelector('[data-rgcopy]'),'only for aircraft');b.click();
+  eq(FD.getElementById('rg_aircraft_reg').value,'');eq(FD.getElementById('rg_aircraft_type').value,'P28A');eq(FD.getElementById('rg_aircraft_mfr').value,'Piper');has(FD.getElementById('rgM_aircraft').textContent,'Copy of D-EFGH');
+  FD.getElementById('rg_aircraft_reg').value='D-EFGJ';FD.querySelector('[data-rgsave="aircraft"]').click();W.notifyClose();eq(W.LOG.aircraft.length,2,'saved as a new aircraft');eq(W.LOG.aircraft.find(a=>a.id=='x').reg,'D-EFGH','original unchanged');
+  eq(W.LOG.aircraft.find(a=>a.reg=='D-EFGJ').type,'P28A');FD.defaultView.location.hash=''});
 });
 describe('Save confirmation and database idents',()=>{
  test('Saving shows a pop-up with a tick over a dimmed page, without a button; a click anywhere or Escape closes it',()=>{const N=FD.getElementById('ntf');W.notifyClose();
@@ -1374,6 +1379,17 @@ describe('Logbook (EASA FCL.050)',()=>{
  test('Print: pages with page total, total from previous pages (incl. brought forward) and total time',()=>{W.LOG.list=[F({date:day(3)}),F({date:day(2)}),F({date:day(1)})];W.LOG.meta.bf={tot:'10:00'};
   const h=W.lgPrintHtml(2),d=document.createElement('div');d.innerHTML=h;eq(d.querySelectorAll('.pg').length,2);
   const last=[...d.querySelectorAll('.pg')[1].querySelectorAll('tr.sum')].map(r=>r.children[4].textContent);eq(last,['1:00','12:00','13:00'])});
+ test('Printed logbook: each page in its own wrapper, optional cover page with holder, licence, period and picture; landscape kept on portrait-only printers',()=>{const M=W.LOG.meta,keep=JSON.stringify(M);
+  try{M.coverOn='';let d=document.createElement('div');d.innerHTML=W.lgPrintHtml(1000);ok(!d.querySelector('.cover'),'no cover by default');ok(d.querySelector('.pgw>.pg'),'page wrapper');
+   Object.assign(M,{coverOn:'1',coverName:'T. Pilot',coverLic:'DE.FCL.123',coverImg:'data:image/jpeg;base64,AAAA'});d.innerHTML=W.lgPrintHtml(1000);
+   const c=d.querySelector('.pgw:first-child .cover');ok(c,'cover first');has(c.textContent,'Pilot Logbook');has(c.textContent,'T. Pilot');has(c.textContent,'DE.FCL.123');ok(c.querySelector('img[src^="data:image/jpeg"]'),'picture');
+   eq(d.querySelectorAll('.pgw').length,d.querySelectorAll('.pg').length,'every page wrapped');
+   delete M.coverName;M.self='Self Name';has(W.lgCoverHtml(),'Self Name','falls back to the PIC name');
+   const css=[...FD.querySelectorAll('style')].map(x=>x.textContent).join('');has(css,'@media print and (orientation:portrait)');has(css,'rotate(90deg)')}
+  finally{const o=JSON.parse(keep);Object.keys(M).forEach(k=>delete M[k]);Object.assign(M,o)}});
+ test('Print section: cover fields and picture controls',()=>{['lm_coverOn','lm_coverName','lm_coverLic','lgCovImg','lgCovDel'].forEach(id=>ok(FD.getElementById(id),id));ok(!FD.getElementById('lm_coverNo'),'no logbook number field');
+  const M=W.LOG.meta,keep=M.coverImg;M.coverImg='data:image/jpeg;base64,AAAA';W.lgCovShow();ok(FD.querySelector('#lgCovPrev img'),'preview');eq(FD.getElementById('lgCovDel').hidden,false);
+  FD.getElementById('lgCovDel').click();ok(!M.coverImg,'removed');eq(FD.getElementById('lgCovDel').hidden,true);if(keep)M.coverImg=keep});
  test('Brought forward totals sit in Import / Export, not in Flights; entering them still counts in the totals',()=>{
   const pane=t=>FD.querySelector('.lgpane[data-tab="'+t+'"]');ok(pane('io').contains(FD.getElementById('lb_tot')),'not in Import / Export');ok(!pane('flights').contains(FD.getElementById('lb_tot')),'still in Flights');
   W.LOG.list=[];W.LOG.meta.bf={};const el=FD.getElementById('lb_tot');el.value='12:30';el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));
