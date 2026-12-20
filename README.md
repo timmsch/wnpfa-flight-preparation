@@ -128,6 +128,9 @@ Everything lives in `index.html`: open it in a browser, no build step.
   UKV, else ICON-EU/GFS), a vertical section (cloud, base, 0 °C level, terrain, profile),
   hazard hints, and the forecast wind at cruise altitude in the fuel plan.
 - SIGMETs crossing the route at the planned time and altitude (aviationweather.gov).
+- Convection check: the weather item "Radar and satellite, convection along the route" ticks itself when the route forecast (CAPE, thunder codes), METAR/TAF (TS, CB, TCU in the time window) and SIGMETs show no sign of convection, and stays open with the reason otherwise.
+- Weather layers on the route map: radar (RainViewer, last 2 hours, Europe), satellite and lightning (Deutscher Wetterdienst, free map service).
+- Significant weather chart (SWC): WAFC mid-level Europe chart FL100–FL450 or the high-level chart FL250–FL630 (aviationweather.gov).
 - Runway wind by arrival time: METAR near ETD/ETA, else the TAF group in force, else the model.
 
 ## Live data
