@@ -297,7 +297,7 @@ describe('Accounts',()=>{
  const setup=()=>{W.CONN={proxy:'https://p.example',arUser:'me@ar.de',arPass:'s3cr3t-autorouter',arToken:'',arExp:0};localStorage.removeItem('wnpfa-at');localStorage.removeItem('wnpfa-pend')};
  test('The live-data connection is encrypted with a key from the account password',async()=>{
   const k=await W.deriveKey('correct horse','a@b.de'),e=await W.encConn({proxy:'https://p',arUser:'me',arPass:'s3cr3t-autorouter'},k);
-  ok(!JSON.stringify(e).includes('s3cr3t'),'plaintext in ciphertext');eq(await W.decConn(e,k),{proxy:'https://p',arUser:'me',arPass:'s3cr3t-autorouter',aidUrl:'',aidKey:'',aidCust:''});ok(!document.getElementById('app').contentDocument.getElementById('c_arAc'),'no aircraft ID field');
+  ok(!JSON.stringify(e).includes('s3cr3t'),'plaintext in ciphertext');eq(await W.decConn(e,k),{proxy:'https://p',arUser:'me',arPass:'s3cr3t-autorouter',faaId:'',faaSecret:'',aidUrl:'',aidKey:'',aidCust:''});ok(!document.getElementById('app').contentDocument.getElementById('c_arAc'),'no aircraft ID field');
   let bad=false;try{await W.decConn(e,await W.deriveKey('other password','a@b.de'))}catch(x){bad=true}ok(bad,'wrong key decrypted')});
  test('Create account: invite sent, session kept without the password, local data uploaded encrypted',async()=>{setup();
   const m=server({'POST /auth/register':()=>({token:'T1',email:'a@b.de',expires:Date.now()+1e9}),'GET /data':()=>({settings:null,flight:null,conn:null,at:{},flights:[]}),'PUT /data':()=>({ok:true})});
@@ -694,6 +694,19 @@ describe('Briefing aerodromes from the full database',()=>{
   eq(W.S.dst,'DE-0280');W.render();has(FD.getElementById('nm_dst').textContent,'Bad Marienberg Airfield · 1,792 ft · no runway data, enter it by hand');eq(W.S.p_dst_elev,1792);has(FD.getElementById('rsrc_dst').textContent,'Manual runway data');
   ok(!/not in database/.test(FD.getElementById('dayNight').textContent),'position not used');W.afIndex([],'')});
  test('Flight plan: ZZZZ with DEP/ DEST/ ALTN/ name and position',()=>{W.afIndex(DB,'');W.S.dst='DE-0280';const t=W.fplText(W.fuel());has(t,'-ZZZZ');has(t,'DEST/BAD MARIENBERG 5040N00802E');eq(W.fplPlace('KOSH'),'WITTMAN REGIONAL 4359N08834W');ok(!/ DEP\//.test(t),'DEP/ for an ICAO aerodrome');W.afIndex([],'')});
+});
+describe('NOTAM sources and flight plan copy',()=>{
+ const fwin=()=>document.getElementById('app').contentWindow;
+ test('FAA client ID and secret from Settings go with the NOTAM request; nothing extra without them',async()=>{const fw=fwin(),o=fw.fetch,keep=W.CONN,bodies=[];
+  fw.fetch=(u,i)=>{bodies.push(JSON.parse(i.body));return Promise.resolve({ok:true,status:200,json:async()=>({source:'FAA',notams:[]})})};
+  try{W.CONN=Object.assign({},keep,{proxy:'https://proxy.example',arUser:'',arPass:'',faaId:'cid',faaSecret:'csec'});await W.loadNotams();eq(bodies[0].faa,{id:'cid',secret:'csec'});ok(!bodies[0].autorouter,'no autorouter without login');
+   W.CONN=Object.assign({},keep,{proxy:'https://proxy.example',arUser:'',arPass:'',faaId:'',faaSecret:''});await W.loadNotams();ok(!bodies[1].faa,'no FAA block without a key')}
+  finally{fw.fetch=o;W.CONN=keep}});
+ test('Settings have the FAA fields and the key is part of the encrypted connection data',async()=>{ok(FD.getElementById('c_faaId'),'client ID');eq(FD.getElementById('c_faaSecret').type,'password');
+  has(FD.getElementById('settings').textContent,'api.faa.gov')});
+ test('Flight plan card: copy button copies the ICAO flight plan text',async()=>{const fw=fwin(),b=FD.getElementById('fplCopy');ok(b,'button');let got=null;const nav=fw.navigator,old=nav.clipboard;
+  Object.defineProperty(nav,'clipboard',{configurable:true,value:{writeText:async x=>{got=x}}});try{b.click();await new Promise(r=>setTimeout(r,20));eq(got,FD.getElementById('fplPre').textContent);has(FD.getElementById('toast').textContent,'Flight plan copied')}
+  finally{Object.defineProperty(nav,'clipboard',{configurable:true,value:old})}});
 });
 describe('Automatic live data',()=>{
  const fwin=()=>document.getElementById('app').contentWindow;

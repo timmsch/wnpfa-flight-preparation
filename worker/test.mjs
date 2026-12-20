@@ -80,9 +80,17 @@ await T('Without autorouter login the FAA is used with the worker secrets', asyn
   const j = await (await call('/notams', { method: 'POST', body: JSON.stringify({ locations: ['EDDS', 'EDNY'] }) }, { FAA_CLIENT_ID: 'id', FAA_CLIENT_SECRET: 's' })).json();
   assert.equal(j.source, 'FAA'); assert.equal(calls.length, 2); assert.match(calls[1].u, /icaoLocation=EDNY/);
 });
+await T('FAA NOTAMs with the client ID and secret from Settings, even without worker secrets', async () => {
+  mock((u, init) => { assert.equal(init.headers.client_id, 'mine'); assert.equal(init.headers.client_secret, 'pw2'); return J({ items: [] }); });
+  const j = await (await call('/notams', { method: 'POST', body: JSON.stringify({ locations: ['EDDS'], faa: { id: ' mine ', secret: 'pw2' } }) })).json();
+  assert.equal(j.source, 'FAA'); assert.equal(calls.length, 1);
+  mock(() => J({}, 401));
+  const r = await call('/notams', { method: 'POST', body: JSON.stringify({ locations: ['EDDS'], faa: { id: 'x', secret: 'y' } }) });
+  assert.equal(r.status, 502); assert.match((await r.json()).error, /in Settings/);
+});
 await T('No source configured gives a clear error', async () => {
   const r = await call('/notams', { method: 'POST', body: JSON.stringify({ locations: ['EDDS'] }) });
-  assert.equal(r.status, 400); assert.match((await r.json()).error, /autorouter login in Settings/);
+  assert.equal(r.status, 400); assert.match((await r.json()).error, /autorouter login or your FAA NOTAM API client ID and secret in Settings/);
 });
 
 /* ---------- accounts ---------- */

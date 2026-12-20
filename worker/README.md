@@ -15,7 +15,9 @@ those three services. Winds aloft come from Open-Meteo directly and need no prox
 3. **Note the address**: it looks like `https://wnpfa-proxy.<your-name>.workers.dev`.
 4. **FAA key (for NOTAMs without autorouter)**: register for free at api.faa.gov and
    request access to the NOTAM API. In the worker: Settings → Variables and Secrets → Add,
-   type Secret: `FAA_CLIENT_ID` and `FAA_CLIENT_SECRET`.
+   type Secret: `FAA_CLIENT_ID` and `FAA_CLIENT_SECRET`. Optional: each user can instead enter
+   their own FAA client ID and secret in the app (Settings → Live data); the app sends them with
+   the NOTAM request and the worker uses them in place of its own key.
 4a. **openAIP key (VFR routes and the airspace map, for every account)**: create a free API
    client at openaip.net. In the worker: Settings → Variables and Secrets → Add, type Secret:
    `OPENAIP_KEY`. The key never reaches the browser; map tiles come through `/tiles/`.
@@ -71,7 +73,7 @@ API access. Then enter your autorouter e-mail and password in Settings → Live 
   worker, which exchanges it for an access token.
 - The token (valid 1 hour) is kept by the app and reused, because autorouter allows at
   most 20 valid tokens per account.
-- If the login fails, the worker falls back to the FAA (if its key is set) and the app
+- If the login fails, the worker falls back to the FAA (the user's key from Settings or the worker's) and the app
   shows why.
 - The same login files flight plans: the app sends its ICAO flight plan to `POST /fpl`; the
   worker stores it as an external route in autorouter (no routing) and files it with that route
