@@ -129,6 +129,7 @@ Everything lives in `index.html`: open it in a browser, no build step.
   hazard hints, and the forecast wind at cruise altitude in the fuel plan.
 - SIGMETs crossing the route at the planned time and altitude (aviationweather.gov).
 - Runway wind by arrival time: METAR near ETD/ETA, else the TAF group in force, else the model.
+- Runway choice: departure and destination runways are chosen by the wind for the time: paved before grass whenever a paved runway is within your crosswind and tailwind limits (gusts counted), then the most headwind, the least crosswind and the longest. A runway picked by hand is kept.
 
 ## Live data
 

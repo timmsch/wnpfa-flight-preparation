@@ -156,6 +156,12 @@ describe('Aerodromes and runways',()=>{
   eq(e.map(x=>[x.id,x.hdg,x.tora,x.lda]),[['07',72,3345,3045],['25',252,3345,3345]])});
  test('Runway most into wind is chosen automatically',()=>{W.S.m_dep='METAR EDDS 091020Z 07010KT 9999 FEW030 05/01 Q1018';W.autoRwy('dep');eq(W.S.p_dep_rwy,'07');
   W.S.m_dep='METAR EDDS 091020Z 25010KT 9999 FEW030 05/01 Q1018';W.autoRwy('dep');eq([W.S.p_dep_rwy,W.S.p_dep_hdg,W.S.p_dep_len],['25',252,3345])});
+ test('Best runway: paved before grass when the paved runway is usable',()=>{const E=[{id:'09',hdg:90,tora:800,sfc:'p'},{id:'27',hdg:270,tora:800,sfc:'p'},{id:'07G',hdg:70,tora:600,sfc:'g'},{id:'25G',hdg:250,tora:600,sfc:'g'}];
+  eq(W.bestRwy(E,{ws:10,wd:250}).id,'27');eq(W.bestRwy(E,{ws:8,wd:70}).id,'09');eq(W.bestRwy(E,null).id,'09')});
+ test('Best runway: most headwind, then least crosswind, gusts count against the limit',()=>{const E=[{id:'04',hdg:40,tora:900,sfc:'p'},{id:'22',hdg:220,tora:900,sfc:'p'},{id:'13',hdg:130,tora:900,sfc:'p'},{id:'31',hdg:310,tora:900,sfc:'p'}];
+  eq(W.bestRwy(E,{ws:12,wd:300}).id,'31');eq(W.bestRwy(E,{ws:12,wd:350}).id,'31');
+  const G=[{id:'09',hdg:90,tora:900,sfc:'p'},{id:'27',hdg:270,tora:900,sfc:'p'},{id:'18G',hdg:180,tora:600,sfc:'g'},{id:'36G',hdg:360,tora:600,sfc:'g'}],o=W.PS.maxXw;W.PS.maxXw=15;
+  eq(W.bestRwy(G,{ws:14,wd:360,gs:24}).id,'36G');W.PS.maxXw=o});
  test('A runway picked by hand is kept',()=>{W.S.p_dep_man=true;W.S.p_dep_rwy='07';W.S.m_dep='METAR EDDS 091020Z 25010KT 9999 FEW030 05/01 Q1018';W.autoRwy('dep');eq(W.S.p_dep_rwy,'07')});
  test('Search by ICAO code',()=>eq(W.acFind('EDDS')[0][0],'EDDS'));
  test('Search by name',()=>ok(W.acFind('fried').some(a=>a[0]=='EDNY'),'EDNY not found'));
