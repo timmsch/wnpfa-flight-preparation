@@ -383,8 +383,9 @@ body.scr:not(.lgb):not(.set):not(.acc):not(.locked):not(.modal) .topfab{opacity:
    <p class="sum">Route (item 15): set at the top of the page.</p>
    <p class="sum" id="fplNeedTxt"></p>
    <pre id="fplPre"></pre>
-   <div class="lbar"><button id="fplVal">Validate</button><button class="pri" id="fplFile">File with autorouter</button><button id="fplStat" hidden>Status</button><button id="fplCan" hidden>Cancel flight plan</button></div>
-   <p class="sum" id="fplMsg"></p></div>
+   <div class="lbar"><button id="fplVal">Validate</button><button class="pri" id="fplFile">File with autorouter</button><button id="fplStat" hidden>Status</button><button id="fplCan" hidden>Cancel flight plan</button><button id="fplCopy">Copy flight plan</button></div>
+   <p class="sum" id="fplMsg"></p>
+   <p class="sum">Filing is free with an autorouter account (API access on request). Without it, copy the flight plan and file it yourself, for example with DFS AIS homebriefing or with your briefing office (AIS/ARO).</p></div>
  </div>
  <div class="g2" style="margin-bottom:16px">
   <div class="card"><h3>Alternative course of action</h3><textarea id="acoa" data-k="acoa" rows="6" placeholder="What you will do if the flight cannot be completed as planned"></textarea><p class="sum">Required by SERA.2010(b) and ICAO Annex 2, 2.3.2. Generated from the flight and updated whenever you change it; once you edit the text it stays as you wrote it. <button id="acoaAuto" hidden>Use generated text again</button></p></div>
@@ -516,13 +517,15 @@ body.scr:not(.lgb):not(.set):not(.acc):not(.locked):not(.modal) .topfab{opacity:
    <label class="f"><span>Data proxy URL</span><input data-c="proxy" id="c_proxy" inputmode="url" spellcheck="false" autocomplete="off" placeholder="https://wnpfa-proxy.example.workers.dev"></label>
    <div class="fr"><label class="f"><span>autorouter e-mail</span><input data-c="arUser" id="c_arUser" type="email" placeholder="optional" autocomplete="username" spellcheck="false"></label>
    <label class="f"><span>autorouter password</span><input data-c="arPass" id="c_arPass" type="password" autocomplete="current-password"></label></div>
+   <div class="fr"><label class="f"><span>FAA NOTAM API client ID</span><input data-c="faaId" id="c_faaId" placeholder="optional" autocomplete="off" spellcheck="false"></label>
+   <label class="f"><span>FAA NOTAM API client secret</span><input data-c="faaSecret" id="c_faaSecret" type="password" placeholder="optional" autocomplete="off" spellcheck="false"></label></div>
    <div class="fr"><label class="f"><span>Windy API key</span><input data-c="windyKey" id="c_windyKey" type="password" placeholder="optional" autocomplete="off" spellcheck="false"></label>
    <label class="f"><span>Windy model</span><select data-c="windyModel" id="c_windyModel"><option value="iconD2">ICON-D2 (Germany, Alps, 2 km)</option><option value="iconEu">ICON-EU (Europe, 7 km)</option><option value="arome">AROME (France, 1.3 km)</option><option value="icon">ICON global</option><option value="gfs">GFS global</option></select></label></div>
    <div class="fr"><label class="f"><span>AID server address</span><input data-c="aidUrl" id="c_aidUrl" inputmode="url" spellcheck="false" autocomplete="off" placeholder="https://server/yoursystem"></label>
    <label class="f"><span>AID API key</span><input data-c="aidKey" id="c_aidKey" type="password" placeholder="optional" autocomplete="off" spellcheck="false"></label>
    <label class="f"><span>Your AID customer number</span><input data-c="aidCust" id="c_aidCust" inputmode="numeric" placeholder="for the logbook import" autocomplete="off" spellcheck="false"></label></div>
    <div class="fr"><label class="f"><span>En-route corridor NM</span><input data-s="corr" id="s_corr" inputmode="numeric"></label></div>
-   <p class="sum">With an autorouter login, NOTAMs come from autorouter (Eurocontrol EAD); without one, from the FAA. The login is stored only in this browser, is never part of a share link and is sent only to your proxy. It is also used to file flight plans with autorouter. Setup: worker/README.md in the repository.</p>
+   <p class="sum">NOTAMs come from autorouter (Eurocontrol EAD) with your autorouter login; otherwise from the FAA NOTAM API with your own client ID and secret (free, register at api.faa.gov), which also carries NOTAMs of airports outside the USA. Without either, the proxy's own FAA key is used if it has one. The login is stored only in this browser, is never part of a share link and is sent only to your proxy. It is also used to file flight plans with autorouter. Setup: worker/README.md in the repository.</p>
    <p class="sum">Windy needs a <b>Point Forecast API key</b> from api.windy.com/keys; a Windy Premium subscription of the app does not include one, and the free testing key returns randomised data. The key goes straight from this browser to Windy and is saved encrypted in your account, never in a share link. Without a key the model forecast comes from Open-Meteo (ICON-D2, ICON-EU, ECMWF, GFS). METAR, TAF and NOTAMs are not available from Windy and come through the proxy.</p>
    <p class="sum"><b>Aircraft Info Desk (AID):</b> with your club's AID server address and a public API key, the briefing shows each aircraft's status (airworthy, grounded, maintenance due), the hours left to the next check and the open defects from the fault book. Ask your AID administrator or info@aircraft-info.de for a key. The key is saved encrypted in your account and sent only to your proxy, which asks AID at most every 10 minutes.</p>
    <p class="sum">VFR route finding uses airspace data from <b>openAIP</b>, which the data proxy loads with its own key for every account; the airspace map comes the same way. Without the data proxy the VFR route is the direct line. IFR routes come from the autorouter router with your autorouter login and the aircraft chosen at the top (an autorouter aircraft, otherwise autorouter's built-in one).</p>
@@ -838,7 +841,7 @@ const NCAT=[['dep','Departure'],['dst','Destination'],['alt','Alternate'],['enr'
 function catN(n,dep,dst,alt){const a=(n.ad||'').toUpperCase();if(a){for(const [k,v] of [['dep',dep],['dst',dst],['alt',alt]])if(a===(v||'').trim().toUpperCase())return k}return'enr'}
 const nGroups=(list,S)=>NCAT.map(([k,l])=>({k,l,ic:k=='enr'?'':(S[k]||'').trim().toUpperCase(),ns:list.filter(n=>catN(n,S.dep,S.dst,S.alt)===k)}));
 /* ---------- Live data: data proxy (aviationweather.gov, autorouter, FAA) and Open-Meteo ---------- */
-const CKEY='wnpfa-conn';let CONN={proxy:'',arUser:'',arPass:'',arToken:'',arExp:0,windyKey:'',windyModel:'iconEu',aidUrl:'',aidKey:'',aidCust:''};
+const CKEY='wnpfa-conn';let CONN={proxy:'',arUser:'',arPass:'',arToken:'',arExp:0,faaId:'',faaSecret:'',windyKey:'',windyModel:'iconEu',aidUrl:'',aidKey:'',aidCust:''};
 try{const c=JSON.parse(localStorage.getItem(CKEY)||'null');if(c&&typeof c=='object')CONN=Object.assign(CONN,c)}catch(e){}
 const saveC=(sync=true)=>{try{localStorage.setItem(CKEY,JSON.stringify(CONN))}catch(e){}if(sync)markLocal('conn')};
 const FIRS={ED:['EDGG','EDMM','EDWW'],ET:['EDGG','EDMM','EDWW'],LS:['LSAS'],LO:['LOVV'],LK:['LKAA'],EP:['EPWW'],EH:['EHAA'],EB:['EBBU'],EL:['EBBU'],LF:['LFFF','LFEE','LFMM','LFRR','LFBB'],LI:['LIMM','LIRR','LIBB'],EK:['EKDK'],LJ:['LJLA'],LH:['LHCC'],LZ:['LZBB'],EG:['EGTT','EGPX'],EI:['EISN'],ES:['ESAA'],EN:['ENOR'],EF:['EFIN'],LD:['LDZO'],LE:['LECM','LECB']};
@@ -886,7 +889,7 @@ function applyNotams(j,locs){const ns=(j.notams||[]).filter(n=>n&&n.txt);
  S.nsrc={src:j.source||'proxy',at:Date.now(),n:ns.length,locs,warn:j.warning||'',key:wxKey()+'|'+(S.nfir||'')};save();render()}
 async function loadNotams(){$('nSrc').textContent='Loading NOTAMs…';
  const locs=[...new Set([...[S.dep,S.dst,S.alt].map(x=>(x||'').toUpperCase()).filter(x=>/^[A-Z0-9]{4}$/.test(x)),...firList(S)])];
- const body={locations:locs};if(CONN.arUser&&CONN.arPass)body.autorouter={user:CONN.arUser,pass:CONN.arPass,token:CONN.arExp>Date.now()?CONN.arToken:''};
+ const body={locations:locs};if(CONN.arUser&&CONN.arPass)body.autorouter={user:CONN.arUser,pass:CONN.arPass,token:CONN.arExp>Date.now()?CONN.arToken:''};if(CONN.faaId&&CONN.faaSecret)body.faa={id:CONN.faaId,secret:CONN.faaSecret};
  try{const j=await px('/notams',body);if(j.token){CONN.arToken=j.token;CONN.arExp=Date.now()+(j.expires_in||3600)*1000-120000;saveC(false)}applyNotams(j,locs)}
  catch(e){$('nSrc').textContent='NOTAMs not loaded: '+String(e.message).replace(/\.+$/,'')+'.'}}
 function nSrcTxt(){const n=S.nsrc||{};if(n.src=='sample'||!n.at)return'Sample NOTAMs. Load NOTAMs for this flight.';
@@ -1432,7 +1435,7 @@ const u8=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.cha
 async function deriveKey(pw,email){const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveBits']);
  return bs(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:new TextEncoder().encode('wnpfa-conn|'+email.toLowerCase()),iterations:100000},k,256))}
 const aesKey=k=>crypto.subtle.importKey('raw',u8(k),'AES-GCM',false,['encrypt','decrypt']);
-async function encConn(c,k){const iv=crypto.getRandomValues(new Uint8Array(12)),pt=new TextEncoder().encode(JSON.stringify({proxy:c.proxy||'',arUser:c.arUser||'',arPass:c.arPass||'',windyKey:c.windyKey||'',windyModel:c.windyModel||'iconEu',aidUrl:c.aidUrl||'',aidKey:c.aidKey||'',aidCust:c.aidCust||''}));
+async function encConn(c,k){const iv=crypto.getRandomValues(new Uint8Array(12)),pt=new TextEncoder().encode(JSON.stringify({proxy:c.proxy||'',arUser:c.arUser||'',arPass:c.arPass||'',faaId:c.faaId||'',faaSecret:c.faaSecret||'',windyKey:c.windyKey||'',windyModel:c.windyModel||'iconEu',aidUrl:c.aidUrl||'',aidKey:c.aidKey||'',aidCust:c.aidCust||''}));
  return{v:1,iv:bs(iv),ct:bs(await crypto.subtle.encrypt({name:'AES-GCM',iv},await aesKey(k),pt))}}
 async function decConn(o,k){const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:u8(o.iv)},await aesKey(k),u8(o.ct));return JSON.parse(new TextDecoder().decode(pt))}
 async function api(path,method='GET',body){const u=proxyUrl();if(!/^(https:\/\/[^/]+|http:\/\/(localhost|127\.0\.0\.1)(:\d+)?)/.test(u))throw new Error('enter the server (data proxy URL) first');
@@ -2661,6 +2664,7 @@ function printDone(){document.body.classList.remove('printlog','printbrf');$('pg
 $('printBrf').addEventListener('click',printBrf);
 window.addEventListener('afterprint',printDone);
 document.addEventListener('input',e=>{const el=e.target;if(el.dataset.lm){LOG.meta[el.dataset.lm]=el.value;saveL();$('lgStat').innerHTML=lgStatHtml(Date.now());render()}else if(el.dataset.lb){LOG.meta.bf=LOG.meta.bf||{};LOG.meta.bf[el.dataset.lb]=el.value;saveL();$('lgStat').innerHTML=lgStatHtml(Date.now());$('lgTable').innerHTML=lgTableHtml()}});
+$('fplCopy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('fplPre').textContent);$('toast').textContent='Flight plan copied.'}catch(err){$('toast').textContent='Copying is not allowed here: select the flight plan text and copy it.'}setTimeout(()=>$('toast').textContent='',3000)});
 $('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(sheetText());$('toast').textContent='Briefing copied.'}catch(err){$('toast').textContent='Copying was not allowed.'}setTimeout(()=>$('toast').textContent='',3000)});
 const twoStep=(btn,label,fn)=>{let armed=false;btn.addEventListener('click',()=>{if(!armed){armed=true;btn.textContent='Sure? Click again';setTimeout(()=>{armed=false;btn.textContent=label},4000);return}armed=false;btn.textContent=label;fn()})};
 twoStep($('reset'),'Clear flight data',()=>{try{localStorage.removeItem(KEY)}catch(e){}S=clean(DEF());['dep','dst'].forEach(k=>{if(apOf(k))newAirport(k)});sync();render()});

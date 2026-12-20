@@ -12,7 +12,7 @@
  *
  * Routes:
  *   GET  /wx?ids=EDDS,EDNY      → {metar:{EDDS:'METAR …'}, taf:{EDDS:'TAF …'}}
- *   POST /notams                 body {locations:['EDDS','EDGG'], autorouter?:{user,pass,token}}
+ *   POST /notams                 body {locations:['EDDS','EDGG'], autorouter?:{user,pass,token}, faa?:{id,secret}}
  *                                → {source, notams:[{id, ad, txt}], token?, expires_in?, warning?}
  *   POST /fpl                    body {action, autorouter:{user,pass,token}, fpl?, eobt?, departure?, id?, reason?}
  *                                action validate → {validation} · file → {flightid, trackingkey, queued, routeid}
@@ -120,11 +120,12 @@ export async function fromAutorouter(locs, a) {
   if (fresh) { out.token = fresh.token; out.expires_in = fresh.expires_in; }
   return out;
 }
-export async function fromFaa(locs, env) {
+export async function fromFaa(locs, env, own) {
+  const id = own ? own.id : env.FAA_CLIENT_ID, sec = own ? own.secret : env.FAA_CLIENT_SECRET, where = own ? 'your FAA client ID and secret in Settings' : 'FAA_CLIENT_ID and FAA_CLIENT_SECRET in the worker';
   const all = [];
   for (const l of locs) {
-    const r = await fetch(FAA + '?responseFormat=geoJson&pageSize=1000&icaoLocation=' + l, { headers: { client_id: env.FAA_CLIENT_ID, client_secret: env.FAA_CLIENT_SECRET, accept: 'application/json' } });
-    if (r.status == 401 || r.status == 403) throw new HttpError(502, 'FAA NOTAM API refused the key (HTTP ' + r.status + '). Check FAA_CLIENT_ID and FAA_CLIENT_SECRET in the worker.');
+    const r = await fetch(FAA + '?responseFormat=geoJson&pageSize=1000&icaoLocation=' + l, { headers: { client_id: id, client_secret: sec, accept: 'application/json' } });
+    if (r.status == 401 || r.status == 403) throw new HttpError(502, 'FAA NOTAM API refused the key (HTTP ' + r.status + '). Check ' + where + '.');
     if (!r.ok) throw new HttpError(502, 'FAA NOTAM API failed for ' + l + ': HTTP ' + r.status);
     const j = await r.json();
     (j.items || []).forEach(it => all.push(faaToNotam(it)));
@@ -291,16 +292,18 @@ export async function sigmets() {
 export async function notams(body, env) {
   const locs = [...new Set((body.locations || []).map(x => String(x).toUpperCase().trim()))].filter(x => ID.test(x)).slice(0, MAX_LOC);
   if (!locs.length) throw new HttpError(400, 'No valid ICAO locations.');
-  const a = body.autorouter || {}, faaOk = !!(env.FAA_CLIENT_ID && env.FAA_CLIENT_SECRET);
+  const a = body.autorouter || {}, f = body.faa || {};
+  const own = f.id && f.secret ? { id: String(f.id).trim().slice(0, 200), secret: String(f.secret).trim().slice(0, 200) } : null;
+  const faaOk = !!(own || (env.FAA_CLIENT_ID && env.FAA_CLIENT_SECRET));
   let res;
   if (a.user && (a.pass || a.token)) {
     try { res = await fromAutorouter(locs, a); }
     catch (e) {
       if (!faaOk) throw e;
-      res = await fromFaa(locs, env); res.warning = e.message + ' FAA NOTAMs are shown instead.';
+      res = await fromFaa(locs, env, own); res.warning = e.message + ' FAA NOTAMs are shown instead.';
     }
-  } else if (faaOk) res = await fromFaa(locs, env);
-  else throw new HttpError(400, 'No NOTAM source: enter your autorouter login in Settings, or set FAA_CLIENT_ID and FAA_CLIENT_SECRET in the worker.');
+  } else if (faaOk) res = await fromFaa(locs, env, own);
+  else throw new HttpError(400, 'No NOTAM source: enter your autorouter login or your FAA NOTAM API client ID and secret in Settings (both free), or set FAA_CLIENT_ID and FAA_CLIENT_SECRET in the worker.');
   res.notams = dedupe(res.notams);
   return res;
 }

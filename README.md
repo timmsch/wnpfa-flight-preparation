@@ -17,7 +17,8 @@ Everything lives in `index.html`: open it in a browser, no build step.
 - D-ATIS where the airport publishes one: read directly from the free FAA D-ATIS mirror atis.info
   (US airports only, separate arrival and departure ATIS kept). Airports without D-ATIS show nothing.
 - NOTAMs loaded for departure, destination, alternate and the en-route FIRs: from autorouter
-  (Eurocontrol EAD) with your login from Settings, otherwise from the FAA. Sorted into
+  (Eurocontrol EAD) with your login from Settings, otherwise from the FAA NOTAM API with your own
+  free client ID and secret from Settings (or the proxy's FAA key). Sorted into
   departure, destination, alternate and en route by field A); NOTAMs not valid at flight time
   or outside the route corridor are set aside; others can be hidden as not relevant.
 - Live data load by themselves, with no button: METAR/TAF and NOTAMs through the proxy, and the
@@ -32,6 +33,7 @@ Everything lives in `index.html`: open it in a browser, no build step.
   gusts, visibility and low cloud in the weather section, the briefing and the open items.
 - Flight plan filing with autorouter: the ICAO flight plan is shown in the flight plan card and can
   be validated (IFPS), filed, checked and cancelled with your autorouter login, through the proxy.
+  "Copy flight plan" copies the ICAO text for filing elsewhere (e.g. DFS AIS homebriefing).
 - Takeoff and landing distances for D-ELPA (Piper PA-28-181) from the POH charts,
   with surface, slope and safety factors.
 - Fuel plan with legal (Part-NCO) and personal reserves.
