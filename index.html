@@ -145,6 +145,7 @@ table.t{width:100%;border-collapse:collapse}
 svg text{font:13px Barlow,sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--panel);stroke-width:4px}
 .scroll{overflow-x:auto}
 details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+.rwxdet{margin-top:10px}.rwxdet summary{min-height:36px;font-weight:600}
 .links{font-size:14px;color:var(--mut);margin-top:14px}
 .links a{margin-right:12px;white-space:nowrap;display:inline-block}
 .foot{color:var(--mut);font-size:14px}
@@ -1161,8 +1162,9 @@ function rwxHtml(W,R,F){if(!R)return'<p class="sum">Departure and destination ar
  const ft=cruiseFt(),ms=rwxHints(W,ft),step=Math.max(1,Math.ceil(W.pts.length/12));
  const rows=W.pts.filter((p,i)=>i%step==0||i==W.pts.length-1).map(p=>{const s=p.sfc,c=rAt(p,ft),cb=cbEst(s);return'<tr><td class="n">'+fm(p.d)+'</td><td class="n">'+utz(new Date(p.t))+'</td><td>'+esc(RWC[s.code]||'–')+'</td><td class="n">'+s.cl.map(pctTxt).join(' / ')+'</td><td class="n">'+(cb!=null?fm(cb):'–')+'</td><td class="n">'+(s.vis!=null?(s.vis>=10000?'10 km+':fm(Math.round(s.vis/100)*100)+' m'):'–')+'</td><td class="n">'+(s.ws!=null?String(Math.round(s.wd)%360||360).padStart(3,'0')+'/'+Math.round(s.ws)+(s.gust!=null&&s.gust>=s.ws+5?'G'+Math.round(s.gust):''):'–')+'</td><td class="n">'+(c&&c.ws!=null?String(Math.round(c.wd)%360||360).padStart(3,'0')+'/'+Math.round(c.ws)+(c.t!=null?' '+fm(Math.round(c.t))+'°':''):'–')+'</td><td class="n">'+(s.fz!=null?fm(Math.round(s.fz*3.28084/100)*100):'–')+'</td><td class="n">'+(s.cape!=null?fm(Math.round(s.cape)):'–')+'</td><td>'+esc(rwmName(p.m))+'</td></tr>'}).join('');
  return rwxSvg(W,R,F)+(ms.length?li(ms):'<ul class="msgs"><li class="m0">No significant weather along the route in the model forecast.</li></ul>')+
-  '<div class="scroll"><table class="t"><thead><tr><th class="n">NM</th><th class="n">Time</th><th>Weather</th><th class="n">Cloud L/M/H %</th><th class="n">Base ft AGL</th><th class="n">Vis.</th><th class="n">Surface wind</th><th class="n">'+fm(ft)+' ft</th><th class="n">0 °C ft</th><th class="n">CAPE</th><th>Model</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+
-  '<p class="sum">Open-Meteo, '+W.pts.length+' points along the route at the time over each point, loaded '+utz(new Date(W.at))+'. Cloud base estimated from the temperature–dew point spread (400 ft per °C); visibility only where the model provides it.'+(W.err?' '+esc(W.err)+'.':'')+' Model output, not an official forecast: check it against METAR, TAF, GAFOR and the area forecast.</p>'}
+  '<details id="rwxDet" class="rwxdet"'+(RWXOPEN?' open':'')+'><summary>Data along the route ('+W.pts.length+' points)</summary><div class="scroll"><table class="t"><thead><tr><th class="n">NM</th><th class="n">Time</th><th>Weather</th><th class="n">Cloud L/M/H %</th><th class="n">Base ft AGL</th><th class="n">Vis.</th><th class="n">Surface wind</th><th class="n">'+fm(ft)+' ft</th><th class="n">0 °C ft</th><th class="n">CAPE</th><th>Model</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+
+  '<p class="sum">Open-Meteo, '+W.pts.length+' points along the route at the time over each point, loaded '+utz(new Date(W.at))+'. Cloud base estimated from the temperature–dew point spread (400 ft per °C); visibility only where the model provides it.'+(W.err?' '+esc(W.err)+'.':'')+' Model output, not an official forecast: check it against METAR, TAF, GAFOR and the area forecast.</p></details>'}
+let RWXOPEN=false;document.addEventListener('toggle',e=>{if(e.target&&e.target.id=='rwxDet')RWXOPEN=e.target.open},true);
 function rwxBrief(html){const W=rwxCur(),R=routeCur();if(!W)return html?'':[];const ms=rwxHints(W,cruiseFt()),mods=[...new Set(W.pts.map(p=>rwmName(p.m)))].join(', ');
  const t='Weather along the route ('+mods+', '+W.pts.length+' points): '+(ms.length?ms.map(m=>m[1]).join('; '):'no significant weather in the model forecast')+'.';
  return html?'<p>'+esc(t)+'</p>':[t]}
