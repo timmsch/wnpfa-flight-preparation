@@ -145,6 +145,7 @@ table.t{width:100%;border-collapse:collapse}
 svg text{font:13px Barlow,sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--panel);stroke-width:4px}
 .scroll{overflow-x:auto}
 details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+.rwxdet{margin-top:10px}.rwxdet summary{min-height:36px;font-weight:600}
 .links{font-size:14px;color:var(--mut);margin-top:14px}
 .links a{margin-right:12px;white-space:nowrap;display:inline-block}
 .foot{color:var(--mut);font-size:14px}
@@ -317,8 +318,7 @@ body.scr:not(.lgb):not(.set):not(.acc):not(.locked):not(.modal) .topfab{opacity:
    <div class="lbar"><button id="rwxLoad">Reload</button><span class="sum" id="rwxSrc"></span></div>
    <div id="rwx"></div><h3 style="margin-top:14px">SIGMETs along the route</h3><div id="sig"></div></div>
   <div class="card"><h3>Winds aloft (models)</h3><div class="lbar"><button id="alLoad">Reload</button><span class="sum" id="alSrc"></span></div><div id="aloft"></div>
-   <p class="sum">Loaded by itself for departure, midpoint and destination at the times of the flight, on the pressure level nearest the cruise altitude, and again when the route, ETD or cruise altitude change. Windy (with your key) comes first, then ICON-D2, ICON-EU, ECMWF IFS and GFS from Open-Meteo. The mean wind component along the track goes straight into the fuel plan.</p></div>
-  <div class="card" id="wyCard"><h3>Route forecast (Windy)</h3><div id="windy"></div></div>
+   <p class="sum">Loaded by itself for departure, midpoint and destination at the times of the flight, on the pressure level nearest the cruise altitude, and again when the route, ETD or cruise altitude change. Models: ICON-D2, ICON-EU, ECMWF IFS and GFS from Open-Meteo. The mean wind component along the track goes straight into the fuel plan.</p></div>
   <div class="card"><h3>Other weather products</h3><ul class="chk" id="chkW"></ul>
    <div class="links">Sources: <a href="https://aviationweather.gov/data/metar/" target="_blank" rel="noopener">aviationweather.gov</a><a href="https://www.flugwetter.de" target="_blank" rel="noopener">flugwetter.de (DWD)</a><a href="https://www.dwd.de" target="_blank" rel="noopener">dwd.de</a><a href="https://www.meteoswiss.admin.ch" target="_blank" rel="noopener">MeteoSwiss radar</a><a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo</a></div></div>
  </div>
@@ -519,14 +519,11 @@ body.scr:not(.lgb):not(.set):not(.acc):not(.locked):not(.modal) .topfab{opacity:
    <label class="f"><span>autorouter password</span><input data-c="arPass" id="c_arPass" type="password" autocomplete="current-password"></label></div>
    <div class="fr"><label class="f"><span>FAA NOTAM API client ID</span><input data-c="faaId" id="c_faaId" placeholder="optional" autocomplete="off" spellcheck="false"></label>
    <label class="f"><span>FAA NOTAM API client secret</span><input data-c="faaSecret" id="c_faaSecret" type="password" placeholder="optional" autocomplete="off" spellcheck="false"></label></div>
-   <div class="fr"><label class="f"><span>Windy API key</span><input data-c="windyKey" id="c_windyKey" type="password" placeholder="optional" autocomplete="off" spellcheck="false"></label>
-   <label class="f"><span>Windy model</span><select data-c="windyModel" id="c_windyModel"><option value="iconD2">ICON-D2 (Germany, Alps, 2 km)</option><option value="iconEu">ICON-EU (Europe, 7 km)</option><option value="arome">AROME (France, 1.3 km)</option><option value="icon">ICON global</option><option value="gfs">GFS global</option></select></label></div>
    <div class="fr"><label class="f"><span>AID server address</span><input data-c="aidUrl" id="c_aidUrl" inputmode="url" spellcheck="false" autocomplete="off" placeholder="https://server/yoursystem"></label>
    <label class="f"><span>AID API key</span><input data-c="aidKey" id="c_aidKey" type="password" placeholder="optional" autocomplete="off" spellcheck="false"></label>
    <label class="f"><span>Your AID customer number</span><input data-c="aidCust" id="c_aidCust" inputmode="numeric" placeholder="for the logbook import" autocomplete="off" spellcheck="false"></label></div>
    <div class="fr"><label class="f"><span>En-route corridor NM</span><input data-s="corr" id="s_corr" inputmode="numeric"></label></div>
    <p class="sum">NOTAMs come from autorouter (Eurocontrol EAD) with your autorouter login; otherwise from the FAA NOTAM API with your own client ID and secret (free, register at api.faa.gov), which also carries NOTAMs of airports outside the USA. Without either, the proxy's own FAA key is used if it has one. The login is stored only in this browser, is never part of a share link and is sent only to your proxy. It is also used to file flight plans with autorouter. Setup: worker/README.md in the repository.</p>
-   <p class="sum">Windy needs a <b>Point Forecast API key</b> from api.windy.com/keys; a Windy Premium subscription of the app does not include one, and the free testing key returns randomised data. The key goes straight from this browser to Windy and is saved encrypted in your account, never in a share link. Without a key the model forecast comes from Open-Meteo (ICON-D2, ICON-EU, ECMWF, GFS). METAR, TAF and NOTAMs are not available from Windy and come through the proxy.</p>
    <p class="sum"><b>Aircraft Info Desk (AID):</b> with your club's AID server address and a public API key, the briefing shows each aircraft's status (airworthy, grounded, maintenance due), the hours left to the next check and the open defects from the fault book. Ask your AID administrator or info@aircraft-info.de for a key. The key is saved encrypted in your account and sent only to your proxy, which asks AID at most every 10 minutes.</p>
    <p class="sum">VFR route finding uses airspace data from <b>openAIP</b>, which the data proxy loads with its own key for every account; the airspace map comes the same way. Without the data proxy the VFR route is the direct line. IFR routes come from the autorouter router with your autorouter login and the aircraft chosen at the top (an autorouter aircraft, otherwise autorouter's built-in one).</p>
    <p><button id="connTest">Test proxy</button> <button id="connForget">Forget login</button> <span class="sum" id="connMsg"></span></p></div>
@@ -584,7 +581,7 @@ const DEF=()=>({rules:'VFR',ac:'delpa',dep:'EDDS',dst:'EDNY',alt:'EDTY',etd:'202
  m_alt:'METAR EDTY 090950Z 25010KT 9999 SCT040 05/00 Q1015',t_alt:'',
  iDepDH:200,iDepV:550,iDstT:'3d',iDstDH:200,iDstV:550,iAltT:'2d',iAltDH:450,iAltV:1500,
  notams:'A0487/26 NOTAMN\nQ) EDGG/QMXLC/IV/M/A/000/999/4841N00913E005\nA) EDDS B) 2612050600 C) 2612202000\nE) TWY B BTN TWY B3 AND B5 CLSD DUE TO WIP.\n\nA0512/26 NOTAMN\nQ) EDMM/QIGAS/I/BO/A/000/999/4740N00932E005\nA) EDNY B) 2612080700 C) 2612121600\nE) ILS RWY 24 GP U/S. LOC AVBL.\n\nB1203/26 NOTAMN\nQ) EDMM/QOBCE/IV/M/A/000/015/4739N00930E001\nA) EDNY B) 2612010000 C) 2612312359\nE) OBST CRANE ERECTED 4739.12N 00929.80E, 350FT AGL, 1720FT AMSL, LGT.\n\nC0981/26 NOTAMN\nQ) EDGG/QRRCA/IV/BO/W/000/055/4831N00932E010\nA) EDGG B) 2612090800 C) 2612091600\nE) ED-R 132 ACT.\nF) GND G) 5500FT AMSL',
- nhide:{'A0487/26':true},nsrc:{src:'sample'},nfir:'',aloft:null,windy:null,fpl_ar:null,wxsrc:null,atis:null,
+ nhide:{'A0487/26':true},nsrc:{src:'sample'},nfir:'',aloft:null,fpl_ar:null,wxsrc:null,atis:null,
  pic:'',pob:1,fpl_st:'none',fpl_lvl:'VFR',fpl_id:'',fpl_type:'',fpl_eq:'',fpl_route:'',
  acoa:'',enr:'',rwx_model:'auto',route:null,route_dec:null,rwx:null,sig:null,
  p_dep_elev:1276,p_dep_rwy:'25',p_dep_hdg:252,p_dep_len:3345,p_dep_surf:'asph',p_dep_slope:0,p_dep_oat:'',p_dep_qnh:'',p_dep_poh:'',p_dep_flaps:'',p_dep_man:false,
@@ -841,8 +838,9 @@ const NCAT=[['dep','Departure'],['dst','Destination'],['alt','Alternate'],['enr'
 function catN(n,dep,dst,alt){const a=(n.ad||'').toUpperCase();if(a){for(const [k,v] of [['dep',dep],['dst',dst],['alt',alt]])if(a===(v||'').trim().toUpperCase())return k}return'enr'}
 const nGroups=(list,S)=>NCAT.map(([k,l])=>({k,l,ic:k=='enr'?'':(S[k]||'').trim().toUpperCase(),ns:list.filter(n=>catN(n,S.dep,S.dst,S.alt)===k)}));
 /* ---------- Live data: data proxy (aviationweather.gov, autorouter, FAA) and Open-Meteo ---------- */
-const CKEY='wnpfa-conn';let CONN={proxy:'',arUser:'',arPass:'',arToken:'',arExp:0,faaId:'',faaSecret:'',windyKey:'',windyModel:'iconEu',aidUrl:'',aidKey:'',aidCust:''};
+const CKEY='wnpfa-conn';let CONN={proxy:'',arUser:'',arPass:'',arToken:'',arExp:0,faaId:'',faaSecret:'',aidUrl:'',aidKey:'',aidCust:''};
 try{const c=JSON.parse(localStorage.getItem(CKEY)||'null');if(c&&typeof c=='object')CONN=Object.assign(CONN,c)}catch(e){}
+delete CONN.windyKey;delete CONN.windyModel;
 const saveC=(sync=true)=>{try{localStorage.setItem(CKEY,JSON.stringify(CONN))}catch(e){}if(sync)markLocal('conn')};
 const FIRS={ED:['EDGG','EDMM','EDWW'],ET:['EDGG','EDMM','EDWW'],LS:['LSAS'],LO:['LOVV'],LK:['LKAA'],EP:['EPWW'],EH:['EHAA'],EB:['EBBU'],EL:['EBBU'],LF:['LFFF','LFEE','LFMM','LFRR','LFBB'],LI:['LIMM','LIRR','LIBB'],EK:['EKDK'],LJ:['LJLA'],LH:['LHCC'],LZ:['LZBB'],EG:['EGTT','EGPX'],EI:['EISN'],ES:['ESAA'],EN:['ENOR'],EF:['EFIN'],LD:['LDZO'],LE:['LECM','LECB']};
 /* FIRs for en-route NOTAMs: typed list, else from the countries of departure, destination and alternate */
@@ -902,10 +900,9 @@ const lvlFor=ft=>PLV.reduce((a,b)=>Math.abs(b-paHpa(ft))<Math.abs(a-paHpa(ft))?b
 const brg=(a,b)=>{const r=Math.PI/180,y=Math.sin((b.lon-a.lon)*r)*Math.cos(b.lat*r),x=Math.cos(a.lat*r)*Math.sin(b.lat*r)-Math.sin(a.lat*r)*Math.cos(b.lat*r)*Math.cos((b.lon-a.lon)*r);return(Math.atan2(y,x)/r+360)%360};
 function aloftPts(F){const a=apPt('dep'),b=apPt('dst'),d=etdD();if(!a||!b||!d)return null;const t0=+d,t1=t0+F.tripMin*6e4;
  return[{n:'Departure '+S.dep.toUpperCase(),lat:a.lat,lon:a.lon,t:t0},{n:'Midpoint',lat:(a.lat+b.lat)/2,lon:(a.lon+b.lon)/2,t:(t0+t1)/2},{n:'Destination '+S.dst.toUpperCase(),lat:b.lat,lon:b.lon,t:t1}]}
-MODELS.unshift(['windy','Windy']);
-const modelName=id=>id=='windy'?'Windy '+wmName((S.windy&&S.windy.model)||CONN.windyModel||'iconEu'):(MODELS.find(m=>m[0]==id)||[0,id])[1];
+const modelName=id=>(MODELS.find(m=>m[0]==id)||[0,id])[1];
 function aloftUrl(pts,lvl){const h=t=>new Date(Math.round(t/36e5)*36e5).toISOString().slice(0,13)+':00',ts=pts.map(p=>p.t);
- return'https://api.open-meteo.com/v1/forecast?latitude='+pts.map(p=>p.lat.toFixed(3)).join(',')+'&longitude='+pts.map(p=>p.lon.toFixed(3)).join(',')+'&hourly='+['wind_speed','wind_direction','temperature'].map(v=>v+'_'+lvl+'hPa').join(',')+',freezing_level_height&models='+MODELS.filter(m=>m[0]!='windy').map(m=>m[0]).join(',')+'&wind_speed_unit=kn&timezone=GMT&start_hour='+h(Math.min(...ts))+'&end_hour='+h(Math.max(...ts))}
+ return'https://api.open-meteo.com/v1/forecast?latitude='+pts.map(p=>p.lat.toFixed(3)).join(',')+'&longitude='+pts.map(p=>p.lon.toFixed(3)).join(',')+'&hourly='+['wind_speed','wind_direction','temperature'].map(v=>v+'_'+lvl+'hPa').join(',')+',freezing_level_height&models='+MODELS.map(m=>m[0]).join(',')+'&wind_speed_unit=kn&timezone=GMT&start_hour='+h(Math.min(...ts))+'&end_hour='+h(Math.max(...ts))}
 function aloftParse(j,pts,lvl){const arr=Array.isArray(j)?j:[j];
  return pts.map((p,i)=>{const H=(arr[i]||{}).hourly||{},T=(H.time||[]).map(s=>Date.parse(s+'Z'));let ix=-1,best=Infinity;T.forEach((t,k)=>{const d=Math.abs(t-p.t);if(d<best){best=d;ix=k}});
   const m={};MODELS.forEach(([id])=>{const g=v=>{const a=H[v+'_'+id];return a&&ix>=0&&a[ix]!=null?a[ix]:null},ws=g('wind_speed_'+lvl+'hPa'),wd=g('wind_direction_'+lvl+'hPa');if(ws!=null&&wd!=null)m[id]={ws,wd,t:g('temperature_'+lvl+'hPa'),fz:g('freezing_level_height')}});
@@ -915,7 +912,7 @@ function aloftWind(al){if(!al||!al.pts)return null;const c=[],used=[];al.pts.for
  return c.length?{comp:c.reduce((a,b)=>a+b,0)/c.length,models:used.map(modelName)}:null}
 /* the forecast counts for the fuel plan only while it was loaded for this route, ETD hour, cruise level and model choice */
 const wxKey=()=>['dep','dst','alt'].map(k=>String(S[k]||'').toUpperCase()).join(' ');
-/* live data loads by itself: METAR/TAF and NOTAMs through the proxy, the model forecast from Open-Meteo and Windy;
+/* live data loads by itself: METAR/TAF and NOTAMs through the proxy, the model forecast from Open-Meteo;
    again when the aerodromes, ETD or cruise level change or the data are old (weather 20 min, NOTAMs and models 60 min) */
 const AUTO={t:0,last:{}};
 function autoData(){if(TESTMODE||locked())return;clearTimeout(AUTO.t);AUTO.t=setTimeout(autoRun,1200)}
@@ -927,64 +924,17 @@ function autoRun(){const now=Date.now(),fresh=(o,key,age)=>o&&o.at&&o.key===key&
  const rk=routeKey();if(apPt('dep')&&apPt('dst')&&!userRouteTxt()&&!(S.route&&S.route.key===rk)&&!tried('rt',rk))findRoute();
  const R=routeCur(),wk=rwxKey();if(R&&!R.pending&&etdD()&&!fresh(S.rwx,wk,60*6e4)&&!tried('rw',wk))loadRouteWx();
  if(proxyUrl()&&R&&!R.pending){const sk=routeSig(R);if(!fresh(S.sig,sk,30*6e4)&&!tried('sg',sk))loadSig()}}
-const aloftKey=()=>[S.dep,S.dst,String(S.etd||'').slice(0,13),lvlFor(num(S.f_pa)),CONN.windyKey?CONN.windyModel||'iconEu':''].join('|').toUpperCase();
+const aloftKey=()=>[S.dep,S.dst,String(S.etd||'').slice(0,13),lvlFor(num(S.f_pa))].join('|').toUpperCase();
 const windAuto=()=>{const W=rwxCur(),c=W?rwxWind(W):null;return c||(S.aloft&&S.aloft.key===aloftKey()?aloftWind(S.aloft):null)};
 async function loadAloft(){const F=fuel(),pts=aloftPts(F);if(!pts){$('alSrc').textContent='Departure, destination and ETD are needed for the model forecast.';return}
- const lvl=lvlFor(num(S.f_pa)),key=CONN.windyKey,model=CONN.windyModel||'iconEu',el=['dep','dst'].map(k=>{const a=apOf(k);return a&&a[4]!=null?+a[4]:0});
+ const lvl=lvlFor(num(S.f_pa)),el=['dep','dst'].map(k=>{const a=apOf(k);return a&&a[4]!=null?+a[4]:0});
  pts.forEach((p,i)=>p.elev=i==0?el[0]:i==2?el[1]:(el[0]+el[1])/2);$('alSrc').textContent='Loading the model forecast…';
  const om=fetch(aloftUrl(pts,lvl)).then(async r=>{const j=await r.json().catch(()=>({}));if(!r.ok||j.error)throw new Error(j.reason||'HTTP '+r.status);return j});
- const wy=key?Promise.all(pts.map(p=>windyFetch(p,model,key))):Promise.resolve(null);
- const [a,b]=await Promise.allSettled([om,wy]),errs=[];
+ const [a]=await Promise.allSettled([om]),errs=[];
  const al={at:Date.now(),lvl,ft:num(S.f_pa),track:brg(apPt('dep'),apPt('dst')),key:aloftKey(),pts:a.status=='fulfilled'?aloftParse(a.value,pts,lvl):pts.map(p=>({n:p.n,t:p.t,m:{}}))};
  if(a.status=='rejected')errs.push('Open-Meteo: '+a.reason.message);
- if(b.status=='fulfilled'&&b.value){S.windy={at:Date.now(),model,key:al.key,pts:b.value.map((j,i)=>windyParse(j,pts[i]))};windyInto(al,S.windy)}
- else{S.windy=null;if(b.status=='rejected')errs.push(b.reason.message)}
  al.err=errs.join(' · ');S.aloft=al;save();render()}
-/* Windy cruise-level wind into the model table, as the first model */
-function windyInto(al,W){W.pts.forEach((p,i)=>{const l=p.lv.find(x=>x.lvl==al.lvl);if(l&&l.ws!=null&&al.pts[i])al.pts[i].m.windy={ws:l.ws,wd:l.wd,t:l.t,fz:p.fz!=null&&isFinite(p.fz)?p.fz/3.28084:null}})}
-/* ---------- Windy Point Forecast API: own key from Settings, called straight from this browser (Windy allows it) ---------- */
-const WMODELS=[['iconD2','ICON-D2'],['iconEu','ICON-EU'],['arome','AROME'],['icon','ICON'],['gfs','GFS']],WALL=[1000,950,925,900,850,800,700,600,500],WSHOW=[925,850,700,500];
-const WPAR=['temp','dewpoint','precip','wind','windGust','cape','ptype','lclouds','mclouds','hclouds','rh','gh','pressure','cbase','visibility'],WPAR0=['temp','dewpoint','precip','wind','windGust','cape','lclouds','mclouds','hclouds','rh','pressure'];
-const PTYPE={1:'rain',3:'freezing rain',5:'snow',7:'rain and snow',8:'ice pellets'};
-const wmName=id=>(WMODELS.find(m=>m[0]==id)||[0,id])[1];
-const windyBody=(p,model,key,par)=>({lat:+p.lat.toFixed(2),lon:+p.lon.toFixed(2),model,parameters:par,levels:['surface',...WALL.map(l=>l+'h')],key});
-/* all parameters first; a model that rejects some of them is asked again for the ones every model has */
-async function windyFetch(p,model,key){let par=WPAR;for(;;){let r;try{r=await fetch('https://api.windy.com/api/point-forecast/v2',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(windyBody(p,model,key,par))})}catch(e){throw new Error('Windy did not answer ('+e.message+')')}
- if(r.status==204)throw new Error('Windy '+wmName(model)+' has no forecast for this route: choose another Windy model in Settings');
- const j=await r.json().catch(()=>({}));if(r.ok)return j;const m=String(j.message||j.error||'HTTP '+r.status);
- if(/key/i.test(m)||par===WPAR0)throw new Error('Windy: '+m);par=WPAR0}}
-/* one point: the forecast time nearest the time over the point; units as Windy states them (K, m/s, m, Pa) */
-function windyParse(j,p){const ts=j.ts||[],U=j.units||{};let ix=-1,best=Infinity;ts.forEach((t,k)=>{const d=Math.abs(t-p.t);if(d<best){best=d;ix=k}});
- const g=k=>{const a=j[k];return a&&ix>=0&&a[ix]!=null&&isFinite(a[ix])?+a[ix]:null};
- const T=k=>{const v=g(k);return v==null?null:U[k]=='K'?v-273.15:/F$/.test(U[k]||'')?(v-32)/1.8:v};
- const kt=(v,u)=>v==null?null:u=='m*s-1'?v*1.943844:u=='km*h-1'?v/1.852:v,len=k=>{const v=g(k);return v==null?null:U[k]=='km'?v*1000:v};
- const W=lv=>{const u=g('wind_u-'+lv),v=g('wind_v-'+lv);if(u==null||v==null)return null;const f=kt(1,U['wind_u-'+lv]);return{ws:Math.hypot(u,v)*f,wd:(Math.atan2(-u,-v)*180/Math.PI+360)%360||360}};
- const pr=g('past3hprecip-surface'),pa=g('pressure-surface');
- const lv=WALL.map(l=>{const w=W(l+'h');return{lvl:l,ws:w?w.ws:null,wd:w?w.wd:null,t:T('temp-'+l+'h'),gh:len('gh-'+l+'h')}});
- const sfc={w:W('surface'),gust:kt(g('gust-surface'),U['gust-surface']),t:T('temp-surface'),td:T('dewpoint-surface'),p:pa==null?null:U['pressure-surface']=='Pa'?pa/100:pa,
-  cl:[g('lclouds-surface'),g('mclouds-surface'),g('hclouds-surface')],cb:len('cbase-surface'),vis:len('visibility-surface'),pr:pr==null?null:U['past3hprecip-surface']=='m'?pr*1000:pr,pt:g('ptype-surface'),cape:g('cape-surface')};
- return{n:p.n,t:p.t,at:ix>=0?ts[ix]:null,elev:p.elev||0,sfc,lv,fz:fzLevel(sfc.t,p.elev||0,lv)}}
-/* lowest 0 °C crossing in ft AMSL from the surface temperature and the pressure levels (geopotential height, else standard atmosphere); Infinity = above 500 hPa */
-function fzLevel(t0,elevFt,lv){const e=elevFt||0,pts=[[e,t0]].concat(lv.map(l=>[l.gh!=null?l.gh*3.28084:hpaFt(l.lvl),l.t])).filter(x=>x[1]!=null&&x[0]>=e-1).sort((a,b)=>a[0]-b[0]);
- if(!pts.length)return null;if(pts[0][1]<=0)return pts[0][0];for(let i=1;i<pts.length;i++){const [h0,a]=pts[i-1],[h1,b]=pts[i];if(a>0&&b<=0)return h0+(h1-h0)*a/(a-b)}return Infinity}
-const fzTxt=(fz,e)=>fz==null?'–':fz===Infinity?'above FL180':fz<=(e||0)+100?'surface':fm(Math.round(fz/100)*100)+' ft';
-/* what the model says that matters for the flight: thunderstorms, freezing rain, icing, gusts, visibility, low cloud */
-function windyHints(W,cruiseFt){const ms=[];if(!W||!W.pts)return ms;W.pts.forEach(p=>{const s=p.sfc,n=p.n;
- if(s.cape!=null&&s.cape>=1000)ms.push([2,n+': CAPE '+fm(Math.round(s.cape))+' J/kg, thunderstorms likely']);else if(s.cape!=null&&s.cape>=300)ms.push([1,n+': CAPE '+fm(Math.round(s.cape))+' J/kg, showers or thunderstorms possible']);
- if(s.pt==3)ms.push([2,n+': freezing rain forecast']);
- const wet=(s.cl[0]||0)>=50||(s.cl[1]||0)>=50||(s.pr||0)>=0.2;if(p.fz!=null&&p.fz!==Infinity&&p.fz<=cruiseFt+500&&wet)ms.push([1,n+': freezing level '+fzTxt(p.fz,p.elev)+' with cloud or precipitation, icing risk at '+fm(cruiseFt)+' ft']);
- if(s.gust!=null&&s.gust>=num(PS.maxGust))ms.push([1,n+': gusts '+Math.round(s.gust)+' kt, your limit is '+PS.maxGust+' kt']);
- if(s.vis!=null&&s.vis<5000)ms.push([1,n+': model visibility '+fm(Math.round(s.vis/100)*100)+' m']);
- if(s.cb!=null&&s.cb*3.28084<1500&&(s.cl[0]||0)>=50)ms.push([1,n+': cloud base '+fm(Math.round(s.cb*3.28084/100)*100)+' ft above ground'])});return ms}
 const pctTxt=v=>v==null?'–':Math.round(v)+'';
-function windyHtml(W){if(!CONN.windyKey)return'<p class="sum">Add your Windy Point Forecast API key under Settings → Live data for a route forecast with surface wind and gusts, cloud, precipitation, CAPE, freezing level and winds and temperatures aloft.</p>';
- if(!W||!W.pts)return'<p class="sum">'+(S.aloft&&S.aloft.err&&/Windy/.test(S.aloft.err)?esc(S.aloft.err.split(' · ').filter(x=>/Windy/.test(x)).join(' ')):'Loads with the model forecast once departure, destination and ETD are set.')+'</p>';
- const sw=s=>s.w?String(Math.round(s.w.wd)%360||360).padStart(3,'0')+'° '+Math.round(s.w.ws)+(s.gust!=null&&s.gust>=s.w.ws+5?' G'+Math.round(s.gust):'')+' kt':'–';
- let h='<div style="overflow-x:auto"><table class="aloft"><thead><tr><th></th><th>Surface wind</th><th>Temp / dew point</th><th>Cloud low / mid / high %</th><th>Cloud base</th><th>Visibility</th><th>Precip. 3 h</th><th>CAPE</th><th>0 °C level</th></tr></thead><tbody>'+
-  W.pts.map(p=>{const s=p.sfc;return'<tr><th>'+esc(p.n)+'<br><span class="sum">'+(p.at?utz(new Date(p.at)):'–')+'</span></th><td class="nu">'+sw(s)+'</td><td class="nu">'+(s.t!=null?fm(Math.round(s.t))+' / '+(s.td!=null?fm(Math.round(s.td)):'–')+' °C':'–')+'</td><td class="nu">'+s.cl.map(pctTxt).join(' / ')+'</td><td class="nu">'+(s.cb!=null?fm(Math.round(s.cb*3.28084/100)*100)+' ft AGL':'–')+'</td><td class="nu">'+(s.vis!=null?(s.vis>=10000?'10 km+':fm(Math.round(s.vis/100)*100)+' m'):'–')+'</td><td class="nu">'+(s.pr!=null?fm(Math.round(s.pr*10)/10)+' mm'+(PTYPE[s.pt]?' '+PTYPE[s.pt]:''):'–')+'</td><td class="nu">'+(s.cape!=null?fm(Math.round(s.cape))+' J/kg':'–')+'</td><td class="nu">'+fzTxt(p.fz,p.elev)+'</td></tr>'}).join('')+'</tbody></table></div>';
- h+='<div style="overflow-x:auto;margin-top:10px"><table class="aloft"><thead><tr><th>Wind and temperature aloft</th>'+W.pts.map(p=>'<th>'+esc(p.n)+'</th>').join('')+'</tr></thead><tbody>'+
-  WSHOW.map(l=>'<tr><th>'+l+' hPa<br><span class="sum">≈ '+fm(Math.round(hpaFt(l)/500)*500)+' ft</span></th>'+W.pts.map(p=>{const x=p.lv.find(y=>y.lvl==l)||{};return'<td class="nu">'+wTxt(x.ws!=null?{ws:x.ws,wd:x.wd,t:x.t}:null)+'</td>'}).join('')+'</tr>').join('')+'</tbody></table></div>';
- const ms=windyHints(W,num(S.f_pa));return h+(ms.length?li(ms):'')+'<p class="sum">Windy '+wmName(W.model)+', loaded '+utz(new Date(W.at))+'. Model output, not an official forecast: check it against METAR, TAF and the area forecast.</p>'}
 const wTxt=w=>w?String(Math.round(w.wd)%360||360).padStart(3,'0')+'° '+Math.round(w.ws)+' kt'+(w.t!=null?' · '+fm(w.t)+' °C':''):'–';
 function aloftHtml(al){if(!al||!al.pts)return'<p class="sum">No model forecast loaded.</p>';const W2=aloftWind(al);
  const MS=MODELS.filter(m=>al.pts.some(p=>p.m[m[0]]));if(!MS.length)return'<p class="sum">'+(al.err?'Not loaded: '+esc(al.err):'No model forecast for this route.')+'</p>';
@@ -1215,8 +1165,9 @@ function rwxHtml(W,R,F){if(!R)return'<p class="sum">Departure and destination ar
  const ft=cruiseFt(),ms=rwxHints(W,ft),step=Math.max(1,Math.ceil(W.pts.length/12));
  const rows=W.pts.filter((p,i)=>i%step==0||i==W.pts.length-1).map(p=>{const s=p.sfc,c=rAt(p,ft),cb=cbEst(s);return'<tr><td class="n">'+fm(p.d)+'</td><td class="n">'+utz(new Date(p.t))+'</td><td>'+esc(RWC[s.code]||'–')+'</td><td class="n">'+s.cl.map(pctTxt).join(' / ')+'</td><td class="n">'+(cb!=null?fm(cb):'–')+'</td><td class="n">'+(s.vis!=null?(s.vis>=10000?'10 km+':fm(Math.round(s.vis/100)*100)+' m'):'–')+'</td><td class="n">'+(s.ws!=null?String(Math.round(s.wd)%360||360).padStart(3,'0')+'/'+Math.round(s.ws)+(s.gust!=null&&s.gust>=s.ws+5?'G'+Math.round(s.gust):''):'–')+'</td><td class="n">'+(c&&c.ws!=null?String(Math.round(c.wd)%360||360).padStart(3,'0')+'/'+Math.round(c.ws)+(c.t!=null?' '+fm(Math.round(c.t))+'°':''):'–')+'</td><td class="n">'+(s.fz!=null?fm(Math.round(s.fz*3.28084/100)*100):'–')+'</td><td class="n">'+(s.cape!=null?fm(Math.round(s.cape)):'–')+'</td><td>'+esc(rwmName(p.m))+'</td></tr>'}).join('');
  return rwxSvg(W,R,F)+(ms.length?li(ms):'<ul class="msgs"><li class="m0">No significant weather along the route in the model forecast.</li></ul>')+
-  '<div class="scroll"><table class="t"><thead><tr><th class="n">NM</th><th class="n">Time</th><th>Weather</th><th class="n">Cloud L/M/H %</th><th class="n">Base ft AGL</th><th class="n">Vis.</th><th class="n">Surface wind</th><th class="n">'+fm(ft)+' ft</th><th class="n">0 °C ft</th><th class="n">CAPE</th><th>Model</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+
-  '<p class="sum">Open-Meteo, '+W.pts.length+' points along the route at the time over each point, loaded '+utz(new Date(W.at))+'. Cloud base estimated from the temperature–dew point spread (400 ft per °C); visibility only where the model provides it.'+(W.err?' '+esc(W.err)+'.':'')+' Model output, not an official forecast: check it against METAR, TAF, GAFOR and the area forecast.</p>'}
+  '<details id="rwxDet" class="rwxdet"'+(RWXOPEN?' open':'')+'><summary>Data along the route ('+W.pts.length+' points)</summary><div class="scroll"><table class="t"><thead><tr><th class="n">NM</th><th class="n">Time</th><th>Weather</th><th class="n">Cloud L/M/H %</th><th class="n">Base ft AGL</th><th class="n">Vis.</th><th class="n">Surface wind</th><th class="n">'+fm(ft)+' ft</th><th class="n">0 °C ft</th><th class="n">CAPE</th><th>Model</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+
+  '<p class="sum">Open-Meteo, '+W.pts.length+' points along the route at the time over each point, loaded '+utz(new Date(W.at))+'. Cloud base estimated from the temperature–dew point spread (400 ft per °C); visibility only where the model provides it.'+(W.err?' '+esc(W.err)+'.':'')+' Model output, not an official forecast: check it against METAR, TAF, GAFOR and the area forecast.</p></details>'}
+let RWXOPEN=false;document.addEventListener('toggle',e=>{if(e.target&&e.target.id=='rwxDet')RWXOPEN=e.target.open},true);
 function rwxBrief(html){const W=rwxCur(),R=routeCur();if(!W)return html?'':[];const ms=rwxHints(W,cruiseFt()),mods=[...new Set(W.pts.map(p=>rwmName(p.m)))].join(', ');
  const t='Weather along the route ('+mods+', '+W.pts.length+' points): '+(ms.length?ms.map(m=>m[1]).join('; '):'no significant weather in the model forecast')+'.';
  return html?'<p>'+esc(t)+'</p>':[t]}
@@ -1435,7 +1386,7 @@ const u8=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.cha
 async function deriveKey(pw,email){const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveBits']);
  return bs(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:new TextEncoder().encode('wnpfa-conn|'+email.toLowerCase()),iterations:100000},k,256))}
 const aesKey=k=>crypto.subtle.importKey('raw',u8(k),'AES-GCM',false,['encrypt','decrypt']);
-async function encConn(c,k){const iv=crypto.getRandomValues(new Uint8Array(12)),pt=new TextEncoder().encode(JSON.stringify({proxy:c.proxy||'',arUser:c.arUser||'',arPass:c.arPass||'',faaId:c.faaId||'',faaSecret:c.faaSecret||'',windyKey:c.windyKey||'',windyModel:c.windyModel||'iconEu',aidUrl:c.aidUrl||'',aidKey:c.aidKey||'',aidCust:c.aidCust||''}));
+async function encConn(c,k){const iv=crypto.getRandomValues(new Uint8Array(12)),pt=new TextEncoder().encode(JSON.stringify({proxy:c.proxy||'',arUser:c.arUser||'',arPass:c.arPass||'',faaId:c.faaId||'',faaSecret:c.faaSecret||'',aidUrl:c.aidUrl||'',aidKey:c.aidKey||'',aidCust:c.aidCust||''}));
  return{v:1,iv:bs(iv),ct:bs(await crypto.subtle.encrypt({name:'AES-GCM',iv},await aesKey(k),pt))}}
 async function decConn(o,k){const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:u8(o.iv)},await aesKey(k),u8(o.ct));return JSON.parse(new TextDecoder().decode(pt))}
 async function api(path,method='GET',body){const u=proxyUrl();if(!/^(https:\/\/[^/]+|http:\/\/(localhost|127\.0\.0\.1)(:\d+)?)/.test(u))throw new Error('enter the server (data proxy URL) first');
@@ -1457,7 +1408,7 @@ async function pull(){if(!ACCT)return;const d=await api('/data'),L=lat(),P=pend(
  const take={settings:()=>{PS=Object.assign({},SDEF,d.settings);try{localStorage.setItem(SKEY,JSON.stringify(PS))}catch(e){}},
   flight:()=>{if(SHARED)return false;S=clean(Object.assign(DEF(),d.flight));try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}},
   logbook:()=>{LOG=normLog(d.logbook);try{localStorage.setItem(LKEY,JSON.stringify(LOG))}catch(e){}},
-  conn:async()=>{const c=await decConn(d.conn,ACCT.key);Object.assign(CONN,c);CONN.arToken='';CONN.arExp=0;saveC(false)}};
+  conn:async()=>{const c=await decConn(d.conn,ACCT.key);Object.assign(CONN,c);delete CONN.windyKey;delete CONN.windyModel;CONN.arToken='';CONN.arExp=0;saveC(false)}};
  for(const k of['settings','flight','logbook','conn']){const w=syncPick(k,d,at,L,P);
   if(w=='send')SYNC.dirty[k]=true;
   else if(w=='take'){try{if(await take[k]()===false)continue;setLat(k,at[k]);setPend(k,0);delete SYNC.dirty[k];ch=true}catch(e){if(k=='conn')SYNC.txt='The saved connection could not be decrypted.'}}}
@@ -2262,7 +2213,7 @@ function render(){
  $('nEmpty').textContent=ns.length?rel+' NOTAMs go into the briefing'+(out.length?', '+out.length+' set aside':'')+(hid.length?', '+hid.length+' hidden.':'.'):'No NOTAMs loaded. Load them or confirm in the checklist.';
  // live weather status and winds aloft
  $('wxSrc').textContent=S.wxsrc&&S.wxsrc.at?'aviationweather.gov · loaded '+utz(new Date(S.wxsrc.at))+(S.wxsrc.miss&&S.wxsrc.miss.length?' · no METAR for '+S.wxsrc.miss.join(', '):''):'Sample METAR and TAF.';
- $('aloft').innerHTML=aloftHtml(S.aloft);$('alSrc').textContent='';$('windy').innerHTML=windyHtml(S.windy&&S.windy.key===aloftKey()?S.windy:null);
+ $('aloft').innerHTML=aloftHtml(S.aloft);$('alSrc').textContent='';
  [['f_dist','fDistSrc','dep','dst',fDist()],['f_altd','fAltdSrc','dst','alt',fAltd()]].forEach(([f,id,x,y,v])=>{const d=distAuto(x,y),el=$(f),man=!!S[f+'_man'];if(document.activeElement!==el)el.value=v||(f=='f_altd'&&!S.alt?'':v);
   $(id).innerHTML=f=='f_altd'&&!S.alt?'No alternate entered':d==null?'Aerodrome position unknown: enter the distance':man?'Your value · '+(f=='f_dist'&&RT0&&!RT0.direct?'route '+fm(Math.ceil(RT0.dist-1e-6)):'great circle '+fm(d))+' NM <button type="button" class="lnk" data-dauto="'+f+'">use it</button>':(f=='f_dist'&&RT0&&!RT0.direct?RLAB[RT0.mode]+', '+(RT0.pts.length-1)+' legs':'Great circle '+String(S[x]).toUpperCase()+'–'+String(S[y]).toUpperCase())+', rounded up · overwrite to use your own value'});
  {const WA=windAuto(),fw=$('f_wind');if(document.activeElement!==fw)fw.value=fWind();$('fWindSrc').innerHTML=!WA?'No model forecast for this flight yet':S.f_wind_man?'Your value · forecast '+(WA.comp<0?'':'+')+Math.round(WA.comp)+' kt <button type="button" class="lnk" data-dauto="f_wind">use it</button>':'Forecast ('+esc(WA.models.join(', '))+') · overwrite to use your own value'}
@@ -2397,17 +2348,13 @@ const ckRec=g=>ckList(g).map(x=>{const a=ckAuto(x[0]),au=!S.chk[x[0]]&&a&&a.ok==
 const apName=k=>{const a=apOf(k);return esc((S[k]||'–').toUpperCase())+(a?' <span class="sum">'+esc(a[1])+'</span>':'')};
 const FPLST={none:'No flight plan',todo:'To be filed',filed:'Filed and acknowledged'};
 /* every item still open (caution or warning, unchecked checklist entries), by section, as [level, text] */
-const windyCur=()=>S.windy&&S.windy.key===aloftKey()?S.windy:null;
-/* Windy in the briefing: one line per point and the model hints (html for the sheet, text lines for the export) */
-function windyBrief(html){const W=windyCur();if(!W)return html?'':[];const L=W.pts.map(p=>{const s=p.sfc;return p.n+(p.at?' '+utz(new Date(p.at)):'')+': surface '+(s.w?String(Math.round(s.w.wd)%360||360).padStart(3,'0')+'° '+Math.round(s.w.ws)+(s.gust!=null?' G'+Math.round(s.gust):'')+' kt':'–')+', cloud '+s.cl.map(pctTxt).join('/')+' %'+(s.cb!=null?', base '+fm(Math.round(s.cb*3.28084/100)*100)+' ft AGL':'')+(s.pr?', precip. '+fm(Math.round(s.pr*10)/10)+' mm':'')+', 0 °C '+fzTxt(p.fz,p.elev)+(s.cape!=null?', CAPE '+fm(Math.round(s.cape))+' J/kg':'')}),ms=windyHints(W,num(S.f_pa));
- return html?'<p><b>Windy '+wmName(W.model)+'</b>: '+L.map(esc).join('; ')+'.</p>'+(ms.length?li(ms):''):['Windy '+wmName(W.model)+':'].concat(L.map(x=>'  '+x),ms.map(m=>'  ['+LV[m[0]]+'] '+m[1]))}
 /* briefing section icons: a flight plan form and a diversion (branching arrow) */
 const LTI={pic:'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.6"/><path d="M7.2 8a4.8 4.8 0 0 1 9.6 0M7.2 8v1.6M16.8 8v1.6c0 1.6-1.3 2.6-3.2 2.6"/><path d="M4.5 21c.6-4 3.6-6.2 7.5-6.2s6.9 2.2 7.5 6.2"/></svg>',
  fpl:'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M8.5 12.5h7M8.5 16.5h4.5"/></svg>',
  acoa:'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 21V12a5 5 0 0 1 5-5h6M15 3.5 18.5 7 15 10.5M7 12V3"/></svg>'};
 function openItems(L){const {wx,pd,pa,F,B,PC}=L,AD={dep:'Departure',dst:'Destination',alt:'Alternate'},up=a=>a.filter(m=>m[0]>=1);
  const g=[['1','Pilot, flight plan, plan B',up(PC.ms)],
-  ['W','Weather',[].concat(...['dep','dst','alt'].map(k=>{const R=wx[k];return R.skip?[]:up(R.msgs||[]).map(m=>[m[0],AD[k]+(R.ic?' '+R.ic:'')+': '+m[1]])}),windyCur()?windyHints(windyCur(),num(S.f_pa)).map(m=>[m[0],'Model: '+m[1]]):[],rwxHints(rwxCur(),cruiseFt()).filter(m=>m[0]>=1).map(m=>[m[0],'Route: '+m[1]]),sigHits(routeCur(),F).map(x=>[sigLvl(x),sigTxt(x)]),ckOpen('W').map(x=>[1,'Open: '+x]))],
+  ['W','Weather',[].concat(...['dep','dst','alt'].map(k=>{const R=wx[k];return R.skip?[]:up(R.msgs||[]).map(m=>[m[0],AD[k]+(R.ic?' '+R.ic:'')+': '+m[1]])}),rwxHints(rwxCur(),cruiseFt()).filter(m=>m[0]>=1).map(m=>[m[0],'Route: '+m[1]]),sigHits(routeCur(),F).map(x=>[sigLvl(x),sigTxt(x)]),ckOpen('W').map(x=>[1,'Open: '+x]))],
   ['N','NOTAMs',ckOpen('N').map(x=>[1,'Open: '+x])],
   ['P','Performance',[].concat(...[pd,pa].map(p=>up(p.ms||[]).map(m=>[m[0],(p.to?'Takeoff ':'Landing ')+(p.to?S.dep:S.dst).toUpperCase()+': '+m[1]])))],
   ['F','Fuel',up(F.ms||[])],
@@ -2433,7 +2380,7 @@ function sheet(L){
  // W
  h+='<h3>'+lt(0)+'Meteorological information</h3>'+ref('NCO.OP.135(a)(2), NCO.OP.160, SERA.2010(b), ICAO Annex 2 2.3.2, Annex 6 Part II 2.2.3');
  ['dep','dst','alt'].forEach(k=>{const R=wx[k];if(R.skip)return;h+='<p style="margin:10px 0 2px"><b>'+({dep:'Departure',dst:'Destination',alt:'Alternate'})[k]+' '+esc(R.ic)+'</b> '+(R.met?'<span class="pill c-'+R.cat+'">'+R.cat+'</span> '+catPill(R.ap)+(R.tafAp?' TAF '+catPill(R.tafAp):'')+' '+esc(windTxt(R.met))+', '+visTxt(R.met)+', ceiling '+(R.met.ceil==null?'none':fm(R.met.ceil)+' ft')+', QNH '+(R.met.qnh||'–'):'')+'</p><pre>'+esc((S['m_'+k]||'').trim()||'no METAR')+(S['t_'+k]?'\n'+esc(S['t_'+k].trim()):'')+(atisFor(k)?atisFor(k).list.map(x=>'\n'+esc(atisLab(x))+': '+esc(x.txt)).join(''):'')+'</pre>'+li(R.msgs)});
- h+='<p style="margin:10px 0 2px"><b>En route</b></p>'+(S.aloft&&S.aloft.pts?'<p>Model wind '+S.aloft.lvl+' hPa: '+S.aloft.pts.map(p=>{const id=MODELS.map(m=>m[0]).find(k=>p.m[k]);return esc(p.n)+' '+(id?wTxt(p.m[id])+' ('+modelName(id)+')':'–')}).join('; ')+(windAuto()?'. Wind component in the fuel plan '+(windAuto().comp<0?'':'+')+Math.round(windAuto().comp)+' kt':'')+'.</p>':'')+windyBrief(true)+rwxBrief(true)+(()=>{const H=sigHits(routeCur(),L.F);return S.sig&&S.sig.list&&proxyUrl()?'<p>'+esc(H.length?'SIGMETs touching the route: '+H.map(sigTxt).join('; '):'No SIGMET touches the route during the flight.')+'</p>':''})()+li(ckRec('W'));
+ h+='<p style="margin:10px 0 2px"><b>En route</b></p>'+(S.aloft&&S.aloft.pts?'<p>Model wind '+S.aloft.lvl+' hPa: '+S.aloft.pts.map(p=>{const id=MODELS.map(m=>m[0]).find(k=>p.m[k]);return esc(p.n)+' '+(id?wTxt(p.m[id])+' ('+modelName(id)+')':'–')}).join('; ')+(windAuto()?'. Wind component in the fuel plan '+(windAuto().comp<0?'':'+')+Math.round(windAuto().comp)+' kt':'')+'.</p>':'')+rwxBrief(true)+(()=>{const H=sigHits(routeCur(),L.F);return S.sig&&S.sig.list&&proxyUrl()?'<p>'+esc(H.length?'SIGMETs touching the route: '+H.map(sigTxt).join('; '):'No SIGMET touches the route during the flight.')+'</p>':''})()+li(ckRec('W'));
  // N
  h+='<h3>'+lt(1)+'NOTAMs, aeronautical information and facilities</h3>'+ref('NCO.OP.135(a)(1), SERA.2010(b), ICAO Annex 2 2.3.2');
  h+=L.vis.length?nGroups(L.vis,S).map(g=>'<p style="margin:10px 0 2px"><b>'+g.l+(g.ic?' '+esc(g.ic):'')+'</b></p>'+(g.ns.length?g.ns.map(n=>'<pre>'+esc(n.id+(n.ad?' '+n.ad:'')+(n.b?' '+nTime(n.b)+'–'+nTime(n.c):'')+'\n'+n.e)+'</pre>').join(''):'<p>No NOTAMs.</p>')).join(''):'<p>No NOTAMs to brief.</p>';
@@ -2463,7 +2410,7 @@ function sheetText(){
  out.push('ETD '+utz(d)+' · ETA '+utz(e)+' · EET '+hm(F.tripMin)+' · ALTN '+(S.alt||'–')+' · Level '+(S.fpl_lvl||'–')+' · TAS '+fm(F.tas)+' kt · Endurance '+hm(F.end));
  out.push('','PILOT IN COMMAND');ckRec('B').forEach(x=>out.push('  '+x[1]));
  T.forEach(t=>out.push(t[0]+' '+t[1]+': '+LV[t[3]]+' – '+t[4]));
- out.push('','WEATHER');['dep','dst','alt'].forEach(k=>{const R=wx[k];if(R.skip)return;out.push(R.ic+(R.met?' ['+R.cat+(R.ap?', '+R.ap.c:'')+(R.tafAp?', TAF '+R.tafAp.c:'')+']':'')+': '+(S['m_'+k]||'no METAR').trim());if(S['t_'+k])out.push('  '+S['t_'+k].trim());const A=atisFor(k);if(A)A.list.forEach(x=>out.push('  '+atisLab(x)+': '+x.txt));R.msgs.forEach(m=>out.push('  ['+LV[m[0]]+'] '+m[1]))});if(S.aloft&&S.aloft.pts)out.push('Model wind '+S.aloft.lvl+' hPa: '+S.aloft.pts.map(p=>{const id=MODELS.map(m=>m[0]).find(k=>p.m[k]);return p.n+' '+(id?wTxt(p.m[id]):'–')}).join('; '));windyBrief(false).forEach(x=>out.push(x));rwxBrief(false).forEach(x=>out.push(x));sigHits(routeCur(),fuel()).forEach(x=>out.push(sigTxt(x)));ckRec('W').forEach(x=>out.push('  '+x[1]));
+ out.push('','WEATHER');['dep','dst','alt'].forEach(k=>{const R=wx[k];if(R.skip)return;out.push(R.ic+(R.met?' ['+R.cat+(R.ap?', '+R.ap.c:'')+(R.tafAp?', TAF '+R.tafAp.c:'')+']':'')+': '+(S['m_'+k]||'no METAR').trim());if(S['t_'+k])out.push('  '+S['t_'+k].trim());const A=atisFor(k);if(A)A.list.forEach(x=>out.push('  '+atisLab(x)+': '+x.txt));R.msgs.forEach(m=>out.push('  ['+LV[m[0]]+'] '+m[1]))});if(S.aloft&&S.aloft.pts)out.push('Model wind '+S.aloft.lvl+' hPa: '+S.aloft.pts.map(p=>{const id=MODELS.map(m=>m[0]).find(k=>p.m[k]);return p.n+' '+(id?wTxt(p.m[id]):'–')}).join('; '));rwxBrief(false).forEach(x=>out.push(x));sigHits(routeCur(),fuel()).forEach(x=>out.push(sigTxt(x)));ckRec('W').forEach(x=>out.push('  '+x[1]));
  out.push('','NOTAMS');if(LAST.vis.length)nGroups(LAST.vis,S).forEach(g=>{out.push(g.l+(g.ic?' '+g.ic:'')+(g.ns.length?'':': none'));g.ns.forEach(n=>out.push('  '+n.id+' '+n.ad+': '+n.e.replace(/\s+/g,' ')))});if(LAST.out.length)out.push('(set aside, not valid at flight time or outside the route corridor: '+LAST.out.map(n=>n.id).join(', ')+')');if(LAST.hid.length)out.push('(hidden as not relevant: '+LAST.hid.map(n=>n.id).join(', ')+')');ckRec('N').forEach(x=>out.push('  '+x[1]));
  if((S.enr||'').trim())out.push('Route notes: '+S.enr.trim());
  out.push('','PERFORMANCE');[pd,pa].forEach(p=>out.push((p.to?'Takeoff ':'Landing ')+(p.to?S.dep:S.dst)+' rwy '+(p.to?S.p_dep_rwy:S.p_dst_rwy)+': PA '+fm(p.pa)+' ft, DA '+fm(p.da)+' ft, '+fm(p.mass)+' kg, required '+fm(p.req)+' m of '+fm(p.av)+' m ('+fm(p.use)+' %)'));
@@ -2484,7 +2431,7 @@ function clean(s){
  s.nhide=s.nhide&&typeof s.nhide=='object'?s.nhide:{};s.chk=s.chk&&typeof s.chk=='object'?s.chk:{};
  if(typeof s.acoa_auto!='boolean')s.acoa_auto=!(s.acoa||'').trim()||/^Weather below minima en route or at [\w-]+: divert to [\w-]+ or return to [\w-]+\.$/.test(s.acoa.trim());
  delete s.route_mode;if(String(s.fpl_route||'').trim().toUpperCase()=='DCT')s.fpl_route='';if(!RWM.some(m=>m[0]==s.rwx_model))s.rwx_model='auto';
- ['nsrc','aloft','wxsrc','atis','windy','fpl_ar','route','route_dec','rwx','sig'].forEach(k=>{if(!s[k]||typeof s[k]!='object')s[k]=k=='nsrc'?{src:'sample'}:null});if(typeof s.nfir!='string')s.nfir='';
+ delete s.windy;['nsrc','aloft','wxsrc','atis','fpl_ar','route','route_dec','rwx','sig'].forEach(k=>{if(!s[k]||typeof s[k]!='object')s[k]=k=='nsrc'?{src:'sample'}:null});if(typeof s.nfir!='string')s.nfir='';
  if(s.nst&&typeof s.nst=='object'){Object.keys(s.nst).forEach(k=>{if(s.nst[k]=='n')s.nhide[k]=true});delete s.nst}
  return s;
 }
@@ -2673,7 +2620,7 @@ twoStep($('a_del'),'Delete account',accRun('pwMsg',async()=>{if(!$('a_pw0').valu
 /* Test hook for tests.html: read access to state and the calculation functions */
 window.__wnpfa={get S(){return S},set S(v){S=v},get PS(){return PS},set PS(v){PS=v},get AP(){return AP},
  DEF,SDEF,DELPA,CH,CR,chartFull,esc,num,fm,hm,hmz,fold,isPIC,isCOP,irValid,paHpa,hpaFt,yBefore,daysTo,ymd,tafTime,nTime,visTxt,windTxt,expTxt,lgTime,lgSorted,regStats,impDateFmt,impDurFmt,impYes,fplId,fplType,etdD,etaD,parseMetar,parseTaf,catOf,apCat,evalWx,minima,fuel,wb,inPoly,perf,sunEl,nightInfo,
- fplText,fplNeed,pilotCheck,acoaGen,splitN,catN,nGroups,firAuto,firList,qPos,nWhy,segNM,applyWx,applyNotams,loadNotams,loadWx,lvlFor,brg,aloftUrl,aloftParse,aloftWind,loadAloft,get CONN(){return CONN},set CONN(v){CONN=v},get ACCT(){return ACCT},set ACCT(v){ACCT=v;saveA()},get GATEOFF(){return GATEOFF},set GATEOFF(v){GATEOFF=v},route,locked,accHost,picName,profName,sigFor,genTime,sheetText,renderProf,get FLIGHTS(){return FLIGHTS},get LOG(){return LOG},set LOG(v){LOG=normLog(v)},pMin,blockMin,utcAt,nightCalc,lgTotals,recency,reval,expState,lgCsv,normLog,ftl,fiReval,typeReval,recMatch,afIndex,afGet,afSearch,afVisits,lgPeriod,lgFilter,lgAgg,lgGroup,lgTotalsData,lapl,limitsData,regRead,regSave,regDelete,regFill,regFromLog,lgRegFill,get LGF(){return LGF},set LGF(v){LGF=v},get LGTAB(){return LGTAB},csvRows,impParse,impReg,impSim,adIcao,afReplace,afVisitedHtml,lgAuto,arToLog,t4,routeCountries,isFI,isFE,lgFnNorm,fnLabel,lgTimeErr,lgSwap,hhmmOk,fmtT,lgRegInfo,lgRegFill,lgAdCheck,lgVisited,regK,arMap,arReg,arAcAuto,crTab,crAt,phSet,phEval,phAdd,phRender,ph:()=>PH,aidfDates,acOpts,arac:()=>ARAC,isAr,routeMap,mapView,mapViewOf,mapViewZ,mapZoomAt,mapPan,mapKey,mapRender,MAPV,thinLL,asTxt,arAcTxt,rMode,routeKey,routeCur,apPt,parseRoute,userRoute,navIndex,rtCoord,rtDest,userRouteTxt,routeLegs,decodeRoute,AC,fplEq,acReg,POHS,isPoh,aidMsgs,aidFor,aidSet,aidReset,aidHtml,aidAuto,aidLvl,lgIfrFill,lgTypeLock,lgNightMin,lgCheck,lgCheckHtml,mfrOnly,normLog,atisParse,atisFor,atisLab,loadAtis,decKey,routeItem15,fplCoord,fplRoute,hull,thin,grow,cuts,pIn,asAvoid,asFt,vfrPath,findRoute,regionModel,rSamples,rwxUrl,rwxParse,rwxKey,rwxCur,rAt,rwxWind,rwxHints,rwxSvg,rwxHtml,cbEst,terrAt,sigHits,sigTxt,sigLvl,ptInPoly,metTime,windFor,routeSrcTxt,fWind,gcNM,distAuto,fDist,fAltd,wxKey,windyParse,windyBody,windyFetch,fzLevel,windyHints,windyHtml,windyInto,windAuto,aloftKey,autoRun,AUTO,fplBlock,fplFlat,fplArTxt,fplDo,arFpl,get WMODELS(){return WMODELS},lgClose,lgSync,lgStep,pilotNames,pilotSug,sugShow,lgCopyLast,apGet,apFromAf,acFind,fplPlace,get LGSHOW(){return LGSHOW},set LGSHOW(v){LGSHOW=v},lgChartData,drawLgChart,niceStep,get LGCH(){return LGCH},set LGCH(v){LGCH=v},ckAuto,ckDone,picIsMe,notify,notifyClose,isLP,lpLevel,lpList,lpDate,lgMatch,lgFltHtml,lgShow,regMatch,get LGS(){return LGS},set LGS(v){LGS=v},RGQ,regTableHtml,lgTableHtml,lgStatHtml,openItems,openCount,brfTitle,printBrf,printDone,ckList,ckOpen,get LAST(){return LAST},lgIcaoFix,afSearch,impDate,impClock,impDur,impRow,impBuild,impApply,lgKey,lgBackup,lgRestore,impLoad,get IMP(){return IMP},lgPrintHtml,lgOpen,lgRead,lgSave,lgDelete,renderLog,pilotCheck,clearSync(){clearTimeout(SYNC.timer);SYNC.dirty={}},deriveKey,encConn,decConn,signIn,pull,flushSync,markLocal,signOut,syncPick,pend,saveFlightAs,openFlight,deleteFlight,changePw,deleteAccount,renderAcc,rwyEnds,autoRwy,clean,acFind,render,sheetText};
+ fplText,fplNeed,pilotCheck,acoaGen,splitN,catN,nGroups,firAuto,firList,qPos,nWhy,segNM,applyWx,applyNotams,loadNotams,loadWx,lvlFor,brg,aloftUrl,aloftParse,aloftWind,loadAloft,get CONN(){return CONN},set CONN(v){CONN=v},get ACCT(){return ACCT},set ACCT(v){ACCT=v;saveA()},get GATEOFF(){return GATEOFF},set GATEOFF(v){GATEOFF=v},route,locked,accHost,picName,profName,sigFor,genTime,sheetText,renderProf,get FLIGHTS(){return FLIGHTS},get LOG(){return LOG},set LOG(v){LOG=normLog(v)},pMin,blockMin,utcAt,nightCalc,lgTotals,recency,reval,expState,lgCsv,normLog,ftl,fiReval,typeReval,recMatch,afIndex,afGet,afSearch,afVisits,lgPeriod,lgFilter,lgAgg,lgGroup,lgTotalsData,lapl,limitsData,regRead,regSave,regDelete,regFill,regFromLog,lgRegFill,get LGF(){return LGF},set LGF(v){LGF=v},get LGTAB(){return LGTAB},csvRows,impParse,impReg,impSim,adIcao,afReplace,afVisitedHtml,lgAuto,arToLog,t4,routeCountries,isFI,isFE,lgFnNorm,fnLabel,lgTimeErr,lgSwap,hhmmOk,fmtT,lgRegInfo,lgRegFill,lgAdCheck,lgVisited,regK,arMap,arReg,arAcAuto,crTab,crAt,phSet,phEval,phAdd,phRender,ph:()=>PH,aidfDates,acOpts,arac:()=>ARAC,isAr,routeMap,mapView,mapViewOf,mapViewZ,mapZoomAt,mapPan,mapKey,mapRender,MAPV,thinLL,asTxt,arAcTxt,rMode,routeKey,routeCur,apPt,parseRoute,userRoute,navIndex,rtCoord,rtDest,userRouteTxt,routeLegs,decodeRoute,AC,fplEq,acReg,POHS,isPoh,aidMsgs,aidFor,aidSet,aidReset,aidHtml,aidAuto,aidLvl,lgIfrFill,lgTypeLock,lgNightMin,lgCheck,lgCheckHtml,mfrOnly,normLog,atisParse,atisFor,atisLab,loadAtis,decKey,routeItem15,fplCoord,fplRoute,hull,thin,grow,cuts,pIn,asAvoid,asFt,vfrPath,findRoute,regionModel,rSamples,rwxUrl,rwxParse,rwxKey,rwxCur,rAt,rwxWind,rwxHints,rwxSvg,rwxHtml,cbEst,terrAt,sigHits,sigTxt,sigLvl,ptInPoly,metTime,windFor,routeSrcTxt,fWind,gcNM,distAuto,fDist,fAltd,wxKey,windAuto,aloftKey,autoRun,AUTO,fplBlock,fplFlat,fplArTxt,fplDo,arFpl,get WMODELS(){return WMODELS},lgClose,lgSync,lgStep,pilotNames,pilotSug,sugShow,lgCopyLast,apGet,apFromAf,acFind,fplPlace,get LGSHOW(){return LGSHOW},set LGSHOW(v){LGSHOW=v},lgChartData,drawLgChart,niceStep,get LGCH(){return LGCH},set LGCH(v){LGCH=v},ckAuto,ckDone,picIsMe,notify,notifyClose,isLP,lpLevel,lpList,lpDate,lgMatch,lgFltHtml,lgShow,regMatch,get LGS(){return LGS},set LGS(v){LGS=v},RGQ,regTableHtml,lgTableHtml,lgStatHtml,openItems,openCount,brfTitle,printBrf,printDone,ckList,ckOpen,get LAST(){return LAST},lgIcaoFix,afSearch,impDate,impClock,impDur,impRow,impBuild,impApply,lgKey,lgBackup,lgRestore,impLoad,get IMP(){return IMP},lgPrintHtml,lgOpen,lgRead,lgSave,lgDelete,renderLog,pilotCheck,clearSync(){clearTimeout(SYNC.timer);SYNC.dirty={}},deriveKey,encConn,decConn,signIn,pull,flushSync,markLocal,signOut,syncPick,pend,saveFlightAs,openFlight,deleteFlight,changePw,deleteAccount,renderAcc,rwyEnds,autoRwy,clean,acFind,render,sheetText};
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
 }
 </script>
