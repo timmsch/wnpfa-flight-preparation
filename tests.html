@@ -664,6 +664,10 @@ describe('Flights list paging',()=>{
 describe('Total hours chart',()=>{
  const F=(d,o)=>Object.assign({id:Math.random().toString(36).slice(2),kind:'flight',date:d,dep:'EDDS',arr:'EDNY',off:'09:00',reg:'D-ELPA',type:'P28A',cls:'SEP',mode:'SE',tot:60,fn:'PIC',pic:'SELF',ldgD:1},o);
  const NOW=Date.UTC(2026,11,14,12);const f=o=>Object.assign({period:'all',from:'',to:'',type:'',reg:'',pilot:'',af:'',cls:'',fn:'',cond:'',by:'type',bf:true},o);
+ test('Hours by function: PIC with instructor and examiner inside it, co-pilot and dual, share of the total',()=>{const L=[F('2026-01-05'),F('2026-01-06',{fn:'PIC',fi:true,tot:120}),F('2026-01-07',{fn:'PIC',fe:true,tot:30}),F('2026-01-08',{fn:'DUAL',tot:90}),F('2026-01-09',{fn:'COP',tot:45})];
+  const D={L,t:W.lgAgg(L),bf:null},R=W.lgFnData(D),g=l=>(R.find(r=>r.l==l)||{}).v;eq(g('PIC'),210);eq(g('Instructor'),120);eq(g('Examiner'),30);eq(g('Co-pilot'),45);eq(g('Dual (student)'),90);ok(!R.find(r=>r.l=='PICUS / SPIC'),'empty rows left out');
+  eq(Math.round(R.find(r=>r.l=='PIC').pct),61);eq(R.find(r=>r.l=='Instructor').sub,1);const d=document.createElement('div');d.innerHTML=W.lgFnHtml(D);eq(d.querySelectorAll('.fnb li').length,5);has(d.textContent,'of which Instructor');has(d.textContent,'3:30');
+  d.innerHTML=W.lgFnHtml({L:[],t:W.lgAgg([]),bf:null});has(d.textContent,'No hours')});
  test('Monthly bins with empty months in between; sums and cumulative',()=>{const L=[F('2026-01-05'),F('2026-01-20',{tot:30}),F('2026-04-02',{tot:90})];const C=W.lgChartData(L,f({}),NOW,0);
   eq(C.unit,'month');eq(C.bins.map(b=>b.k),['2026-01','2026-02','2026-03','2026-04']);eq(C.bins.map(b=>b.v),[90,0,0,90]);eq(C.bins.map(b=>b.n),[2,0,0,1]);eq(C.bins.map(b=>b.cum),[90,90,90,180])});
  test('Category picks the measured time: night, IFR, VFR, FSTD',()=>{const L=[F('2026-01-05',{night:20,ifr:15}),{id:'s',kind:'fstd',date:'2026-01-07',fstdMin:120}];

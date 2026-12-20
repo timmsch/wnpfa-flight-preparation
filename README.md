@@ -46,7 +46,7 @@ Everything lives in `index.html`: open it in a browser, no build step.
   time filled in from the times (sun more than 6° below the horizon, minute by minute along the
   route; a typed value is kept), brought-forward totals, passenger
   recency (FCL.060), SEP revalidation by experience (FCL.740.A), rating/medical/LP expiry
-  dates with warnings in the pilot check, sections Import / Export (CSV import, CSV export, JSON backup) and Print (EASA logbook pages).
+  dates with warnings in the pilot check, sections Import / Export (CSV import, CSV export, JSON backup) and Print (EASA logbook pages); Total hours with a chart of the hours by function (PIC, of which instructor and examiner, PICUS, co-pilot, dual).
 - Add a flight with the round plus button at the bottom right of every logbook page. It opens a
   full-screen sheet in sections (flight, times, landings, crew, remarks) with a section bar at
   the bottom: one-tap toggles for the pilot function, steppers for day and night landings (starting at 0, also the take-offs and landings of an FSTD session), and a button that copies aircraft, crew and departure (the last
