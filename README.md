@@ -126,6 +126,7 @@ Everything lives in `index.html`: open it in a browser, no build step.
 - Weather layers on the route map: radar (RainViewer, last 2 hours, Europe), satellite and lightning (Deutscher Wetterdienst, free map service).
 - Significant weather chart (SWC): WAFC mid-level Europe chart FL100–FL450 or the high-level chart FL250–FL630 (aviationweather.gov).
 - Runway wind by arrival time: METAR near ETD/ETA, else the TAF group in force, else the model.
+- Runway choice: departure and destination runways are chosen by the wind for the time: paved before grass whenever a paved runway is within your crosswind and tailwind limits (gusts counted), then the most headwind, the least crosswind and the longest. A runway picked by hand is kept.
 
 ## Live data
 
