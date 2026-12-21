@@ -21,6 +21,9 @@ those three services. Winds aloft come from Open-Meteo directly and need no prox
 4a. **openAIP key (VFR routes and the airspace map, for every account)**: create a free API
    client at openaip.net. In the worker: Settings → Variables and Secrets → Add, type Secret:
    `OPENAIP_KEY`. The key never reaches the browser; map tiles come through `/tiles/`.
+4b. **Aircraft Info Desk (for every account)**: in the worker add the secrets `AID_URL` (your AID system,
+   e.g. `https://www.aircraft-info.de/<system>`) and `AID_KEY` (the public API key). Users only enter their
+   AID customer number, for the logbook import.
    Logbook import from photos: free with the Workers AI binding (Settings → Bindings → Add → Workers AI,
    name `AI`; model `@cf/meta/llama-4-scout-17b-16e-instruct`, override with `PHOTO_WAI_MODEL`; uses the free
    daily allowance of 10,000 neurons, roughly 30 photos). Optional and better for handwriting: an Anthropic API key
@@ -70,7 +73,7 @@ Security:
 | `GET /wx?ids=EDDS,EDNY` | Latest METAR and TAF per station from aviationweather.gov |
 | `POST /notams` | Body `{locations:[...], faa?:{id,secret}}` → NOTAMs as ICAO text |
 | `POST /airspace` | Body `{bbox:[s,w,n,e]}` → openAIP airspaces `{airspaces:[{name,type,cls,lo,hi,poly}]}` (VFR route finding, key from the secret `OPENAIP_KEY`) |
-| `POST /aid` | Body `{base,key}` → Aircraft Info Desk `{at,resources:[{reg,type,status,until,hours,next}],findings:[open ones]}`; signed-in users only when `ACCOUNTS` is bound; cached 10 minutes per key (AID allows 100 requests per hour) |
+| `POST /aid` | Server and key from the worker settings `AID_URL` and secret `AID_KEY` (same for every user; `{base,key}` in the body only when they are not set) → Aircraft Info Desk `{at,resources:[{reg,type,status,until,hours,next}],findings:[open ones]}`; signed-in users only when `ACCOUNTS` is bound; cached 10 minutes per key (AID allows 100 requests per hour) |
 | `GET /tiles/z/x/y.png` | openAIP map tile (airspace layer) with `OPENAIP_KEY`; only for pages from `ALLOWED_ORIGINS` (Referer) |
 | `GET /sigmet` | International SIGMETs from aviationweather.gov |
 | `POST /auth/register`, `/auth/login`, `/auth/logout`, `/auth/password`, `/auth/delete` | Accounts |

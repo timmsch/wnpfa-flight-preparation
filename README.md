@@ -10,7 +10,7 @@ Everything lives in `index.html`: open it in a browser, no build step.
 
 - METAR/TAF loaded from aviationweather.gov (or pasted) and decoded, flight category (VFR, MVFR, IFR, LIFR) and approach category
   (CAT I, II, IIIA–C), checked against personal minima in a ±1 h window around ETD/ETA.
-- Aircraft Info Desk (AID): with your club's AID server address and public API key (Settings → Live data),
+- Aircraft Info Desk (AID): the club's AID server and API key are set once in the worker for all users,
   the Aircraft section and the briefing show the aircraft's status (airworthy, grounded, maintenance due),
   the hours left to the next check against the planned flight time and the open defects from the fault book.
   They also go into Open items. Loaded with the briefing, cached 10 minutes by the proxy.
@@ -44,7 +44,7 @@ Everything lives in `index.html`: open it in a browser, no build step.
   time filled in from the times (sun more than 6° below the horizon, minute by minute along the
   route; a typed value is kept), brought-forward totals, passenger
   recency (FCL.060), SEP revalidation by experience (FCL.740.A), rating/medical/LP expiry
-  dates with warnings in the pilot check, sections Import / Export (CSV import, CSV export, JSON backup) and Print (EASA logbook pages in A4 landscape, also on printers that only print portrait, with an optional cover page: holder, licence number, period, total time and a picture). Aircraft can be copied as a new aircraft. Total hours has a chart of the hours by function (PIC, of which instructor and examiner, PICUS, co-pilot, dual).
+  dates with warnings in the pilot check, sections Import / Export (CSV import, CSV export, JSON backup) and Print (EASA logbook pages in A4 landscape, also on printers that only print portrait, with an optional cover page: holder from the name in your account, licence number from your highest licence under Qualifications, period, total time and a picture; a note says what is missing). Aircraft can be copied as a new aircraft. Total hours has a chart of the hours by function (PIC, of which instructor and examiner, PICUS, co-pilot, dual).
 - Add a flight with the round plus button at the bottom right of every logbook page. It opens a
   full-screen sheet in sections (flight, times, landings, crew, remarks) with a section bar at
   the bottom: one-tap toggles for the pilot function, steppers for day and night landings (starting at 0, also the take-offs and landings of an FSTD session), and a button that copies aircraft, crew and departure (the last

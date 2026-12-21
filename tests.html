@@ -224,9 +224,9 @@ describe('Alternative course of action',()=>{
 });
 
 describe('Briefing',()=>{
- test('Briefing sheet stays, collapsed; the pilot card is its own section at the end',()=>{const D=FD,det=D.getElementById('sheetDet');ok(det&&det.tagName=='DETAILS'&&!det.open,'sheet not collapsed');ok(det.contains(D.getElementById('sheet')),'sheet not inside');
+ test('Briefing sheet stays, collapsed; the pilot card is its own section just above it',()=>{const D=FD,det=D.getElementById('sheetDet');ok(det&&det.tagName=='DETAILS'&&!det.open,'sheet not collapsed');ok(det.contains(D.getElementById('sheet')),'sheet not inside');
   const pl=D.getElementById('pilot'),br=D.getElementById('briefing');ok(pl&&pl.contains(D.getElementById('chkB'))&&pl.contains(D.getElementById('pic')),'pilot section');ok(!br.contains(D.getElementById('chkB')),'pilot card still in briefing');
-  ok(br.compareDocumentPosition(pl)&Node.DOCUMENT_POSITION_FOLLOWING,'pilot section after the briefing');ok(br.contains(D.getElementById('printBrf')),'print button')});
+  ok(br.compareDocumentPosition(pl)&Node.DOCUMENT_POSITION_PRECEDING,'pilot section before the briefing');ok(br.contains(D.getElementById('printBrf')),'print button')});
  test('Fields in one row line up, even with labels or hints of different length',()=>{W.render();const r=id=>FD.getElementById(id).getBoundingClientRect();
   [['fpl_st','fpl_lvl'],['f_dist','f_wind'],['f_altd','f_extra']].forEach(([a,b])=>{const A=r(a),B=r(b);if(A.width&&B.width&&Math.abs(A.top-B.top)<60&&A.left!=B.left)ok(Math.abs(A.top-B.top)<1,a+' and '+b+' not aligned: '+A.top+' / '+B.top)})});
  test('Add-flight sheet: Save and Cancel are icon buttons',()=>{const s=FD.getElementById('lgSave'),c=FD.getElementById('lgCancel');eq([s.textContent.trim(),c.textContent.trim()],['','']);ok(s.querySelector('svg')&&c.querySelector('svg'),'icons');eq([s.getAttribute('aria-label'),c.getAttribute('aria-label')],['Save','Cancel'])});
@@ -316,7 +316,7 @@ describe('Accounts',()=>{
  const setup=()=>{W.CONN={proxy:'https://p.example',faaId:'me',faaSecret:'s3cr3t-faa'};localStorage.removeItem('wnpfa-at');localStorage.removeItem('wnpfa-pend')};
  test('The live-data connection is encrypted with a key from the account password',async()=>{
   const k=await W.deriveKey('correct horse','a@b.de'),e=await W.encConn({proxy:'https://p',faaId:'me',faaSecret:'s3cr3t-faa'},k);
-  ok(!JSON.stringify(e).includes('s3cr3t'),'plaintext in ciphertext');eq(await W.decConn(e,k),{proxy:'https://p',faaId:'me',faaSecret:'s3cr3t-faa',aidUrl:'',aidKey:'',aidCust:''});ok(!document.getElementById('app').contentDocument.getElementById('c_arAc'),'no aircraft ID field');
+  ok(!JSON.stringify(e).includes('s3cr3t'),'plaintext in ciphertext');eq(await W.decConn(e,k),{proxy:'https://p',faaId:'me',faaSecret:'s3cr3t-faa',aidCust:''});ok(!document.getElementById('app').contentDocument.getElementById('c_arAc'),'no aircraft ID field');
   let bad=false;try{await W.decConn(e,await W.deriveKey('other password','a@b.de'))}catch(x){bad=true}ok(bad,'wrong key decrypted')});
  test('Create account: invite sent, session kept without the password, local data uploaded encrypted',async()=>{setup();
   const m=server({'POST /auth/register':()=>({token:'T1',email:'a@b.de',expires:Date.now()+1e9}),'GET /data':()=>({settings:null,flight:null,conn:null,at:{},flights:[]}),'PUT /data':()=>({ok:true})});
@@ -1140,12 +1140,12 @@ describe('Aircraft Info Desk (AID)',()=>{
   eq(W.aidMsgs('D-EXYZ',60),[[1,'AID: maintenance due on D-EXYZ'],[1,'AID: next check at 12 h, 2 h left (now 10 h)']]);
   eq(W.aidMsgs('D-ENOT',60),[[1,'AID: D-ENOT is not in Aircraft Info Desk']]);W.aidReset()});
  test('AID findings reach the aircraft card, open items, the briefing and the text, and are not loaded in tests',()=>{const D=document.getElementById('app').contentDocument;
-  W.aidReset();ok(!W.aidAuto(),'no load in test mode');W.S.ac='delpa';W.CONN.aidUrl='https://aid.example/club';W.CONN.aidKey='k';W.aidSet(J);W.render();
+  W.aidReset();ok(!W.aidAuto(),'no load in test mode');W.S.ac='delpa';const kp=W.CONN.proxy;W.CONN.proxy='https://p.example';W.aidSet(J);W.render();
   ok(/Landing light u\/s/.test(D.getElementById('aidBox').textContent),'card');
   ok(W.openItems(W.LAST).some(g=>g.k=='A'&&g.ms.some(x=>/Landing light/.test(x[1]))),'open items');
   ok(/Landing light u\/s/.test(D.getElementById('sheet').textContent),'briefing');ok(/Landing light u\/s/.test(W.sheetText()),'text');
-  W.CONN.aidUrl='';W.CONN.aidKey='';W.aidReset();W.render();ok(/Settings → Live data/.test(D.getElementById('aidBox').textContent),'hint without a key');
-  ok(D.getElementById('c_aidUrl')&&D.getElementById('c_aidKey').type=='password','settings fields')});
+  W.CONN.proxy='';W.aidReset();W.render();ok(/Settings → Live data/.test(D.getElementById('aidBox').textContent),'hint without the proxy');W.CONN.proxy=kp;
+  ok(!D.getElementById('c_aidUrl')&&!D.getElementById('c_aidKey'),'AID address and key are server settings now');ok(D.getElementById('c_aidCust'),'customer number stays')});
 });
 describe('Aircraft picker labels',()=>{
  test('Picker shows registration and ICAO type only',()=>{const o=[...FD.getElementById('ac').options].map(x=>x.textContent);eq(o.slice(0,2).join('|'),'D-ELPA · P28A|D-EKDM · C172');ok(!o.some(x=>/POH|180 hp/.test(x)),'no POH or hp');});
@@ -1357,13 +1357,26 @@ describe('Logbook (EASA FCL.050)',()=>{
   const last=[...d.querySelectorAll('.pg')[1].querySelectorAll('tr.sum')].map(r=>r.children[4].textContent);eq(last,['1:00','12:00','13:00'])});
  test('Printed logbook: each page in its own wrapper, optional cover page with holder, licence, period and picture; landscape kept on portrait-only printers',()=>{const M=W.LOG.meta,keep=JSON.stringify(M);
   try{M.coverOn='';let d=document.createElement('div');d.innerHTML=W.lgPrintHtml(1000);ok(!d.querySelector('.cover'),'no cover by default');ok(d.querySelector('.pgw>.pg'),'page wrapper');
-   Object.assign(M,{coverOn:'1',coverName:'T. Pilot',coverLic:'DE.FCL.123',coverImg:'data:image/jpeg;base64,AAAA'});d.innerHTML=W.lgPrintHtml(1000);
+   const kq=W.LOG.quals;W.LOG.quals=[];Object.assign(M,{coverOn:'1',self:'',coverName:'T. Pilot',coverLic:'DE.FCL.123',coverImg:'data:image/jpeg;base64,AAAA'});d.innerHTML=W.lgPrintHtml(1000);
    const c=d.querySelector('.pgw:first-child .cover');ok(c,'cover first');has(c.textContent,'Pilot Logbook');has(c.textContent,'T. Pilot');has(c.textContent,'DE.FCL.123');ok(c.querySelector('img[src^="data:image/jpeg"]'),'picture');
    eq(d.querySelectorAll('.pgw').length,d.querySelectorAll('.pg').length,'every page wrapped');
-   delete M.coverName;M.self='Self Name';has(W.lgCoverHtml(),'Self Name','falls back to the PIC name');
+   M.self='Self Name';has(W.lgCoverHtml(),'Self Name','the PIC name comes first');W.LOG.quals=kq;
    const css=[...FD.querySelectorAll('style')].map(x=>x.textContent).join('');has(css,'@media print and (orientation:portrait)');has(css,'rotate(90deg)')}
   finally{const o=JSON.parse(keep);Object.keys(M).forEach(k=>delete M[k]);Object.assign(M,o)}});
- test('Print section: cover fields and picture controls',()=>{['lm_coverOn','lm_coverName','lm_coverLic','lgCovImg','lgCovDel'].forEach(id=>ok(FD.getElementById(id),id));ok(!FD.getElementById('lm_coverNo'),'no logbook number field');
+ test('Flight import: file only, no paste field',()=>{ok(FD.getElementById('imp_file'),'file input');ok(!FD.getElementById('imp_txt')&&!FD.getElementById('imp_read'),'paste field still there');ok(!/paste/i.test(FD.getElementById('lgImpC').textContent),'paste still mentioned')});
+ test('Cover page: holder and licence number come from the logbook, with a note when missing',()=>{const M=W.LOG.meta,keep=JSON.stringify(M),kq=W.LOG.quals;
+  try{delete M.coverName;delete M.coverLic;M.self='';W.LOG.quals=[];W.lgCovShow();const t=()=>FD.getElementById('lgCovData').textContent;has(t(),'No name yet');has(t(),'No licence number yet');ok(FD.querySelector('#lgCovData .covmiss'),'note styled');
+   M.self='Tim Pilot';W.LOG.quals=[{cat:'Licence',name:'PPL(A)',num:'DE.FCL.PPL1'},{cat:'Licence',name:'ATPL(A)',num:'DE.FCL.ATPL9'},{cat:'Medical',name:'Class 1',num:'X'}];W.lgCovShow();
+   has(t(),'Tim Pilot');has(t(),'DE.FCL.ATPL9');has(t(),'ATPL(A)');ok(!/No name|No licence/.test(t()),'no note when data exists');
+   M.coverOn='1';const c=W.lgCoverHtml();has(c,'Tim Pilot');has(c,'DE.FCL.ATPL9');ok(!/PPL1/.test(c),'highest licence')}
+  finally{W.LOG.quals=kq;const o=JSON.parse(keep);Object.keys(M).forEach(k=>delete M[k]);Object.assign(M,o)}});
+ test('Your name comes from the account only: no name field in the logbook',()=>{ok(!FD.getElementById('lm_self'),'logbook name field still there');const M=W.LOG.meta,k=M.self;
+  try{const n=FD.getElementById('pf_name');n.value='Account Name';n.dispatchEvent(new Event('input',{bubbles:true}));eq(W.covData().name,'Account Name');
+   n.value='';n.dispatchEvent(new Event('input',{bubbles:true}));W.lgCovShow();has(FD.getElementById('lgCovData').textContent,'enter your name in your account')}finally{M.self=k}});
+ test('Pilots: choose your name or SELF for the PIC column of new flights',()=>{const M=W.LOG.meta,k=[M.self,M.picSelf],sel=FD.getElementById('lm_picSelf');ok(sel,'option missing');
+  try{M.self='Tim Pilot';M.picSelf='';eq(W.selfPic(),'Tim Pilot');sel.value='1';sel.dispatchEvent(new Event('input',{bubbles:true}));eq(M.picSelf,'1');eq(W.selfPic(),'SELF');
+   M.picSelf='';M.self='';eq(W.selfPic(),'SELF','no name in the account: SELF')}finally{M.self=k[0];M.picSelf=k[1]}});
+ test('Print section: cover fields and picture controls',()=>{['lm_coverOn','lgCovData','lgCovImg','lgCovDel'].forEach(id=>ok(FD.getElementById(id),id));ok(!FD.getElementById('lm_coverNo'),'no logbook number field');
   const M=W.LOG.meta,keep=M.coverImg;M.coverImg='data:image/jpeg;base64,AAAA';W.lgCovShow();ok(FD.querySelector('#lgCovPrev img'),'preview');eq(FD.getElementById('lgCovDel').hidden,false);
   FD.getElementById('lgCovDel').click();ok(!M.coverImg,'removed');eq(FD.getElementById('lgCovDel').hidden,true);if(keep)M.coverImg=keep});
  test('Brought forward totals sit in Import / Export, not in Flights; entering them still counts in the totals',()=>{

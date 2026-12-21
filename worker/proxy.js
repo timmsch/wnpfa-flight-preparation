@@ -297,10 +297,16 @@ async function aidGet(base, key, path) {
   }
   return out;
 }
+/* AID server and key are the same for every user: set AID_URL (plain text) and the secret AID_KEY in the worker.
+   A base and key sent by the app are only used when the worker has none (older app versions, tests). */
+function aidConf(body, env) {
+  const key = String(env.AID_KEY || body.key || '').trim(), url = String(env.AID_URL || body.base || '').trim();
+  if (!key || !url) throw new HttpError(400, 'Aircraft Info Desk is not set up on the server yet (AID_URL and AID_KEY in the worker).');
+  return { key, base: aidBase(url) };
+}
 export async function aid(body, env) {
-  const key = String(body.key || '').trim();
-  if (!key) throw new HttpError(400, 'Enter the AID API key.');
-  const base = aidBase(body.base), store = env.ACCOUNTS, h = await sha(base + '|' + key), ck = 'aid:' + h, bk = 'aidb:' + h;
+  const { key, base } = aidConf(body, env);
+  const store = env.ACCOUNTS, h = await sha(base + '|' + key), ck = 'aid:' + h, bk = 'aidb:' + h;
   const old = store ? await store.get(ck, 'json') : null;
   if (old && Date.now() - old.at < 600e3) return { ...old, cached: true };
   const blk = store ? await store.get(bk, 'json') : null;
@@ -344,13 +350,12 @@ async function aidUser(base, key, no) {
   return u ? [u.firstName, u.lastName].map(x => String(x || '').trim()).filter(Boolean).join(' ') : '';
 }
 export async function aidFlights(body, env) {
-  const key = String(body.key || '').trim(), me = String(body.cust || '').trim();
-  if (!key) throw new HttpError(400, 'Enter the AID API key.');
+  const { key, base } = aidConf(body, env), me = String(body.cust || '').trim();
   if (!/^[A-Za-z0-9_-]{1,20}$/.test(me)) throw new HttpError(400, 'Enter your AID customer number under Settings → Live data.');
   const from = String(body.from || ''), to = String(body.to || ''), d = /^\d{4}-\d{2}-\d{2}$/;
   if (!d.test(from) || !d.test(to) || from > to) throw new HttpError(400, 'Choose a valid date range.');
   if ((Date.parse(to) - Date.parse(from)) / 864e5 > 366) throw new HttpError(400, 'At most one year at a time.');
-  const base = aidBase(body.base), store = env.ACCOUNTS, h = await sha(base + '|' + key), bk = 'aidb:' + h;
+  const store = env.ACCOUNTS, h = await sha(base + '|' + key), bk = 'aidb:' + h;
   const blk = store ? await store.get(bk, 'json') : null;
   if (blk && blk.until > Date.now()) throw new HttpError(blk.status || 503, blk.msg + ' Next try after ' + new Date(blk.until).toISOString().slice(11, 16) + ' UTC.');
   let all;
