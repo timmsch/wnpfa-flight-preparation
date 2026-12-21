@@ -38,7 +38,7 @@ const p2=n=>String(n).padStart(2,'0');
 /* datetime-local value for a UTC instant, so time-dependent tests work in any time zone */
 const localInput=ms=>{const d=new Date(ms);return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())+'T'+p2(d.getHours())+':'+p2(d.getMinutes())};
 let W,FD;
-function reset(){W.ACCT=null;W.LOG={v:1,list:[],meta:{self:'SELF',expSEP:'',expMED:'',expLPC:'',bf:{}}};W.CONN={proxy:'',arUser:'',arPass:'',arToken:'',arExp:0};W.S=W.clean(W.DEF());W.PS=Object.assign({},W.SDEF);W.S.light='day';W.S.etd=localInput(Date.UTC(2026,11,9,10,0))}
+function reset(){W.ACCT=null;W.LOG={v:1,list:[],meta:{self:'SELF',expSEP:'',expMED:'',expLPC:'',bf:{}}};W.CONN={proxy:''};W.S=W.clean(W.DEF());W.PS=Object.assign({},W.SDEF);W.S.light='day';W.S.etd=localInput(Date.UTC(2026,11,9,10,0))}
 
 /* ================= Tests ================= */
 describe('POH charts (D-ELPA)',()=>{
@@ -188,7 +188,7 @@ describe('NOTAMs',()=>{
  test('NOTAM section shows the four groups and no "NOTAM text" card; briefing and text export are grouped',()=>{W.S.nhide={};W.render();
   eq([...FD.querySelectorAll('#nList .ngrp')].map(e=>e.dataset.cat),['dep','dst','alt','enr']);
   eq([...FD.querySelectorAll('#nList .ngrp[data-cat="dst"] .notam')].length,2,'sample destination NOTAMs');
-  ok(![...FD.querySelectorAll('#notams h3')].some(h=>/NOTAM text|Paste NOTAMs/.test(h.textContent)),'paste card still there');ok(!FD.querySelector('section#notams textarea'),'NOTAM text field still there');ok(FD.getElementById('nLoad'),'Load NOTAMs button missing');
+  ok(![...FD.querySelectorAll('#notams h3')].some(h=>/NOTAM text|Paste NOTAMs/.test(h.textContent)),'paste card still there');ok(!FD.querySelector('section#notams textarea'),'NOTAM text field still there');ok(!FD.getElementById('nLoad'),'Load NOTAMs button still there');
   const sh=FD.getElementById('sheet').textContent;['Departure EDDS','Destination EDNY','Alternate EDTY','En route'].forEach(x=>has(sh,x));
   const t=W.sheetText();has(t,'Departure EDDS\n  A0487/26 EDDS:');has(t,'Alternate EDTY: none');has(t,'En route\n  C0981/26 EDGG:')});
  test('Old "not relevant" marks become hidden NOTAMs',()=>{const s=W.clean(Object.assign(W.DEF(),{nst:{'A1/26':'n','B2/26':'r'},nhide:{}}));eq([s.nhide,s.nst],[{'A1/26':true},undefined])});
@@ -251,24 +251,20 @@ describe('Live data: NOTAM filter',()=>{
 describe('Live data: proxy',()=>{
  const R=(d,ok=true,status=200)=>Promise.resolve({ok,status,json:async()=>d});
  const mock=fn=>{const fw=document.getElementById('app').contentWindow,o=fw.fetch,calls=[];fw.fetch=(u,i)=>{calls.push({u:String(u),i:i||{}});return fn(String(u),i||{})};return{calls,done:()=>{fw.fetch=o}}};
- const conn=c=>{W.CONN=Object.assign({proxy:'',arUser:'',arPass:'',arToken:'',arExp:0},c)};
+ const conn=c=>{W.CONN=Object.assign({proxy:''},c)};
  test('METAR and TAF from the proxy fill the fields; missing stations are cleared and named',()=>{
   W.applyWx({metar:{EDDS:'METAR EDDS 091020Z 25005KT CAVOK 05/01 Q1018'},taf:{EDDS:'TAF EDDS 090800Z 0909/1015\n   24012KT 9999 SCT035'}},['dep','dst']);
   eq([W.S.m_dep,W.S.t_dep,W.S.m_dst,W.S.t_dst],['METAR EDDS 091020Z 25005KT CAVOK 05/01 Q1018','TAF EDDS 090800Z 0909/1015 24012KT 9999 SCT035','','']);
   has(FD.getElementById('wxSrc').textContent,'no METAR for EDNY')});
  test('Without a proxy URL nothing is sent and the reason is shown',async()=>{conn({});const m=mock(()=>R({}));try{await W.loadNotams();eq(m.calls.length,0);has(FD.getElementById('nSrc').textContent,'set the data proxy URL')}finally{m.done()}});
- test('Load NOTAMs: aerodromes and FIRs, autorouter login sent, token kept, NOTAMs sorted',async()=>{
-  conn({proxy:'https://p.example/',arUser:'me@x.de',arPass:'pw'});
-  const m=mock((u,i)=>R({source:'autorouter',token:'tok',expires_in:3600,notams:[{id:'A0001/26',ad:'EDNY',txt:'A0001/26 NOTAMN\nA) EDNY B) 2612090000 C) PERM\nE) RWY 24 CLSD.'},{id:'A0002/26',ad:'EDGG',txt:'A0002/26 NOTAMN\nQ) EDGG/QRRCA/IV/BO/W/000/055/4830N00930E005\nA) EDGG B) 2612090000 C) PERM\nE) ED-R 132 ACT.'}]}));
+ test('Load NOTAMs: aerodromes and FIRs from the FAA through the proxy, NOTAMs sorted; no Load button',async()=>{
+  conn({proxy:'https://p.example/',faaId:'cid',faaSecret:'cs'});ok(!FD.getElementById('nLoad'),'Load NOTAMs button still there');
+  const m=mock((u,i)=>R({source:'FAA',notams:[{id:'A0001/26',ad:'EDNY',txt:'A0001/26 NOTAMN\nA) EDNY B) 2612090000 C) PERM\nE) RWY 24 CLSD.'},{id:'A0002/26',ad:'EDGG',txt:'A0002/26 NOTAMN\nQ) EDGG/QRRCA/IV/BO/W/000/055/4830N00930E005\nA) EDGG B) 2612090000 C) PERM\nE) ED-R 132 ACT.'}]}));
   try{await W.loadNotams();const b=JSON.parse(m.calls[0].i.body);
-   eq(m.calls[0].u,'https://p.example/notams');eq(b.locations,['EDDS','EDNY','EDTY','EDGG','EDMM','EDWW']);eq([b.autorouter.user,b.autorouter.pass,b.autorouter.token],['me@x.de','pw','']);
-   eq(W.CONN.arToken,'tok');ok(W.CONN.arExp>Date.now(),'token expiry');eq(W.S.nsrc.src,'autorouter');
-   eq([...FD.querySelectorAll('#nList .ngrp[data-cat="dst"] .notam')].length,1);has(FD.getElementById('nSrc').textContent,'autorouter (Eurocontrol EAD) · 2 NOTAMs');
-   await W.loadNotams();eq(JSON.parse(m.calls[1].i.body).autorouter.token,'tok','stored token reused')}finally{m.done()}});
- test('Without autorouter login no credentials are sent (FAA in the proxy)',async()=>{conn({proxy:'https://p.example'});const m=mock(()=>R({source:'FAA',notams:[]}));
-  try{await W.loadNotams();ok(!('autorouter' in JSON.parse(m.calls[0].i.body)),'credentials sent');has(FD.getElementById('nSrc').textContent,'FAA')}finally{m.done()}});
+   eq(m.calls[0].u,'https://p.example/notams');eq(b.locations,['EDDS','EDNY','EDTY','EDGG','EDMM','EDWW']);ok(!('autorouter' in b),'autorouter sent');eq(b.faa,{id:'cid',secret:'cs'});eq(W.S.nsrc.src,'FAA');
+   eq([...FD.querySelectorAll('#nList .ngrp[data-cat="dst"] .notam')].length,1);has(FD.getElementById('nSrc').textContent,'FAA · 2 NOTAMs')}finally{m.done()}});
  test('Proxy errors are shown',async()=>{conn({proxy:'https://p.example'});const m=mock(()=>R({error:'No NOTAM source'},false,400));try{await W.loadNotams();has(FD.getElementById('nSrc').textContent,'No NOTAM source')}finally{m.done()}});
- test('The autorouter login is not in settings, share data or the briefing',()=>{conn({proxy:'https://p.example',arUser:'me@x.de',arPass:'secret-pw'});W.render();
+ test('The FAA secret is not in settings, share data or the briefing',()=>{conn({proxy:'https://p.example',faaId:'me',faaSecret:'secret-pw'});W.render();
   ok(!JSON.stringify(W.PS).includes('secret-pw')&&!JSON.stringify(W.S).includes('secret-pw')&&!W.sheetText().includes('secret-pw'),'password leaked')});
 });
 
@@ -300,21 +296,21 @@ describe('Accounts',()=>{
   fw.fetch=(u,i={})=>{const path=new URL(String(u)).pathname,k=(i.method||'GET')+' '+path;calls.push({k,i,b:i.body?JSON.parse(i.body):undefined});
    const h=routes[k]||Object.entries(routes).find(([r])=>r.endsWith('*')&&k.startsWith(r.slice(0,-1)))?.[1];return h?R(...[].concat(h(calls[calls.length-1]))):R({error:'not found'},false,404)};
   return{calls,done:()=>{fw.fetch=o}}};
- const setup=()=>{W.CONN={proxy:'https://p.example',arUser:'me@ar.de',arPass:'s3cr3t-autorouter',arToken:'',arExp:0};localStorage.removeItem('wnpfa-at');localStorage.removeItem('wnpfa-pend')};
+ const setup=()=>{W.CONN={proxy:'https://p.example',faaId:'me',faaSecret:'s3cr3t-faa'};localStorage.removeItem('wnpfa-at');localStorage.removeItem('wnpfa-pend')};
  test('The live-data connection is encrypted with a key from the account password',async()=>{
-  const k=await W.deriveKey('correct horse','a@b.de'),e=await W.encConn({proxy:'https://p',arUser:'me',arPass:'s3cr3t-autorouter'},k);
-  ok(!JSON.stringify(e).includes('s3cr3t'),'plaintext in ciphertext');eq(await W.decConn(e,k),{proxy:'https://p',arUser:'me',arPass:'s3cr3t-autorouter',faaId:'',faaSecret:'',aidUrl:'',aidKey:'',aidCust:''});ok(!document.getElementById('app').contentDocument.getElementById('c_arAc'),'no aircraft ID field');
+  const k=await W.deriveKey('correct horse','a@b.de'),e=await W.encConn({proxy:'https://p',faaId:'me',faaSecret:'s3cr3t-faa'},k);
+  ok(!JSON.stringify(e).includes('s3cr3t'),'plaintext in ciphertext');eq(await W.decConn(e,k),{proxy:'https://p',faaId:'me',faaSecret:'s3cr3t-faa',aidUrl:'',aidKey:'',aidCust:''});ok(!document.getElementById('app').contentDocument.getElementById('c_arAc'),'no aircraft ID field');
   let bad=false;try{await W.decConn(e,await W.deriveKey('other password','a@b.de'))}catch(x){bad=true}ok(bad,'wrong key decrypted')});
  test('Create account: invite sent, session kept without the password, local data uploaded encrypted',async()=>{setup();
   const m=server({'POST /auth/register':()=>({token:'T1',email:'a@b.de',expires:Date.now()+1e9}),'GET /data':()=>({settings:null,flight:null,conn:null,at:{},flights:[]}),'PUT /data':()=>({ok:true})});
   try{await W.signIn('A@b.de','correct horse','fly-safe');const reg=m.calls[0];eq([reg.k,reg.b.invite,reg.b.email],['POST /auth/register','fly-safe','a@b.de']);
    eq(W.ACCT.token,'T1');ok(!JSON.stringify(W.ACCT).includes('correct horse')&&!localStorage.getItem('wnpfa-acct').includes('correct horse'),'password stored');
-   const put=m.calls.find(c=>c.k=='PUT /data');ok(put,'no upload');eq(Object.keys(put.b).sort(),['conn','flight','logbook','settings']);ok(!JSON.stringify(put.b).includes('s3cr3t'),'autorouter password sent in clear');
+   const put=m.calls.find(c=>c.k=='PUT /data');ok(put,'no upload');eq(Object.keys(put.b).sort(),['conn','flight','logbook','settings']);ok(!JSON.stringify(put.b).includes('s3cr3t'),'FAA secret sent in clear');
    eq(put.i.headers.authorization,'Bearer T1');const na=FD.getElementById('navAcc');ok(/^Account · /.test(na.getAttribute('aria-label')),na.getAttribute('aria-label'));ok(na.classList.contains('in'),'signed-in mark')}finally{m.done()}});
  test('Sign in on another device: newer settings, flight and connection from the account win',async()=>{setup();localStorage.setItem('wnpfa-at',JSON.stringify({settings:1000,flight:1000}));
-  const key=await W.deriveKey('correct horse','a@b.de'),conn=await W.encConn({proxy:'https://p.example',arUser:'cloud@ar.de',arPass:'pw2'},key);
+  const key=await W.deriveKey('correct horse','a@b.de'),conn=await W.encConn({proxy:'https://p.example',faaId:'cloud',faaSecret:'pw2'},key);
   const m=server({'POST /auth/login':()=>({token:'T2',email:'a@b.de',expires:Date.now()+1e9}),'GET /data':()=>({settings:Object.assign({},W.SDEF,{vfrCeil:'2200'}),flight:Object.assign(W.DEF(),{dep:'EDTY',dst:'EDDS'}),conn,at:{settings:2000,flight:2000,conn:2000},flights:[{id:'abc123',name:'Bodensee',route:'EDDS–EDNY',at:2000}]}),'PUT /data':()=>({ok:true})});
-  try{await W.signIn('a@b.de','correct horse');eq([W.PS.vfrCeil,W.S.dep,W.CONN.arUser,W.CONN.arPass],['2200','EDTY','cloud@ar.de','pw2']);
+  try{await W.signIn('a@b.de','correct horse');eq([W.PS.vfrCeil,W.S.dep,W.CONN.faaId,W.CONN.faaSecret],['2200','EDTY','cloud','pw2']);
    ok(!m.calls.some(c=>c.k=='PUT /data'),'uploaded although the account was newer');has(FD.getElementById('flList').textContent,'Bodensee')}finally{m.done()}});
  test('A change not sent yet is kept and uploaded instead',async()=>{setup();localStorage.setItem('wnpfa-at',JSON.stringify({settings:2000}));localStorage.setItem('wnpfa-pend',JSON.stringify({settings:Date.now()}));W.PS.vfrCeil='1800';
   const m=server({'GET /data':()=>({settings:Object.assign({},W.SDEF,{vfrCeil:'2200'}),at:{settings:2000},flights:[]}),'PUT /data':()=>({ok:true,at:{settings:5000}})});
@@ -348,7 +344,7 @@ describe('Accounts',()=>{
   eq(localStorage.getItem('wnpfa-at'),null);eq(W.pend(),{})});
  test('Changing the password re-encrypts the connection with the new key',async()=>{setup();const m=server({'POST /auth/password':()=>({ok:true})});
   try{W.ACCT={email:'a@b.de',token:'T',key:await W.deriveKey('correct horse','a@b.de')};await W.changePw('correct horse','new long password');
-   const b=m.calls[0].b,nk=await W.deriveKey('new long password','a@b.de');eq([b.password,b.newPassword],['correct horse','new long password']);eq((await W.decConn(b.conn,nk)).arPass,'s3cr3t-autorouter');eq(W.ACCT.key,nk)}finally{m.done()}});
+   const b=m.calls[0].b,nk=await W.deriveKey('new long password','a@b.de');eq([b.password,b.newPassword],['correct horse','new long password']);eq((await W.decConn(b.conn,nk)).faaSecret,'s3cr3t-faa');eq(W.ACCT.key,nk)}finally{m.done()}});
 });
 
 
@@ -714,8 +710,8 @@ describe('NOTAM sources and flight plan copy',()=>{
  const fwin=()=>document.getElementById('app').contentWindow;
  test('FAA client ID and secret from Settings go with the NOTAM request; nothing extra without them',async()=>{const fw=fwin(),o=fw.fetch,keep=W.CONN,bodies=[];
   fw.fetch=(u,i)=>{bodies.push(JSON.parse(i.body));return Promise.resolve({ok:true,status:200,json:async()=>({source:'FAA',notams:[]})})};
-  try{W.CONN=Object.assign({},keep,{proxy:'https://proxy.example',arUser:'',arPass:'',faaId:'cid',faaSecret:'csec'});await W.loadNotams();eq(bodies[0].faa,{id:'cid',secret:'csec'});ok(!bodies[0].autorouter,'no autorouter without login');
-   W.CONN=Object.assign({},keep,{proxy:'https://proxy.example',arUser:'',arPass:'',faaId:'',faaSecret:''});await W.loadNotams();ok(!bodies[1].faa,'no FAA block without a key')}
+  try{W.CONN=Object.assign({},keep,{proxy:'https://proxy.example',faaId:'cid',faaSecret:'csec'});await W.loadNotams();eq(bodies[0].faa,{id:'cid',secret:'csec'});
+   W.CONN=Object.assign({},keep,{proxy:'https://proxy.example',faaId:'',faaSecret:''});await W.loadNotams();ok(!bodies[1].faa,'no FAA block without a key')}
   finally{fw.fetch=o;W.CONN=keep}});
  test('Settings have the FAA fields and the key is part of the encrypted connection data',async()=>{ok(FD.getElementById('c_faaId'),'client ID');eq(FD.getElementById('c_faaSecret').type,'password');
   has(FD.getElementById('settings').textContent,'api.faa.gov')});
@@ -739,24 +735,6 @@ describe('Automatic live data',()=>{
    const n=calls.length;W.autoRun();eq(calls.length,n,'not again within 5 minutes');
    W.S.aloft={at:Date.now(),key:W.aloftKey(),pts:[]};W.S.wxsrc={at:Date.now(),key:W.wxKey?W.wxKey():''};for(const k in W.AUTO.last)delete W.AUTO.last[k];calls.length=0;W.autoRun();ok(!calls.some(u=>/open-meteo/.test(u)),'fresh forecast kept')}
   finally{fw.fetch=o;W.CONN=c;Object.assign(W.S,s0)}});
-});
-describe('Filing with autorouter',()=>{
- const fwin=()=>document.getElementById('app').contentWindow,$=id=>FD.getElementById(id);
- const soon=()=>{const d=new Date(Date.now()+3*36e5);return d.toISOString().slice(0,16)};
- test('Reasons not to file: equipment, ETD outside the Eurocontrol window, departure without ICAO code',()=>{const keep={etd:W.S.etd,dep:W.S.dep,eq:W.S.fpl_eq};const F=W.fuel();
-  try{W.S.etd=soon();eq(W.fplBlock(W.fuel()),'');W.S.etd='2020-01-01T10:00';has(W.fplBlock(W.fuel()),'past');W.S.etd=new Date(Date.now()+6*864e5).toISOString().slice(0,16);has(W.fplBlock(W.fuel()),'5 days');
-   W.S.etd=soon();W.S.dep='DE-0280';has(W.fplBlock(W.fuel()),'ICAO')}finally{Object.assign(W.S,keep)}});
- test('File: asks once more, sends the ICAO plan to the proxy and records the autorouter ID; cancel needs a second tap too',async()=>{const fw=fwin(),o=fw.fetch,c=W.CONN,sent=[];
-  const keep={etd:W.S.etd,st:W.S.fpl_st,ar:W.S.fpl_ar};W.S.etd=soon();W.S.fpl_ar=null;W.CONN=Object.assign({},c,{proxy:'https://proxy.example',arUser:'me@ar.de',arPass:'pw',arToken:'',arExp:0});
-  fw.fetch=(u,i)=>{const b=JSON.parse(i.body);sent.push(b);const r=b.action=='file'?{flightid:2763,trackingkey:'L5ZS',queued:false,token:'T',expires_in:3600}:b.action=='cancel'?{status:'success'}:{validation:'NO ERRORS'};return Promise.resolve({ok:true,status:200,json:async()=>r})};
-  try{await W.fplDo('validate');has($('fplMsg').textContent,'NO ERRORS');eq(sent[0].action,'validate');ok(/^\(FPL-/.test(sent[0].fpl)&&!/\n/.test(sent[0].fpl),'one-line ICAO plan');
-   await W.fplDo('file');eq(sent.length,1,'first tap only arms');has($('fplFile').textContent,'Sure');
-   await W.fplDo('file');eq(sent[1].action,'file');eq(sent[1].departure,W.S.dep.toUpperCase());eq(sent[1].eobt,Math.round(Date.parse(W.S.etd+':00Z')/1000));eq(sent[1].autorouter.user,'me@ar.de');
-   eq([W.S.fpl_ar.id,W.S.fpl_ar.tk,W.S.fpl_st],[2763,'L5ZS','filed']);eq(W.CONN.arToken,'T');ok(!$('fplCan').hidden&&$('fplFile').hidden,'cancel shown, file hidden');has(W.sheetText(),'flight plan ID 2763');
-   W.notifyClose();await W.fplDo('cancel');eq(sent.length,2,'first tap only arms');await W.fplDo('cancel');eq([sent[2].action,sent[2].id],['cancel',2763]);eq([W.S.fpl_ar,W.S.fpl_st],[null,'todo']);W.notifyClose()}
-  finally{fw.fetch=o;W.CONN=c;W.S.etd=keep.etd;W.S.fpl_st=keep.st;W.S.fpl_ar=keep.ar;W.render()}});
- test('Without an autorouter login nothing is sent and Settings is named',async()=>{const fw=fwin(),o=fw.fetch,c=W.CONN;let n=0;W.CONN=Object.assign({},c,{proxy:'https://proxy.example',arUser:'',arPass:''});fw.fetch=()=>{n++;return new Promise(()=>{})};
-  try{await W.fplDo('validate');eq(n,0);has($('fplMsg').textContent,'Settings')}finally{fw.fetch=o;W.CONN=c}});
 });
 describe('Add-flight sheet',()=>{
  const $=id=>FD.getElementById(id),v=(k,x)=>{$('lg_'+k).value=x;$('lg_'+k).dispatchEvent(new FD.defaultView.Event('input',{bubbles:true}))};
@@ -807,20 +785,13 @@ describe('Route finding and weather along the route',()=>{
   const R=W.routeCur();eq(R.pts.length,3);eq(W.fDist(),Math.ceil(R.dist-1e-6));eq(W.routeItem15(),'DCT 4903N00936E DCT');has(W.fplText(W.fuel()),'DCT 4903N00936E DCT');
   W.S.fpl_route='DCT TEDGO DCT';has(W.fplText(W.fuel()),'DCT TEDGO DCT','typed route wins');W.S.fpl_route='DCT';
   W.S.f_pa=8500;ok(W.routeCur().direct,'other cruise altitude: route no longer fits');eq(W.fplCoord(-33.95,-151.18),'3357S15111W')});
- test('IFR route from the autorouter router: best solution without VFR legs, level and route into the flight plan',async()=>{W.S.rules='IFR';W.S.dep='EDDS';W.S.dst='EDDN';W.S.alt='';
-  W.CONN={proxy:'https://p.example',arUser:'me@ar.de',arPass:'pw',arToken:'',arExp:0};const fw=document.getElementById('app').contentWindow,o=fw.fetch,calls=[];let polls=0;
-  const R2=(j,ok2=true,st=200)=>Promise.resolve({ok:ok2,status:st,json:async()=>j});
-  fw.fetch=(u,i)=>{const b=i&&i.body?JSON.parse(i.body):{};calls.push(b);if(String(u).endsWith('/route')){if(b.action=='start')return R2({id:'EDDS-EDDN-1',token:'T',expires_in:3600});
-   if(b.action=='poll'){polls++;return R2({msgs:[{cmd:'solution',fpl:'(FPL-DELPA-IG -P28A/L -SDFGY/S -EDDS0900 -N0120F060 SUL DCT TEDGO -EDDN0050)',dist:90,pts:[{name:'EDDS',icao:'EDDS',lat:48.69,lon:9.22,rules:'vfr'},{name:'SUL',lat:49,lon:9.9,rules:'ifr'},{name:'EDDN',icao:'EDDN',lat:49.5,lon:11.08,rules:'ifr'}]},
-     {cmd:'solution',fpl:'(FPL-DELPA-IG -P28A/L -SDFGY/S -EDDS0900 -N0120F070 ROTWE7S ROTWE T123 TEDGO -EDDN0045)',dist:95,pts:[{name:'EDDS',icao:'EDDS',lat:48.69,lon:9.22,rules:'ifr'},{name:'ROTWE',lat:48.9,lon:9.6,rules:'ifr',via:'T123'},{name:'EDDN',icao:'EDDN',lat:49.5,lon:11.08,rules:'ifr'}]},
-     {cmd:'autoroute',status:'stopping',success:true}]})}if(b.action=='close')return R2({ok:true})}return R2({error:'x'},false,404)};
-  try{await W.findRoute(true)}finally{fw.fetch=o}
-  const st=calls.find(c=>c.action=='start');eq([st.departure,st.destination,st.minlevel,st.maxlevel],['EDDS','EDDN',30,65]);ok(calls.some(c=>c.action=='close'),'session closed');
-  const R=W.routeCur();ok(!R.direct,'route stored');eq(R.pts.map(p=>p.n),['EDDS','ROTWE','EDDN']);eq(R.item15,'ROTWE7S ROTWE T123 TEDGO');
-  const t=W.fplText(W.fuel());has(t,'F070 ROTWE7S ROTWE T123 TEDGO');eq(W.CONN.arToken,'T')});
- test('IFR route without autorouter login: direct line with the reason',async()=>{W.S.rules='IFR';W.CONN={proxy:'https://p.example',arUser:'',arPass:'',arToken:'',arExp:0};await W.findRoute(true);
-  const R=W.routeCur();ok(R.err&&/autorouter login/.test(R.err));has(W.routeSrcTxt(R),'Direct line used');eq(R.pts.length,2)});
- test('VFR route without the data proxy is the direct line, said so',async()=>{W.CONN={proxy:'',arUser:'',arPass:'',arToken:'',arExp:0};await W.findRoute(true);const R=W.routeCur();eq(R.pts.length,2);ok(!R.pending);has(R.note,'data proxy')});
+ test('No autorouter left: IFR uses the typed route or the direct line; no login fields, no filing buttons, no autorouter aircraft',async()=>{const D=document.getElementById('app').contentDocument;
+  W.S.rules='IFR';W.S.fpl_route='';W.CONN={proxy:'https://p.example'};const fw=document.getElementById('app').contentWindow,o=fw.fetch;let n=0;fw.fetch=()=>{n++;return new Promise(()=>{})};
+  try{await W.findRoute(true)}finally{fw.fetch=o}eq(n,0,'request sent');const R=W.routeCur();eq(R.pts.length,2);has(W.routeSrcTxt(R),'type your route');
+  W.render();['c_arUser','c_arPass','fplVal','fplFile','fplStat','fplCan','connForget','o_crName','arAcNote'].forEach(id=>ok(!D.getElementById(id),id));ok(D.getElementById('fplCopy'),'copy button');
+  ok(!/autorouter/i.test(D.body.innerText),'autorouter still named on the page');eq(W.clean(Object.assign(W.DEF(),{ac:'ar:12',route_dec:{},fpl_ar:{}})).ac,'own');
+  const c=W.clean(Object.assign(W.DEF(),{ac:'ar:12',route_dec:{x:1},fpl_ar:{id:1}}));ok(!('route_dec' in c)&&!('fpl_ar' in c),'old autorouter state kept');W.S.rules='VFR'});
+ test('VFR route without the data proxy is the direct line, said so',async()=>{W.CONN={proxy:''};await W.findRoute(true);const R=W.routeCur();eq(R.pts.length,2);ok(!R.pending);has(R.note,'data proxy')});
  test('Model by region: ICON-CH1 in the Alps, ICON-D2, AROME, ICON-2I, UKV, ICON-EU, GFS',()=>{eq(W.regionModel(47.45,8.55),'meteoswiss_icon_ch1');eq(W.regionModel(48.69,9.22),'icon_d2');eq(W.regionModel(48.85,2.35),'meteofrance_arome_france_hd');
   eq(W.regionModel(41.9,12.5),'italia_meteo_arpae_icon_2i');eq(W.regionModel(51.5,-0.1),'ukmo_uk_deterministic_2km');eq(W.regionModel(40.4,-3.7),'icon_eu');eq(W.regionModel(40.7,-74),'gfs_seamless');eq(W.regionModel(50.9,6.9),'icon_d2','Cologne is not France')});
  test('Points along the route: first and last aerodrome, even spacing, track of each leg',()=>{const R={pts:[{n:'A',lat:48,lon:9},{n:'W',lat:48.5,lon:9},{n:'B',lat:48.5,lon:10}]},S2=W.rSamples(R,10);
@@ -853,6 +824,29 @@ describe('Route finding and weather along the route',()=>{
   const sg=(o)=>Object.assign({fir:'EDGG',hazard:'TS',qual:'EMBD',from:t0-3600,to:t0+7200,base:0,top:30000,coords:[[48,9],[48,9.8],[48.4,9.8],[48.4,9]],raw:'EDGG SIGMET 1'},o);
   W.S.sig={key:'x',at:Date.now(),list:[sg(),sg({from:t0+20000,to:t0+30000}),sg({base:12000}),sg({coords:[[52,9],[52,10],[53,10]]}),sg({hazard:'TURB',qual:'MOD',coords:[[46,8],[46,8.5],[46.5,8.5]]})]};
   W.S.dst='EDNY';const H=W.sigHits(R,F);eq(H.length,1);eq(W.sigLvl(H[0]),2);has(W.sigTxt(H[0]),'EMBD thunderstorms SFC–30,000 ft');ok(W.ptInPoly([48.2,9.4],sg().coords)&&!W.ptInPoly([48.8,11],sg().coords))});
+ test('Convection check: open with the reason from models, METAR/TAF and SIGMETs; ticked when nothing is found',()=>{W.S.route=null;W.S.etd=localInput(Date.UTC(2026,11,9,10,0));W.S.dst='EDNY';W.S.alt='';W.S.chk={};
+  W.S.m_dep='METAR EDDS 090950Z 24012KT 9999 FEW030 06/01 Q1015';W.S.t_dep='';W.S.m_dst='METAR EDNY 090950Z 18005KT 9999 FEW030 06/01 Q1015';W.S.t_dst='';W.S.sig=null;W.S.rwx=null;
+  const P=(d,s)=>({d,m:'icon_d2',trk:0,sfc:Object.assign({t:10,td:5,cl:[0,0,0],vis:null,ws:5,wd:200,gust:null,fz:2000,cape:0,pr:0,code:1},s),lv:[]});
+  let a=W.convCheck();eq(a.ok,null);has(a.t,'route weather not loaded');has(a.t,'no TS/CB in METAR/TAF');ok(!W.ckDone('ldr'),'ticked without route weather');
+  W.S.rwx={key:W.rwxKey(),at:Date.now(),pts:[P(0,{cape:120}),P(30,{cape:80})],terr:[]};a=W.convCheck();eq(a.ok,true);has(a.t,'CAPE max. 120 J/kg');ok(W.ckDone('ldr'),'ticked');
+  W.render();has(document.getElementById('app').contentDocument.getElementById('chkW').innerHTML,'✓ Weather: ');ok(!W.ckOpen('W').some(x=>/convection/.test(x)),'still open');
+  W.S.rwx.pts[1].sfc.cape=900;a=W.convCheck();eq(a.ok,false);has(a.t,'CAPE 900 J/kg at NM 30');ok(!W.ckDone('ldr'),'ticked with CAPE');ok(W.ckOpen('W').some(x=>/convection/.test(x)),'not open');
+  W.S.rwx.pts[1].sfc.cape=0;W.S.rwx.pts[1].sfc.code=95;has(W.convCheck().t,'thunderstorms forecast at NM 30');W.S.rwx.pts[1].sfc.code=1;
+  W.S.m_dst='METAR EDNY 090950Z 18005KT 9999 FEW030CB 06/01 Q1015';a=W.convCheck();eq(a.ok,false);has(a.t,'EDNY METAR: TS/CB/TCU');
+  W.S.m_dst='METAR EDNY 090950Z 18005KT 9999 FEW030 06/01 Q1015';W.S.t_dst='TAF EDNY 090500Z 0906/0918 18005KT 9999 FEW030 TEMPO 0910/0914 4000 TSRA BKN030CB';has(W.convCheck().t,'EDNY TAF TEMPO: TS/CB/TCU');W.S.t_dst='';
+  const t0=Date.parse('2026-12-09T10:00Z')/1000;W.S.sig={key:'x',at:Date.now(),list:[{fir:'EDGG',hazard:'TS',qual:'EMBD',from:t0-3600,to:t0+7200,base:0,top:30000,coords:[[48,9],[48,9.8],[48.4,9.8],[48.4,9]],raw:'x'}]};
+  a=W.convCheck();eq(a.ok,false);has(a.t,'EDGG SIGMET: EMBD thunderstorms');W.S.sig={key:'x',at:Date.now(),list:[]};a=W.convCheck();eq(a.ok,true);has(a.t,'no thunderstorm SIGMET');W.S.sig=null;W.S.rwx=null});
+ test('Weather on the route map: radar tiles up to zoom 7, DWD satellite and lightning as one image, a layer chooser',()=>{
+  eq(W.wmsBox({z:0,k:1,x0:0,y0:0},256,256),'-20037508,-20037508,20037508,20037508');
+  W.S.mapWx='sat';let l=W.mapWxLayer({z:7,k:1,x0:0,y0:0},900,460);has(l.svg,'maps.dwd.de/geoserver/dwd/wms');has(l.svg,'LAYERS=dwd:Satellite_meteosat');has(l.svg,'CRS=EPSG:3857');has(l.svg,'WIDTH=900&amp;HEIGHT=460');has(l.att,'DWD');
+  W.S.mapWx='ltg';has(W.mapWxLayer({z:7,k:1,x0:0,y0:0},900,460).svg,'dwd:Blitzdichte');
+  W.rvSet({at:Date.now(),path:'https://tilecache.rainviewer.com/v2/radar/abc',time:1797800000,busy:false});W.S.mapWx='radar';l=W.mapWxLayer({z:9,k:1,x0:68*1024,y0:44*1024},900,460);
+  has(l.svg,'v2/radar/abc/256/7/68/44/2/1_1.png');ok(!/\/256\/[89]\//.test(l.svg),'tiles above zoom 7');has(l.att,'RainViewer');
+  W.S.mapWx='';eq(W.mapWxLayer({z:7,k:1,x0:0,y0:0},900,460),null);W.S.route=null;W.S.dst='EDNY';W.render();const D=document.getElementById('app').contentDocument;
+  const b=D.querySelector('#rtMap [data-mwx="radar"]');ok(b,'layer button');b.click();eq(W.S.mapWx,'radar');eq(D.querySelector('#rtMap [data-mwx="radar"]').getAttribute('aria-pressed'),'true');W.S.mapWx=''});
+ test('Significant weather chart: WAFC mid-level Europe chart by default, high-level on request',()=>{has(W.swcUrl('mid'),'aviationweather.gov/data/products/fax/F24_sigwx_mid_eur.gif');has(W.swcUrl('hi'),'F24_sigwx_hi_c.gif');
+  W.S.swc_lvl='mid';W.render();const D=document.getElementById('app').contentDocument;has(D.getElementById('swcImg').dataset.src,'mid_eur');has(D.getElementById('swcNote').textContent,'FL100–FL450');
+  W.S.swc_lvl='hi';W.render();has(D.getElementById('swcImg').dataset.src,'hi_c');has(D.getElementById('swcLink').href,'hi_c');W.S.swc_lvl='mid'});
  test('Runway wind for the time: METAR near ETD, TAF at the ETA with TEMPO gusts, else the model',()=>{W.S.etd=localInput(Date.UTC(2026,11,9,10,0));const F={tripMin:60};
   W.S.m_dep='METAR EDDS 090950Z 24012KT 9999 FEW030 06/01 Q1015';W.S.t_dep='';eq(W.windFor('dep',F).src,'METAR');
   W.S.m_dst='METAR EDNY 090650Z 18005KT 9999 FEW030 06/01 Q1015';W.S.t_dst='TAF EDNY 090500Z 0906/0918 18005KT 9999 FEW030 FM091030 25015KT 9999 SCT040 TEMPO 0910/0914 25018G30KT';
@@ -862,40 +856,12 @@ describe('Route finding and weather along the route',()=>{
   W.S.m_dst='';eq(W.windFor('dst',F),null);eq(W.metTime('METAR EDDS 090950Z',new Date(Date.UTC(2026,11,9))),Date.UTC(2026,11,9,9,50))});
  test('Performance shows where the runway wind comes from',()=>{W.render();const d=document.getElementById('app').contentDocument;has(d.getElementById('pr_dep').textContent,'Wind from');has(d.getElementById('pr_dep').textContent,'METAR')});
 });
-describe('Aircraft from autorouter and the route map',()=>{
- const AR={callsign:'DEABC',year:1976,icaotypename:'C172',manufacturername:'Cessna',modelname:'172',equipment:'SBDGRY',transponder:'S',pbn:'B2D2S1',com:'',nav:'',per:'A',rmk:'TEST',
-  colormarking:'white with blue',emergencyradio:'E',survival:'',lifejackets:'',dinghies:0,remarks:'',fuelunit:'usgal',fuelmass:6,defaultmaxfl:120,homebase:'EDDS',
-  cruise:[{name:'Normal',mass:2300,isaoffs:0,flags:'interpolate',points:[{pa:0,ff:10,tas:105},{pa:4000,ff:10,tas:109},{pa:8000,ff:9,tas:113}]},{name:'Normal',mass:2000,isaoffs:0,points:[{pa:0,ff:8,tas:100}]},{name:'Economy',mass:2300,isaoffs:0,points:[{pa:0,ff:8,tas:95},{pa:8000,ff:7,tas:100}]},{name:'Hold',flags:'hold',points:[{pa:0,ff:7,tas:80}]}],
-  wb:{mtom:2300,mlm:2300,armunitname:'in',massunitname:'lb',stations:[{name:'Basic Empty Mass',flags:'fixed',massmax:1500,arm:39},{name:'Front Row',flags:'seating',seats:2,massmax:400,arm:37},
-   {name:'Fuel',flags:'avgas',massmax:318,arm:[{mass:100,arm:46},{mass:318,arm:48}]},{name:'Back row',flags:'seating',seats:2,massmax:400,arm:73},{name:'Baggage',flags:'',massmax:120,arm:95}],
-   envelopes:[{name:'Normal',points:[{mass:1500,arm:35},{mass:1500,arm:47.3},{mass:2300,arm:47.3},{mass:2300,arm:41},{mass:1950,arm:35}]}]},
-  distances:{unitname:'ft',vrotate:55,takeoff:[{da:0,gnddist:865,obstdist:1525},{da:5000,gnddist:1310,obstdist:2440}],landing:[{da:0,gnddist:575,obstdist:1335},{da:8000,gnddist:700,obstdist:1600}]}};
- test('Registration with the dash, by prefix',()=>{eq(W.arReg('DEABC'),'D-EABC');eq(W.arReg('hbxyz'),'HB-XYZ');eq(W.arReg('OE-KAB'),'OE-KAB');eq(W.arReg('N12345'),'N12345')});
- test('Definition becomes the app aircraft: units, stations, envelope, fuel, distances',()=>{const o=W.arMap(AR);
-  eq(o.o_reg,'D-EABC');eq(o.o_icao,'C172');eq(o.o_eq,'SBDGRY/S');eq(o.o_type,'Cessna 172');eq(o.o_i18a,'PBN/B2D2S1');eq(o.o_i18b,'PER/A RMK/TEST');eq(o.o_i19,'R/E A/WHITE WITH BLUE');
-  eq(o.o_bew,680);near(o.o_bewArm,.991,.001);near(o.o_front,.94,.001);near(o.o_rear,1.854,.001);near(o.o_bag,2.413,.001);near(o.o_fuelArm,1.219,.001);
-  eq(o.o_mtow,1043);eq(o.o_mlw,1043);near(o.o_dens,.719,.001);near(o.o_cap,201,1);eq(o.o_env.split(';').length,5);ok(/^0\.889,680/.test(o.o_env),o.o_env);
-  eq(o.o_to,Math.round(1525*.3048));eq(o.o_ld,Math.round(1335*.3048));eq(o.o_vr,55)});
- test('Cruise table: heaviest mass per power setting, litres per hour, no holding',()=>{const t=JSON.parse(W.arMap(AR).o_cruise);
-  eq(Object.keys(t).sort().join(),'Economy,Normal');eq(t.Normal.length,3);near(t.Normal[0][2],37.9,.1);eq(W.arMap(AR).o_crName,'Normal')});
- test('Fuel plan uses the autorouter cruise table at the cruise altitude',()=>{Object.assign(W.S,W.arMap(AR),{ac:'ar:7',f_pa:6000});W.render();
-  const F=W.fuel();near(F.tas,111,.01);near(F.burn,9.5*3.78541,.2);W.S.o_crName='Economy';near(W.fuel().tas,98.75,.01);W.S.f_pa=12000;ok(W.fuel().ms.some(m=>/covers 0–8,000 ft/.test(m[1])),'note outside the table')});
- test('Flight plan carries type, equipment, item 18 and item 19 from autorouter',()=>{Object.assign(W.S,W.arMap(AR),{ac:'ar:7',fpl_type:'',fpl_eq:'',fpl_id:''});const t=W.fplText(W.fuel());
-  has(t,'(FPL-DEABC-VG');has(t,'-C172/L-SBDGRY/S');has(t,'-PBN/B2D2S1 DOF/');has(t,'PER/A RMK/TEST');has(t,'R/E A/WHITE WITH BLUE)')});
- test('Aircraft choice is kept for ar:<id>, otherwise back to D-ELPA',()=>{eq(W.clean(Object.assign(W.DEF(),{ac:'ar:12'})).ac,'ar:12');eq(W.clean(Object.assign(W.DEF(),{ac:'ar:x'})).ac,'delpa')});
+describe('Route map',()=>{
  test('Map: openAIP airspace layer through the data proxy (server key), none without proxy; no openAIP key in Settings',()=>{const R={pts:[{n:'EDDS',lat:48.69,lon:9.22},{n:'EDNY',lat:47.67,lon:9.51}]},c0=W.CONN.proxy;
   W.CONN.proxy='';let h=W.routeMap(R,W.fuel(),true);has(h,'tile.openstreetmap.org/');ok(!/\/tiles\//.test(h),'no openAIP without proxy');
   W.CONN.proxy='https://p.example';h=W.routeMap(R,W.fuel(),true);has(h,'https://p.example/tiles/');ok(!/apiKey|openaip\.net/.test(h),'no key in the page');
   ok(h.indexOf('tile.openstreetmap.org')<h.indexOf('p.example/tiles/'),'airspace above the base map');ok(h.indexOf('p.example/tiles/')<h.indexOf('class="rmline"'),'route on top');
   ok(!document.getElementById('app').contentDocument.getElementById('c_oaKey'),'no openAIP field in Settings');W.CONN.proxy=c0});
- test('Opening the briefing loads the autorouter aircraft, at most once a minute, only with a login and proxy',async()=>{const c0=Object.assign({},W.CONN),f0=document.getElementById('app').contentWindow.fetch,calls=[];
-  document.getElementById('app').contentWindow.fetch=async(u,o)=>{const b=JSON.parse(o.body);calls.push(b.action);return new Response(JSON.stringify(b.action=='list'?{rows:[{id:7,callsign:'DEABC',manufacturer:'Cessna',model:'172'}]}:{aircraft:AR}),{status:200,headers:{'content-type':'application/json'}})};
-  const la=JSON.stringify(W.LOG.aircraft||[]);
-  try{Object.assign(W.CONN,{arUser:'',arPass:'',proxy:'https://p.example'});ok(!W.arAcAuto(true),'no login, no call');
-   Object.assign(W.CONN,{arUser:'a@b.c',arPass:'x'});W.S.ac='ar:7';ok(W.arAcAuto(true),'called');await new Promise(r=>setTimeout(r,60));
-   eq(calls[0],'list');ok(calls.slice(1).every(c=>c=='get'),calls.join());eq(W.S.o_icao,'C172');ok(W.LOG.aircraft.some(a=>a.reg=='D-EABC'&&a.type=='C172'),'added to the logbook aircraft');ok([...document.getElementById('app').contentDocument.getElementById('ac').options].some(o=>o.value=='ar:7'),'aircraft in the list');
-   ok(!W.arAcAuto(true),'not again within a minute')}
-  finally{document.getElementById('app').contentWindow.fetch=f0;W.LOG.aircraft=JSON.parse(la);Object.keys(W.CONN).forEach(k=>delete W.CONN[k]);Object.assign(W.CONN,c0)}});
  test('Route definition sits in the header below the aerodromes',()=>{const D=document.getElementById('app').contentDocument,h=D.querySelector('header .rtdef');ok(h,'route row');
   ['f_pa','fpl_route','rtFind','rtSrc'].forEach(id=>ok(h.contains(D.getElementById(id)),id));W.S.rules='IFR';W.render();eq(D.getElementById('rtLab').textContent,'IFR route (item 15)')});
  test('Map: route, alternate, avoided airspace and attribution',()=>{const R={pts:[{n:'EDDS',lat:48.69,lon:9.22},{n:'WP1',lat:48.3,lon:9.0},{n:'EDNY',lat:47.67,lon:9.51}],
@@ -948,18 +914,12 @@ describe('Flight form: plausible times, night from the sun, crew swap',()=>{
   eq(W.lgSwap(),'COP');eq([v('lg_pic').value,v('lg_crew').value],['MAX MUSTER','SELF']);eq(W.lgSwap(),'PIC');eq(v('lg_pic').value,'SELF');
   v('lg_fn').value='PIC';v('lg_fi').checked=true;eq(W.lgSwap(),'DUAL');ok(!v('lg_fi').checked,'dual');eq(W.lgSwap(),'PIC');ok(v('lg_fi').checked,'back to PIC as instructor');W.lgClose()});
 });
-describe('Flight form: function rows and autorouter aircraft',()=>{
+describe('Flight form: function rows',()=>{
  test('The chosen function row shows the total time, the others stay empty',()=>{const D=document.getElementById('app').contentDocument;
   W.lgOpen&&W.lgOpen();const set=(id,v)=>{const e=D.getElementById(id);e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}))};
   set('lg_off','09:00');set('lg_on','10:30');D.querySelector('[data-lgfn="PIC"]').click();
   const out=[...D.querySelectorAll('[data-lgfn]')].map(b=>[b.dataset.lgfn,b.querySelector('.fnt').textContent]);
   const pic=out.find(x=>x[0]=='PIC');ok(pic[1]=='1:30','PIC row '+pic[1]);ok(out.filter(x=>x[0]!='PIC').every(x=>x[1]==''),'others empty')});
- test('Aircraft from autorouter that the logbook lacks are added with their ICAO type',async()=>{const A=document.getElementById('app').contentWindow;
-  const L=W.LOG,C=W.CONN;const keep=JSON.stringify(L.aircraft||[]),kc=JSON.stringify(C);Object.assign(C,{arUser:'t',arPass:'t',proxy:C.proxy||'https://x.example'});L.aircraft=[{id:'x',reg:'D-ELPA',type:'P28A',cls:'SEP',mode:'SE'}];
-  const f0=A.fetch;A.fetch=async()=>new Response(JSON.stringify({aircraft:{icaotypename:'c172',propulsion:'piston'}}),{headers:{'Content-Type':'application/json'}});
-  try{const n=await W.arToLog([{id:1,callsign:'DELPA'},{id:2,callsign:'DEABC',manufacturer:'Cessna',model:'172'},{id:3,callsign:'D-EABC'}]);
-   eq(n,1);const a=L.aircraft.find(x=>x.reg=='D-EABC');ok(a,'added');eq(a.type,'C172');eq(a.mfr,'Cessna');eq(L.aircraft.length,2)}
-  finally{A.fetch=f0;L.aircraft=JSON.parse(keep);Object.keys(C).forEach(k=>delete C[k]);Object.assign(C,JSON.parse(kc))}});
 });
 describe('Design: badges in the briefing summary and open items',()=>{
  test('Summary rows and open item groups carry small coloured badges, no bare numbers',()=>{W.render();const D=document.getElementById('app').contentDocument,sh=D.getElementById('sheet');
@@ -1019,18 +979,10 @@ describe('Your own route in the route field',()=>{
  test('Empty field or DCT: automatic route again',()=>{const k=keep();try{Object.assign(W.S,{dep:'EDDS',dst:'EDNY',fpl_route:'DCT'});ok(!W.routeCur().user,'DCT');W.S.fpl_route='  ';ok(!W.routeCur().user,'empty')}finally{Object.assign(W.S,k)}});
 });
 describe('IFR waypoints in your route',()=>{
- const keep=()=>({dep:W.S.dep,dst:W.S.dst,fpl_route:W.S.fpl_route,rules:W.S.rules,route_dec:W.S.route_dec});
+ const keep=()=>({dep:W.S.dep,dst:W.S.dst,fpl_route:W.S.fpl_route,rules:W.S.rules});
  test('Offline list: a five-letter fix becomes a waypoint, marked as 2017 data',()=>{const k=keep();W.navIndex([['KOGOL','','FIX',47.655,11.3653,'',''],['WRB','Warburg','VOR-DME',51.5057,9.1109,'DE','113.7']]);
-  try{Object.assign(W.S,{dep:'EDDS',dst:'EDNY',fpl_route:'DCT KOGOL DCT',route_dec:null});const R=W.routeCur();eq(R.pts.map(p=>p.n),['EDDS','KOGOL','EDNY']);has(R.pts[1].name,'2017 list')}
+  try{Object.assign(W.S,{dep:'EDDS',dst:'EDNY',fpl_route:'DCT KOGOL DCT'});const R=W.routeCur();eq(R.pts.map(p=>p.n),['EDDS','KOGOL','EDNY']);has(R.pts[1].name,'2017 list')}
   finally{Object.assign(W.S,k)}});
- test('With autorouter: the route is read with current navdata, airway points included; the decoded points win over the list',async()=>{const k=keep(),c0=Object.assign({},W.CONN),fw=document.getElementById('app').contentWindow,f0=fw.fetch,calls=[];
-  fw.fetch=async(u,o)=>{const b=JSON.parse(o.body);calls.push(b);return new Response(JSON.stringify({pts:[{icao:'EDDS',name:'STUTTGART',lat:48.69,lon:9.22},{icao:'',name:'TEDGO',lat:49.4,lon:9.6,via:'T161'},{icao:'WRB',name:'WARBURG',lat:51.5057,lon:9.1109},{icao:'EDDK',name:'KOELN',lat:50.87,lon:7.14}],dist:250}),{status:200,headers:{'content-type':'application/json'}})};
-  try{Object.assign(W.CONN,{proxy:'https://p.example',arUser:'a@b.c',arPass:'x'});Object.assign(W.S,{dep:'EDDS',dst:'EDDK',rules:'IFR',fpl_route:'DCT TEDGO T161 WRB DCT',route_dec:null});
-   await W.decodeRoute();eq(calls[0].action,'decode');has(calls[0].fpl,'DCT TEDGO T161 WRB DCT');ok(/^\(FPL-/.test(calls[0].fpl),'ICAO flight plan');
-   const R=W.routeCur();ok(R.ar,'from autorouter');eq(R.pts.map(p=>p.n),['EDDS','TEDGO','WRB','EDDK']);eq(R.pts[1].via,'T161');
-   const D=document.getElementById('app').contentDocument;W.render();has(D.getElementById('rtSrc').textContent,'current AIRAC');has(D.getElementById('rtBody').textContent,'T161');
-   W.S.fpl_route='DCT WRB DCT';ok(!W.routeCur().ar,'changed text: not the old decode')}
-  finally{fw.fetch=f0;Object.keys(W.CONN).forEach(x=>delete W.CONN[x]);Object.assign(W.CONN,c0);Object.assign(W.S,k);W.render()}});
 });
 describe('Pilot name suggestions',()=>{
  test('Names from the pilot list and flights, most flown first, word starts first; none for an exact match',()=>{const l0=JSON.stringify(W.LOG);
@@ -1179,9 +1131,6 @@ describe('Aircraft Info Desk (AID)',()=>{
   ok(D.getElementById('c_aidUrl')&&D.getElementById('c_aidKey').type=='password','settings fields')});
 });
 describe('Aircraft picker labels',()=>{
- test('autorouter aircraft show registration and ICAO type',()=>{const A=W.arac(),k=A.rows;try{A.rows=[{id:7,callsign:'DEABC',icaotypename:'c182',manufacturer:'Cessna',model:'182T'},{id:8,callsign:'DEXYZ',manufacturer:'Piper',model:'PA-28'}];W.acOpts();
-  const o=[...FD.getElementById('ac').options].map(x=>x.textContent);ok(o.includes('D-EABC · C182'),o.join('|'));ok(o.includes('D-EXYZ'),'no type when autorouter gives none');ok(!o.some(x=>/Cessna|Piper/.test(x)),'no manufacturer');
- }finally{A.rows=k;W.acOpts()}});
  test('Picker shows registration and ICAO type only',()=>{const o=[...FD.getElementById('ac').options].map(x=>x.textContent);eq(o.slice(0,2).join('|'),'D-ELPA · P28A|D-EKDM · C172');ok(!o.some(x=>/POH|180 hp/.test(x)),'no POH or hp');});
 });
 describe('Account gate',()=>{
@@ -1415,7 +1364,7 @@ describe('Logbook (EASA FCL.050)',()=>{
   const P=W.pilotCheck(),m=P.ms.map(x=>x.join(' '));eq(P.lvl,2);ok(m.some(x=>/^1 FCL\.060: 0 take-offs/.test(x)),m.join(' | '));ok(m.some(x=>/^2 Medical expired on 2026-11-30/.test(x)),m.join(' | '))});
  test('The logbook is synced with the account',async()=>{const fw=document.getElementById('app').contentWindow,o=fw.fetch;let body=null;
   fw.fetch=(u,i)=>{body=JSON.parse(i.body);return Promise.resolve({ok:true,status:200,json:async()=>({ok:true})})};
-  try{W.CONN={proxy:'https://p.example',arUser:'',arPass:'',arToken:'',arExp:0};W.ACCT={email:'a@b.de',token:'T',key:await W.deriveKey('correct horse','a@b.de')};W.LOG.list=[F({})];W.markLocal('logbook');await W.flushSync();
+  try{W.CONN={proxy:'https://p.example'};W.ACCT={email:'a@b.de',token:'T',key:await W.deriveKey('correct horse','a@b.de')};W.LOG.list=[F({})];W.markLocal('logbook');await W.flushSync();
    eq(Object.keys(body),['logbook']);eq(body.logbook.list.length,1)}finally{fw.fetch=o}});
 });
 
