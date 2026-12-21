@@ -213,6 +213,10 @@ describe('Alternative course of action',()=>{
 });
 
 describe('Briefing',()=>{
+ test('Briefing sheet stays, collapsed; the pilot card is its own section at the end',()=>{const D=FD,det=D.getElementById('sheetDet');ok(det&&det.tagName=='DETAILS'&&!det.open,'sheet not collapsed');ok(det.contains(D.getElementById('sheet')),'sheet not inside');
+  const pl=D.getElementById('pilot'),br=D.getElementById('briefing');ok(pl&&pl.contains(D.getElementById('chkB'))&&pl.contains(D.getElementById('pic')),'pilot section');ok(!br.contains(D.getElementById('chkB')),'pilot card still in briefing');
+  ok(br.compareDocumentPosition(pl)&Node.DOCUMENT_POSITION_FOLLOWING,'pilot section after the briefing');ok(br.contains(D.getElementById('printBrf')),'print button')});
+ test('Add-flight sheet: Save and Cancel are icon buttons',()=>{const s=FD.getElementById('lgSave'),c=FD.getElementById('lgCancel');eq([s.textContent.trim(),c.textContent.trim()],['','']);ok(s.querySelector('svg')&&c.querySelector('svg'),'icons');eq([s.getAttribute('aria-label'),c.getAttribute('aria-label')],['Save','Cancel'])});
  test('Pilot, flight plan and alternative course of action have their own icons, not numbers',()=>{W.render();const D=document.getElementById('app').contentDocument,hs=[...D.querySelectorAll('#sheet h3')];
   const f=hs.find(h=>/ATS flight plan/.test(h.textContent)),a=hs.find(h=>/Alternative course of action/.test(h.textContent)),pc=hs.find(h=>/Pilot in command/.test(h.textContent));ok(f&&a&&pc,'headings');eq(pc.querySelector('.lt').textContent.trim(),'');ok(pc.querySelector('.lt svg'),'pilot icon');ok(![f,a].some(h=>h.querySelector('svg').innerHTML==pc.querySelector('svg').innerHTML),'pilot icon differs');
   [f,a].forEach(h=>{const i=h.querySelector('.lt');ok(i.querySelector('svg'),'svg icon');eq(i.textContent.trim(),'')});ok(f.querySelector('svg').innerHTML!=a.querySelector('svg').innerHTML,'different icons');
