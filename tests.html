@@ -103,11 +103,22 @@ describe('Performance',()=>{
  const setDep=()=>Object.assign(W.S,{p_dep_elev:1000,p_dep_qnh:'',p_dep_oat:'',p_dep_hdg:250,p_dep_rwy:'25',p_dep_len:1000,p_dep_surf:'asph',p_dep_slope:0,p_dep_flaps:'0',p_dep_poh:''});
  test('Pressure and density altitude from METAR QNH and OAT',()=>{setDep();const p=W.perf('dep',{met:W.parseMetar('METAR EDDS 091020Z 25010KT 9999 FEW030 15/05 Q1003')},1157);
   near(p.pa,1276.75,0.01);near(p.da,1276.75+118.8*(15-(15-1.98*1.27675)),0.1)});
- test('Required takeoff distance with 50 % headwind credit and safety factor 1.33',()=>{setDep();const p=W.perf('dep',{met:W.parseMetar('METAR EDDS 091020Z 25010KT 9999 FEW030 15/05 Q1003')},1157);
-  near(p.hw,10,0.01);near(p.req,(697.85-5*(0.00744*697.85+2.65))*1.33,1.5)});
+ test('Required takeoff distance with 50 % headwind credit and safety factor 1.25 (EASA)',()=>{setDep();const p=W.perf('dep',{met:W.parseMetar('METAR EDDS 091020Z 25010KT 9999 FEW030 15/05 Q1003')},1157);
+  near(p.hw,10,0.01);near(p.req,(697.85-5*(0.00744*697.85+2.65))*1.25,1.5)});
  test('Crosswind and headwind components',()=>{setDep();const p=W.perf('dep',{met:W.parseMetar('METAR EDDS 091020Z 34010KT 9999 FEW030 15/05 Q1013')},1157);near(p.xw,10,0.01);near(p.hw,0,0.01)});
  test('Gusts count for crosswind',()=>{setDep();const p=W.perf('dep',{met:W.parseMetar('METAR EDDS 091020Z 34010G20KT 9999 FEW030 15/05 Q1013')},1157);near(p.xwg,20,0.01);eq(p.lvl,2)});
- test('Grass and upslope factors',()=>{setDep();W.S.p_dep_surf='gdry';W.S.p_dep_slope=2;const p=W.perf('dep',{met:W.parseMetar('METAR EDDS 091020Z 25000KT 9999 FEW030 15/05 Q1013')},1157);eq(p.f.map(x=>+x[1].toFixed(2)),[1.2,1.1,1.33])});
+ test('Grass and upslope factors',()=>{setDep();W.S.p_dep_surf='gdry';W.S.p_dep_slope=2;const p=W.perf('dep',{met:W.parseMetar('METAR EDDS 091020Z 25000KT 9999 FEW030 15/05 Q1013')},1157);eq(p.f.map(x=>+x[1].toFixed(2)),[1.2,1.1,1.25])});
+ test('EASA factors: wet paved and wet grass, landing downslope, old 1.33 default migrated',()=>{eq(W.SURFF.pwet,[1,1.15]);eq(W.SURFF.gdry,[1.2,1.15]);eq(W.SURFF.gwet,[1.3,1.3225]);eq(W.SDEF.sfTo,1.25);eq(W.SDEF.sfLdg,1.43);
+  eq(W.psFix({sfTo:1.33}).sfTo,1.25);eq(W.psFix({sfTo:'1.33'}).sfTo,1.25);eq(W.psFix({sfTo:1.5}).sfTo,1.5,'own value kept');
+  const o=FD.querySelector('#p_dst_surf option[value=pwet]');ok(o,'wet paved option');ok(!/UK CAA/.test(FD.body.textContent),'UK CAA text left')});
+ test('Safety factor follows the operation and performance class; the larger of legal and personal applies',()=>{const k=[W.S.ops,W.S.pcls,W.PS.sfTo,W.PS.sfLdg];
+  try{W.PS.sfTo=1;W.PS.sfLdg=1;W.S.ops='NCO';eq(W.legalF(true).v,1);eq(W.safeF(false),['safety (personal)',1]);W.S.ops='NCC';eq(W.legalF(false).v,1);
+   W.S.ops='CAT';W.S.pcls='B';eq(W.legalF(true).v,1.25);near(W.legalF(false).v,1/0.7,1e-9);eq(W.safeF(true),['safety (Part-CAT B)',1.25]);
+   W.S.pcls='Aj';eq(W.legalF(true).v,1);near(W.legalF(false).v,1/0.6,1e-9);W.S.pcls='At';near(W.legalF(false).v,1/0.7,1e-9);W.S.pcls='C';eq(W.legalF(true).v,1.33);
+   W.PS.sfTo=1.5;W.S.pcls='B';eq(W.safeF(true),['safety (personal)',1.5],'personal larger wins');
+   W.render();ok(!FD.getElementById('pclsW').hidden,'class shown for Part-CAT');has(FD.getElementById('opsNote').textContent,'CAT.POL.A.305');
+   W.S.ops='NCO';W.render();ok(FD.getElementById('pclsW').hidden,'class hidden for Part-NCO');has(FD.getElementById('opsNote').textContent,'Part-NCO')}
+  finally{[W.S.ops,W.S.pcls,W.PS.sfTo,W.PS.sfLdg]=k;W.render()}});
  test('Runway too short is no-go',()=>{setDep();W.S.p_dep_len=600;eq(W.perf('dep',{met:W.parseMetar('METAR EDDS 091020Z 25000KT 9999 FEW030 15/05 Q1013')},1157).lvl,2)});
  test('Tailwind above personal limit is no-go',()=>{setDep();W.S.p_dep_len=3000;const p=W.perf('dep',{met:W.parseMetar('METAR EDDS 091020Z 07008KT 9999 FEW030 15/05 Q1013')},1157);near(p.tw,8,0.01);eq(p.lvl,2)});
 });
