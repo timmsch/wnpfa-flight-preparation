@@ -1,10 +1,10 @@
 /* WNPFA data proxy: a Cloudflare Worker that lets the web app read METAR/TAF from the
- * Aviation Weather Center and NOTAMs from autorouter (Eurocontrol EAD) or the FAA.
+ * Aviation Weather Center and NOTAMs from the FAA.
  * Those services do not allow calls from a browser page (no CORS) and the FAA needs a key,
  * so the app talks to this worker instead.
  *
  * Settings (Workers → your worker → Settings → Variables and Secrets):
- *   FAA_CLIENT_ID, FAA_CLIENT_SECRET  secrets from api.faa.gov, used when no autorouter login is sent
+ *   FAA_CLIENT_ID, FAA_CLIENT_SECRET  secrets from api.faa.gov, used when the user sends no own FAA key
  *   ALLOWED_ORIGINS                   optional, comma-separated; default https://timmsch.github.io
  *   OPENAIP_KEY                       secret: openAIP API key for airspace data and map tiles (used for every user)
  *   ACCOUNTS                          KV namespace binding for user accounts (optional)
@@ -12,16 +12,10 @@
  *
  * Routes:
  *   GET  /wx?ids=EDDS,EDNY      → {metar:{EDDS:'METAR …'}, taf:{EDDS:'TAF …'}}
- *   POST /notams                 body {locations:['EDDS','EDGG'], autorouter?:{user,pass,token}, faa?:{id,secret}}
- *                                → {source, notams:[{id, ad, txt}], token?, expires_in?, warning?}
- *   POST /fpl                    body {action, autorouter:{user,pass,token}, fpl?, eobt?, departure?, id?, reason?}
- *                                action validate → {validation} · file → {flightid, trackingkey, queued, routeid}
- *                                list → {rows:[{id, ifplid, eobt, departure, destination, callsign, status}]} · cancel → {status}
- *   POST /route                  body {action:'start'|'poll'|'stop'|'close', autorouter, departure?, destination?, alternate?, departuretime?, minlevel?, maxlevel?, id?}
- *                                start → {id} · poll → {msgs:[{cmd, status, error, fpl?, dist?, time?, pts?:[{name,icao,lat,lon,alt,rules,via}]}]}
+ *   POST /notams                 body {locations:['EDDS','EDGG'], faa?:{id,secret}}
+ *                                → {source, notams:[{id, ad, txt}]}
  *   POST /airspace               body {bbox:[minLon,minLat,maxLon,maxLat], countries:['DE',…]} → {airspaces:[{name, type, cls, lo, hi, poly:[[lat,lon]]}]}  (openAIP, key OPENAIP_KEY)
  *   GET  /tiles/z/x/y.png        openAIP map tile (airspace, airports, navaids) with OPENAIP_KEY; only for pages from ALLOWED_ORIGINS (Referer)
- *   POST /aircraft               {action:'list'|'get', autorouter, id?} → {rows} | {aircraft}  (the user's autorouter aircraft)
  *   GET  /sigmet                 → {sigmets:[{fir, hazard, qual, from, to, base, top, coords:[[lat,lon]], raw}]}  (Aviation Weather Center)
  *   POST /aid                    body {base, key} → {at, resources:[{reg,type,status,until,hours,next}], findings:[{id,reg,txt,at,status,rmk,att}], cached?, stale?}
  *                                Aircraft Info Desk status and open findings; signed-in users only when ACCOUNTS is bound; cached 10 min per key
@@ -33,10 +27,9 @@
  *   GET|PUT|DELETE /data/flights/<id>   one saved flight {name,flight}
  */
 const AWC = 'https://aviationweather.gov/api/data/';
-const AR = 'https://api.autorouter.aero/v1.0/';
 const FAA = 'https://external-api.faa.gov/notamapi/v1/notams';
 const ID = /^[A-Z0-9]{4}$/;
-const MAX_LOC = 16, AR_PAGE = 100, AR_MAX = 1000;
+const MAX_LOC = 16;
 
 class HttpError extends Error { constructor(status, msg) { super(msg); this.status = status; } }
 
@@ -46,34 +39,6 @@ export function ymdhm(sec) {
   const d = new Date(sec * 1000);
   return pad(d.getUTCFullYear() % 100, 2) + pad(d.getUTCMonth() + 1, 2) + pad(d.getUTCDate(), 2) + pad(d.getUTCHours(), 2) + pad(d.getUTCMinutes(), 2);
 }
-/* Garmin semicircle-like units used by autorouter: value * 90 / 2^30 = degrees */
-const garmin = v => v * 90 / 1073741824;
-function qPos(lat, lon) {
-  const f = (v, w, p, n) => { const a = Math.abs(v) + 1e-9, d = Math.floor(a), m = Math.floor((a - d) * 60); return pad(d, w) + pad(m, 2) + (v < 0 ? n : p); };
-  return f(lat, 2, 'N', 'S') + f(lon, 3, 'E', 'W');
-}
-
-/* one autorouter row (see autorouter.aero/wiki/api/notams) → ICAO text */
-export function arToNotam(r) {
-  const yy = pad((r.year ?? 0) % 100, 2);
-  const id = (r.series || '') + pad(r.number ?? 0, 4) + '/' + yy;
-  const ref = r.referrednumber != null && r.referredseries ? ' ' + r.referredseries + pad(r.referrednumber, 4) + '/' + pad((r.referredyear ?? 0) % 100, 2) : '';
-  const items = Array.isArray(r.itema) ? r.itema : r.itema ? [r.itema] : [];
-  const tr = s => String(s ?? '').trim();
-  let q = '';
-  if (r.fir) {
-    const pos = r.lat != null && r.lon != null ? qPos(garmin(r.lat), garmin(r.lon)) + pad(r.radius ?? 999, 3) : '';
-    q = 'Q) ' + r.fir + '/Q' + tr(r.code23) + tr(r.code45) + '/' + tr(r.traffic) + '/' + tr(r.purpose) + '/' + tr(r.scope) + '/' + pad(r.lower ?? 0, 3) + '/' + pad(r.upper ?? 999, 3) + '/' + pos + '\n';
-  }
-  const end = r.endvalidity;
-  const c = end == null || end >= 4294967295 || end >= 4102444800 ? 'PERM' : ymdhm(end) + (r.estimation ? ' EST' : '');
-  let txt = id + ' NOTAM' + (r.type || 'N') + ref + '\n' + q + 'A) ' + items.join(' ') + ' B) ' + ymdhm(r.startvalidity ?? 0) + ' C) ' + c + '\n';
-  if (tr(r.itemd)) txt += 'D) ' + tr(r.itemd) + '\n';
-  txt += 'E) ' + tr(r.iteme);
-  if (tr(r.itemf) || tr(r.itemg)) txt += '\nF) ' + (tr(r.itemf) || '-') + ' G) ' + (tr(r.itemg) || '-');
-  return { id, ad: items[0] || '', txt };
-}
-
 /* one FAA NOTAM API item (geoJson) → ICAO text; prefers the API's own ICAO formatting */
 const isoY = s => { const t = Date.parse(s); return isNaN(t) ? '' : ymdhm(t / 1000); };
 export function faaToNotam(item) {
@@ -92,34 +57,6 @@ export function faaToNotam(item) {
   return { id, ad, txt };
 }
 
-async function arToken(user, pass) {
-  const r = await fetch(AR + 'oauth2/token', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({ grant_type: 'client_credentials', client_id: user, client_secret: pass }) });
-  const j = await r.json().catch(() => ({}));
-  if (!r.ok || !j.access_token) throw new HttpError(401, 'autorouter login failed: ' + (j.error_description || j.error || 'HTTP ' + r.status) + '. Check e-mail and password, and that API access is enabled for your account.');
-  return { token: j.access_token, expires_in: j.expires_in || 3600 };
-}
-async function arPage(token, locs, offset) {
-  const u = AR + 'notam?itemas=' + encodeURIComponent(JSON.stringify(locs)) + '&offset=' + offset + '&limit=' + AR_PAGE;
-  return fetch(u, { headers: { authorization: 'Bearer ' + token, accept: 'application/json' } });
-}
-export async function fromAutorouter(locs, a) {
-  let token = a.token || '', fresh = null, rows = [], offset = 0, total = Infinity;
-  if (!token) { fresh = await arToken(a.user, a.pass); token = fresh.token; }
-  while (offset < total && offset < AR_MAX) {
-    let r = await arPage(token, locs, offset);
-    if (r.status == 401 && !fresh) { fresh = await arToken(a.user, a.pass); token = fresh.token; r = await arPage(token, locs, offset); }
-    if (!r.ok) throw new HttpError(502, 'autorouter NOTAM query failed: HTTP ' + r.status);
-    const j = await r.json();
-    const page = Array.isArray(j.rows) ? j.rows : [];
-    rows = rows.concat(page); total = Number.isFinite(j.total) ? j.total : rows.length;
-    if (page.length < AR_PAGE) break;
-    offset += AR_PAGE;
-  }
-  const out = { source: 'autorouter', notams: rows.map(arToNotam) };
-  if (fresh) { out.token = fresh.token; out.expires_in = fresh.expires_in; }
-  return out;
-}
 export async function fromFaa(locs, env, own) {
   const id = own ? own.id : env.FAA_CLIENT_ID, sec = own ? own.secret : env.FAA_CLIENT_SECRET, where = own ? 'your FAA client ID and secret in Settings' : 'FAA_CLIENT_ID and FAA_CLIENT_SECRET in the worker';
   const all = [];
@@ -134,127 +71,6 @@ export async function fromFaa(locs, env, own) {
 }
 const dedupe = ns => { const s = new Set(); return ns.filter(n => { const k = n.id + '|' + n.ad; if (s.has(k)) return false; s.add(k); return true; }); };
 
-/* flight plans through autorouter (autorouter.aero/wiki/api/flightplan and /routes): the ICAO plan from the
-   app is stored as an external route (no routing), then filed with that route ID; validate asks IFPS */
-const FPL_RE = /^\(FPL-[A-Z0-9]{2,7}-[IVYZ][GSNMX]\s?-[\s\S]{8,3000}\)$/;
-async function arReq(a, st, method, path, payload, form) {
-  if (!st.token) { st.fresh = await arToken(a.user, a.pass); st.token = st.fresh.token; }
-  const go = () => fetch(AR + path, { method, headers: { authorization: 'Bearer ' + st.token, accept: 'application/json',
-    ...(payload ? { 'content-type': form ? 'application/x-www-form-urlencoded' : 'application/json' } : {}) },
-    body: payload ? (form ? new URLSearchParams(payload) : JSON.stringify(payload)) : undefined });
-  let r = await go();
-  if (r.status == 401 && !st.fresh && a.pass) { st.fresh = await arToken(a.user, a.pass); st.token = st.fresh.token; r = await go(); }
-  const txt = await r.text(); let j; try { j = JSON.parse(txt); } catch (e) { j = txt.trim(); }
-  const err = j && typeof j == 'object' && !Array.isArray(j) ? j.error : null;
-  if (!r.ok || err) throw new HttpError(r.ok ? 400 : r.status >= 500 ? 502 : r.status == 401 ? 401 : 400,
-    'autorouter: ' + (Array.isArray(err) ? err.join('; ') : err || (typeof j == 'string' && j ? j.slice(0, 300) : 'HTTP ' + r.status)));
-  return j;
-}
-export async function fpl(body) {
-  const a = body.autorouter || {}, act = String(body.action || '');
-  if (!a.user || !(a.pass || a.token)) throw new HttpError(400, 'Enter your autorouter login in Settings to file flight plans.');
-  const st = { token: a.token || '', fresh: null }, out = {};
-  const f = String(body.fpl || '').replace(/\s+/g, ' ').trim().toUpperCase();
-  if ((act == 'validate' || act == 'file') && !FPL_RE.test(f)) throw new HttpError(400, 'Not an ICAO flight plan message (FPL-…).');
-  if (act == 'validate') {
-    const j = await arReq(a, st, 'GET', 'flightplan/validate?fpl=' + encodeURIComponent(f));
-    out.validation = typeof j == 'string' ? j : String(j.validation ?? '');
-  } else if (act == 'file') {
-    const dep = String(body.departure || '').toUpperCase(), eobt = Math.round(+body.eobt || 0);
-    if (!/^[A-Z0-9]{4}$/.test(dep)) throw new HttpError(400, 'Departure aerodrome missing.');
-    if (!(eobt > Date.now() / 1000 - 1800)) throw new HttpError(400, 'The off-block time is in the past.');
-    const r = await arReq(a, st, 'POST', 'router', { departure: dep, departuretime: eobt, aircraftid: 0, fpl: f });
-    const rid = typeof r == 'string' ? r.replace(/^"|"$/g, '') : r.routeid || r.id || '';
-    if (!rid) throw new HttpError(502, 'autorouter did not return a route ID.');
-    try { await arReq(a, st, 'PUT', 'router/' + encodeURIComponent(rid), { fpl: f, departuretime: eobt }); } catch (e) { /* stored as solution already */ }
-    const j = await arReq(a, st, 'POST', 'flightplan/file/' + encodeURIComponent(rid), { fpl: f, briefing: { requested: [] }, gfs: true, force: false });
-    if (!j || !j.flightid) throw new HttpError(502, 'autorouter did not confirm the filing.');
-    Object.assign(out, { flightid: j.flightid, trackingkey: j.trackingkey || '', queued: !!j.queued, routeid: rid });
-  } else if (act == 'list') {
-    const j = await arReq(a, st, 'GET', 'flightplan/file?offset=0&limit=10&sidx=eobt&order=desc');
-    out.rows = (j.rows || []).map(x => ({ id: x.flightplanid, ifplid: x.ifplid || '', eobt: x.eobt, departure: x.departure, destination: x.destination, callsign: x.callsign, status: x.status }));
-  } else if (act == 'cancel') {
-    const id = parseInt(body.id, 10); if (!(id > 0)) throw new HttpError(400, 'Flight plan ID missing.');
-    const j = await arReq(a, st, 'POST', 'flightplan/file/' + id + '/cancel', { reason: String(body.reason || 'Cancelled by the pilot').slice(0, 200) }, true);
-    out.status = j.status || 'success';
-  } else throw new HttpError(400, 'Unknown flight plan action.');
-  if (st.fresh) { out.token = st.fresh.token; out.expires_in = st.fresh.expires_in; }
-  return out;
-}
-/* IFR route finding with the autorouter router: start, then poll the long-poll channel until a solution arrives.
-   A solution is a flight plan that passed IFPS validation; the browser picks the one it prefers. */
-const ptOf = w => ({ name: String(w.name || ''), icao: String(w.icao || ''), lat: +w.coordlatdeg, lon: +w.coordlondeg, alt: +w.altitude || 0,
-  altmode: w.altmode || '', rules: w.flightrules || '', path: w.pathcode || '', via: w.pathname || '', type: w.type || '', t: +w.flighttime || 0 });
-export const routeMsg = c => {
-  const o = { cmd: String(c.cmdname || ''), status: c.status || '', error: c.error ? String(c.error) : '' };
-  if (c.cmdname == 'solution' || c.cmdname == 'fpl') Object.assign(o, { fpl: String(c.fpl || ''), dist: +c.routedist || 0, time: +c.routetime || 0, gc: +c.gcdist || 0,
-    maxalt: +c.maxaltitude || 0, maxmode: c.maxaltitudemode || '', pts: (c.fplan || []).filter(w => w && (w.name || w.icao) && isFinite(+w.coordlatdeg)).map(ptOf) });
-  if (c.cmdname == 'autoroute' && c.status == 'stopping') o.success = !!c.routesuccess;
-  if (c.cmdname == 'log' && c.item == 'fplvalidation') o.text = String(c.text || '').slice(0, 300);
-  return o;
-};
-export async function route(body) {
-  const a = body.autorouter || {}, act = String(body.action || '');
-  if (!a.user || !(a.pass || a.token)) throw new HttpError(400, 'Enter your autorouter login in Settings to find IFR routes.');
-  const st = { token: a.token || '', fresh: null }, out = {};
-  const id = String(body.id || '');
-  if (act == 'start') {
-    const dep = String(body.departure || '').toUpperCase(), dst = String(body.destination || '').toUpperCase(), alt = String(body.alternate || '').toUpperCase();
-    if (!ID.test(dep) || !ID.test(dst)) throw new HttpError(400, 'IFR routing needs departure and destination with ICAO codes.');
-    const t = Math.round(+body.departuretime || 0);
-    const req = { departure: dep, destination: dst, departuretime: t > 0 ? t : undefined, aircraftid: +body.aircraftid || 0,
-      forceenrouteifr: true, vfr: true, usewind: true, optimize: 'time',
-      minlevel: Math.max(10, Math.min(450, +body.minlevel || 50)), maxlevel: Math.max(30, Math.min(450, +body.maxlevel || 120)), maxrouterruntime: 300 };
-    if (ID.test(alt)) req.alternate1 = alt;
-    const r = await arReq(a, st, 'POST', 'router', req);
-    out.id = typeof r == 'string' ? r.replace(/^"|"$/g, '') : r.routeid || r.id || '';
-    if (!out.id) throw new HttpError(502, 'autorouter did not return a route ID.');
-  } else if (act == 'decode') {
-    /* your own route: autorouter parses the ICAO flight plan with current navdata (fixes, navaids, airways expanded) without routing */
-    const fpl = String(body.fpl || '').replace(/\s+/g, ' ').trim();
-    if (!/^\(FPL-.{10,2000}\)$/.test(fpl)) throw new HttpError(400, 'Flight plan text missing.');
-    const r = await arReq(a, st, 'POST', 'router', { fpl, aircraftid: +body.aircraftid || 0 });
-    const rid = typeof r == 'string' ? r.replace(/^"|"$/g, '') : r.routeid || r.id || '';
-    if (!rid) throw new HttpError(502, 'autorouter did not return a route ID.');
-    let got = null, err = '', note = '';
-    for (let i = 0; i < 6 && !got && !err; i++) {
-      const j = await arReq(a, st, 'PUT', 'router/' + encodeURIComponent(rid) + '/longpoll');
-      (Array.isArray(j) ? j : []).map(routeMsg).forEach(m => { if (m.error) err = m.error; if (m.cmd == 'log' && m.text) note = m.text; if ((m.cmd == 'solution' || m.cmd == 'fpl') && m.pts && m.pts.length > 1 && !got) got = m; });
-    }
-    try { await arReq(a, st, 'PUT', 'router/' + encodeURIComponent(rid) + '/close'); } catch (e) { /* already closed */ }
-    if (!got) throw new HttpError(422, 'autorouter could not read the route' + (err ? ': ' + err : note ? ': ' + note : '.'));
-    Object.assign(out, { pts: got.pts, dist: got.dist, fpl: got.fpl, note });
-  } else if (act == 'poll') {
-    if (!/^[A-Z0-9_.-]{3,80}$/i.test(id)) throw new HttpError(400, 'Route ID missing.');
-    const j = await arReq(a, st, 'PUT', 'router/' + encodeURIComponent(id) + '/longpoll');
-    out.msgs = (Array.isArray(j) ? j : []).map(routeMsg).filter(m => m.error || /^(solution|autoroute|log|pollagain)$/.test(m.cmd) && (m.cmd != 'log' || m.text));
-  } else if (act == 'stop' || act == 'close') {
-    if (!/^[A-Z0-9_.-]{3,80}$/i.test(id)) throw new HttpError(400, 'Route ID missing.');
-    try { await arReq(a, st, 'PUT', 'router/' + encodeURIComponent(id) + '/' + act); } catch (e) { /* already closed */ }
-    out.ok = true;
-  } else throw new HttpError(400, 'Unknown route action.');
-  if (st.fresh) { out.token = st.fresh.token; out.expires_in = st.fresh.expires_in; }
-  return out;
-}
-/* the user's aircraft stored in autorouter: list (with performance summary) and full definition */
-export async function aircraft(body) {
-  const a = body.autorouter || {}, act = String(body.action || '');
-  if (!a.user || !(a.pass || a.token)) throw new HttpError(400, 'Enter your autorouter login in Settings to load your aircraft.');
-  const st = { token: a.token || '', fresh: null }, out = {};
-  if (act == 'list') {
-    const j = await arReq(a, st, 'GET', 'aircraft?page=1&rows=100&sidx=callsign&sord=asc&details=yes');
-    out.rows = (j && Array.isArray(j.rows) ? j.rows : []).map(x => ({ id: +x.id, callsign: String(x.callsign || ''), manufacturer: String(x.manufacturer || ''),
-      model: String(x.model || ''), year: +x.year || 0, def: !!x.defaultaircraft, checked: !!x.modelchecked, mtom: +x.mtom || 0, fuelunit: x.fuelunit || '', massunit: x.massunit || '' }));
-  } else if (act == 'get') {
-    const id = parseInt(body.id, 10); if (!(id > 0)) throw new HttpError(400, 'Aircraft ID missing.');
-    const j = await arReq(a, st, 'GET', 'aircraft/' + id);
-    if (!j || typeof j != 'object' || Array.isArray(j)) throw new HttpError(502, 'autorouter returned no aircraft definition.');
-    out.aircraft = j;
-  } else throw new HttpError(400, 'Unknown aircraft action.');
-  if (st.fresh) { out.token = st.fresh.token; out.expires_in = st.fresh.expires_in; }
-  return out;
-}
-/* airspaces for VFR route finding from openAIP (the server key OPENAIP_KEY), reduced to polygons with limits */
 const OAIP = 'https://api.core.openaip.net/api/airspaces';
 const lim = l => l ? { v: +l.value || 0, u: +l.unit || 0, d: +l.referenceDatum || 0 } : null;
 /* openAIP answers airspace queries by country (area queries are refused for third-party keys): the countries along the route are
@@ -292,18 +108,11 @@ export async function sigmets() {
 export async function notams(body, env) {
   const locs = [...new Set((body.locations || []).map(x => String(x).toUpperCase().trim()))].filter(x => ID.test(x)).slice(0, MAX_LOC);
   if (!locs.length) throw new HttpError(400, 'No valid ICAO locations.');
-  const a = body.autorouter || {}, f = body.faa || {};
+  const f = body.faa || {};
   const own = f.id && f.secret ? { id: String(f.id).trim().slice(0, 200), secret: String(f.secret).trim().slice(0, 200) } : null;
   const faaOk = !!(own || (env.FAA_CLIENT_ID && env.FAA_CLIENT_SECRET));
-  let res;
-  if (a.user && (a.pass || a.token)) {
-    try { res = await fromAutorouter(locs, a); }
-    catch (e) {
-      if (!faaOk) throw e;
-      res = await fromFaa(locs, env, own); res.warning = e.message + ' FAA NOTAMs are shown instead.';
-    }
-  } else if (faaOk) res = await fromFaa(locs, env, own);
-  else throw new HttpError(400, 'No NOTAM source: enter your autorouter login or your FAA NOTAM API client ID and secret in Settings (both free), or set FAA_CLIENT_ID and FAA_CLIENT_SECRET in the worker.');
+  if (!faaOk) throw new HttpError(400, 'No NOTAM source: enter your FAA NOTAM API client ID and secret in Settings (free at api.faa.gov), or set FAA_CLIENT_ID and FAA_CLIENT_SECRET in the worker.');
+  const res = await fromFaa(locs, env, own);
   res.notams = dedupe(res.notams);
   return res;
 }
@@ -684,8 +493,6 @@ export default {
       }
       if (url.pathname == '/airspace' && req.method == 'POST') return json(await airspace(await req.json().catch(() => ({})), env), 200, c.h);
       if (url.pathname == '/sigmet' && req.method == 'GET') return json(await sigmets(), 200, c.h);
-      if (url.pathname == '/aircraft' && req.method == 'POST') return json(await aircraft(await req.json().catch(() => ({}))), 200, c.h);
-      if (url.pathname == '/route' && req.method == 'POST') return json(await route(await req.json().catch(() => ({}))), 200, c.h);
       if (url.pathname == '/aid/flights' && req.method == 'POST') {
         if (env.ACCOUNTS) await session(req, env);
         return json(await aidFlights(await req.json().catch(() => ({})), env), 200, c.h);
@@ -697,10 +504,6 @@ export default {
       if (url.pathname == '/photolog' && req.method == 'POST') {
         const s = env.ACCOUNTS ? await session(req, env) : null;
         return json(await photoLog(await req.json().catch(() => ({})), env, s && s.uid), 200, c.h);
-      }
-      if (url.pathname == '/fpl' && req.method == 'POST') {
-        const body = await req.json().catch(() => { throw new HttpError(400, 'Body must be JSON.'); });
-        return json(await fpl(body), 200, c.h);
       }
       if (url.pathname.startsWith('/auth/') || url.pathname == '/data' || url.pathname.startsWith('/data/')) return json(await accounts(req, env, url.pathname), 200, c.h);
       return json({ error: 'Not found' }, 404, c.h);

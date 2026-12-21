@@ -1,6 +1,6 @@
 /* Tests for the data proxy. Run: node worker/test.mjs  (no install, no network: fetch is mocked) */
 import assert from 'node:assert/strict';
-import worker, { arToNotam, faaToNotam, ymdhm } from './proxy.js';
+import worker, { faaToNotam, ymdhm } from './proxy.js';
 
 let pass = 0, fail = 0;
 const T = async (name, fn) => { try { await fn(); pass++; console.log('pass', name); } catch (e) { fail++; console.log('FAIL', name, '\n ', e.message); } };
@@ -10,23 +10,7 @@ let calls = [];
 const mock = handler => { calls = []; globalThis.fetch = async (u, init = {}) => { calls.push({ u: String(u), init }); return handler(String(u), init); }; };
 const J = (d, s = 200) => new Response(JSON.stringify(d), { status: s, headers: { 'content-type': 'application/json' } });
 
-/* the documented autorouter example row (autorouter.aero/wiki/api/notams) */
-const AR_ROW = { code23: 'FA', code45: 'LT', endvalidity: 1493596740, estimation: null, fir: 'EDGG', id: 1499589, itema: ['EDDS'], itemd: null,
-  iteme: 'MIL SIDE NO TRANSIENT ALERT AVBL DLY 2000-0400, EXCEPT SELECTED\nFLIGHTS.', itemf: null, itemg: null, lat: 580814790, lon: 109959116, lower: 0,
-  nof: 'ETCZ', number: 825, purpose: 'NBO ', radius: 5, referrednumber: 7633, referredseries: 'P', referredyear: 16, scope: 'A  ', series: 'P',
-  startvalidity: 1485763560, traffic: 'IV', type: 'R', upper: 999, year: 17 };
-
 await T('Unix time to NOTAM time (UTC)', () => assert.equal(ymdhm(1485763560), '1701300806'));
-await T('autorouter row becomes an ICAO NOTAM text (documented example)', () => {
-  const n = arToNotam(AR_ROW);
-  assert.equal(n.id, 'P0825/17'); assert.equal(n.ad, 'EDDS');
-  assert.equal(n.txt, 'P0825/17 NOTAMR P7633/16\nQ) EDGG/QFALT/IV/NBO/A/000/999/4840N00912E005\nA) EDDS B) 1701300806 C) 1704302359\nE) MIL SIDE NO TRANSIENT ALERT AVBL DLY 2000-0400, EXCEPT SELECTED\nFLIGHTS.');
-});
-await T('autorouter: open end is PERM, estimated end is EST, F) and G) kept', () => {
-  const n = arToNotam({ ...AR_ROW, type: 'N', referrednumber: null, endvalidity: 4294967295, itemf: 'GND', itemg: '5500FT AMSL' });
-  assert.match(n.txt, /^P0825\/17 NOTAMN\n/); assert.match(n.txt, /C\) PERM\n/); assert.match(n.txt, /\nF\) GND G\) 5500FT AMSL$/);
-  assert.match(arToNotam({ ...AR_ROW, estimation: 'EST' }).txt, /C\) 1704302359 EST/);
-});
 await T('FAA item: uses the ICAO formatted text', () => {
   const it = { properties: { coreNOTAMData: { notam: { number: 'A0487/26', icaoLocation: 'EDDS' }, notamTranslation: [{ type: 'LOCAL_FORMAT', simpleText: 'x' }, { type: 'ICAO', formattedText: 'A0487/26 NOTAMN\nQ) EDGG/QMXLC/IV/M/A/000/999/4841N00913E005\nA) EDDS B) 2612050600 C) 2612202000\nE) TWY B CLSD.' }] } } };
   const n = faaToNotam(it); assert.equal(n.id, 'A0487/26'); assert.equal(n.ad, 'EDDS'); assert.match(n.txt, /E\) TWY B CLSD\.$/);
@@ -48,34 +32,7 @@ await T('/wx returns the latest METAR and TAF per station from aviationweather.g
   assert.equal(r.status, 200); assert.equal(j.metar.EDDS, 'METAR EDDS 111350Z 28012KT 9999 FEW033 05/M01 Q1012'); assert.equal(j.taf.EDDS, 'TAF EDDS 111100Z 1112/1212 29012KT 9999 FEW020');
   assert.match(calls[0].u, /ids=EDDS,EDNY$/);
 });
-await T('NOTAMs via autorouter: login, paging, token returned to the app', async () => {
-  const rows = Array.from({ length: 130 }, (_, i) => ({ ...AR_ROW, number: i + 1, type: 'N', referrednumber: null }));
-  mock((u, init) => {
-    if (u.endsWith('oauth2/token')) { assert.match(String(init.body), /client_id=me%40x.de/); return J({ access_token: 'tok1', expires_in: 3600, token_type: 'Bearer' }); }
-    const off = +new URL(u).searchParams.get('offset'); assert.equal(init.headers.authorization, 'Bearer tok1');
-    assert.deepEqual(JSON.parse(new URL(u).searchParams.get('itemas')), ['EDDS', 'EDGG']);
-    return J({ total: 130, rows: rows.slice(off, off + 100) });
-  });
-  const r = await call('/notams', { method: 'POST', body: JSON.stringify({ locations: ['EDDS', 'EDGG'], autorouter: { user: 'me@x.de', pass: 'pw' } }) });
-  const j = await r.json();
-  assert.equal(r.status, 200); assert.equal(j.source, 'autorouter'); assert.equal(j.notams.length, 130); assert.equal(j.token, 'tok1');
-  assert.equal(calls.filter(c => c.u.endsWith('oauth2/token')).length, 1);
-});
-await T('autorouter: a stored token is reused, and renewed once when expired', async () => {
-  mock((u, init) => { if (u.endsWith('oauth2/token')) return J({ access_token: 'tok2', expires_in: 3600 }); return init.headers.authorization == 'Bearer old' ? J({}, 401) : J({ total: 1, rows: [AR_ROW] }); });
-  const j = await (await call('/notams', { method: 'POST', body: JSON.stringify({ locations: ['EDDS'], autorouter: { user: 'me@x.de', pass: 'pw', token: 'old' } }) })).json();
-  assert.equal(j.token, 'tok2'); assert.equal(j.notams.length, 1);
-  mock(() => J({ total: 1, rows: [AR_ROW] }));
-  const k = await (await call('/notams', { method: 'POST', body: JSON.stringify({ locations: ['EDDS'], autorouter: { user: 'me@x.de', pass: 'pw', token: 'good' } }) })).json();
-  assert.equal(k.token, undefined); assert.equal(calls.length, 1);
-});
-await T('Wrong autorouter login falls back to the FAA with a warning', async () => {
-  mock(u => u.endsWith('oauth2/token') ? J({ error: 'invalid_client', error_description: 'The client credentials are invalid' }, 403)
-    : J({ items: [{ properties: { coreNOTAMData: { notam: { number: 'A0001/26', icaoLocation: 'EDDS', effectiveStart: '2026-12-01T00:00:00Z', effectiveEnd: 'PERM', text: 'X' } } } }] }));
-  const j = await (await call('/notams', { method: 'POST', body: JSON.stringify({ locations: ['EDDS'], autorouter: { user: 'me@x.de', pass: 'bad' } }) }, { FAA_CLIENT_ID: 'id', FAA_CLIENT_SECRET: 's' })).json();
-  assert.equal(j.source, 'FAA'); assert.match(j.warning, /credentials are invalid/); assert.equal(j.notams[0].id, 'A0001/26');
-});
-await T('Without autorouter login the FAA is used with the worker secrets', async () => {
+await T('Without own keys the FAA is used with the worker secrets', async () => {
   mock((u, init) => { assert.equal(init.headers.client_id, 'id'); return J({ items: [] }); });
   const j = await (await call('/notams', { method: 'POST', body: JSON.stringify({ locations: ['EDDS', 'EDNY'] }) }, { FAA_CLIENT_ID: 'id', FAA_CLIENT_SECRET: 's' })).json();
   assert.equal(j.source, 'FAA'); assert.equal(calls.length, 2); assert.match(calls[1].u, /icaoLocation=EDNY/);
@@ -90,7 +47,7 @@ await T('FAA NOTAMs with the client ID and secret from Settings, even without wo
 });
 await T('No source configured gives a clear error', async () => {
   const r = await call('/notams', { method: 'POST', body: JSON.stringify({ locations: ['EDDS'] }) });
-  assert.equal(r.status, 400); assert.match((await r.json()).error, /autorouter login or your FAA NOTAM API client ID and secret in Settings/);
+  assert.equal(r.status, 400); assert.match((await r.json()).error, /your FAA NOTAM API client ID and secret in Settings/);
 });
 
 /* ---------- accounts ---------- */
@@ -164,84 +121,9 @@ await T('Accounts: clear error when KV is not bound; CORS allows Authorization',
 });
 
 const FPL = '(FPL-DELPA-VG -P28A/L -SDFGY/S -EDDS1200 -N0110VFR DCT -EDNY0050 EDTY -DOF/261220 -E/0430 P/2 R/V S/M J/L A/WHITE BLUE C/PILOT)';
-await T('Flight plan: file stores an external route, then files it with that route ID', async () => {
-  const eobt = Math.round(Date.now() / 1000) + 7200;
-  mock((u, init) => {
-    if (u.endsWith('oauth2/token')) return J({ access_token: 'tok', expires_in: 3600 });
-    if (u.endsWith('/router') && init.method == 'POST') return J('EDDS-EDNY-abc123');
-    if (/\/router\/EDDS-EDNY-abc123$/.test(u) && init.method == 'PUT') return J({ status: 'success' });
-    if (/flightplan\/file\/EDDS-EDNY-abc123$/.test(u)) return J({ flightid: 2763, trackingkey: 'L5ZS', queued: false });
-    return J({ error: 'unexpected ' + u }, 500);
-  });
-  const r = await call('/fpl', { method: 'POST', body: JSON.stringify({ action: 'file', autorouter: { user: 'u@x.de', pass: 'p' }, fpl: FPL, departure: 'EDDS', eobt }) });
-  const j = await r.json(); assert.equal(r.status, 200, JSON.stringify(j));
-  assert.deepEqual([j.flightid, j.trackingkey, j.queued, j.routeid, j.token], [2763, 'L5ZS', false, 'EDDS-EDNY-abc123', 'tok']);
-  const rb = JSON.parse(calls.find(c => c.u.endsWith('/router')).init.body); assert.equal(rb.fpl, FPL); assert.equal(rb.departuretime, eobt); assert.equal(rb.aircraftid, 0);
-  const fb = JSON.parse(calls.find(c => /flightplan\/file\//.test(c.u)).init.body); assert.equal(fb.fpl, FPL); assert.equal(fb.force, false);
-  assert.equal(calls.find(c => /flightplan\/file\//.test(c.u)).init.headers.authorization, 'Bearer tok');
-});
-await T('Flight plan: validate returns the IFPS answer; errors from autorouter are passed on', async () => {
-  mock(u => u.includes('flightplan/validate') ? J({ validation: 'NO ERRORS' }) : J({ access_token: 't2' }));
-  let j = await (await call('/fpl', { method: 'POST', body: JSON.stringify({ action: 'validate', autorouter: { user: 'u', pass: 'p' }, fpl: FPL }) })).json();
-  assert.equal(j.validation, 'NO ERRORS'); assert.match(calls.find(c => c.u.includes('validate')).u, /fpl=(\(|%28)FPL-DELPA-VG/);
-  mock(u => u.includes('flightplan/file') ? J({ error: 'ROUTE52: THE DCT SEGMENT IS NOT AVAILABLE' }) : u.endsWith('/router') ? J({ routeid: 'R1' }) : J({ access_token: 't3' }));
-  const r = await call('/fpl', { method: 'POST', body: JSON.stringify({ action: 'file', autorouter: { user: 'u', pass: 'p' }, fpl: FPL, departure: 'EDDS', eobt: Date.now() / 1000 + 3600 }) });
-  assert.equal(r.status, 400); assert.match((await r.json()).error, /ROUTE52/);
-});
-await T('Flight plan: refuses without login, with a malformed plan or a past EOBT; cancel posts the reason', async () => {
+await T('SIGMETs are reduced to polygons; the autorouter routes are gone', async () => {
   mock(() => J({}));
-  assert.equal((await call('/fpl', { method: 'POST', body: JSON.stringify({ action: 'file', fpl: FPL }) })).status, 400);
-  assert.equal((await call('/fpl', { method: 'POST', body: JSON.stringify({ action: 'validate', autorouter: { user: 'u', pass: 'p' }, fpl: 'hello' }) })).status, 400);
-  assert.equal((await call('/fpl', { method: 'POST', body: JSON.stringify({ action: 'file', autorouter: { user: 'u', pass: 'p' }, fpl: FPL, departure: 'EDDS', eobt: 1000 }) })).status, 400);
-  assert.equal(calls.length, 0, 'nothing sent to autorouter');
-  mock(u => u.includes('/cancel') ? J({ status: 'success' }) : J({ access_token: 't4' }));
-  const j = await (await call('/fpl', { method: 'POST', body: JSON.stringify({ action: 'cancel', autorouter: { user: 'u', pass: 'p' }, id: 2763, reason: 'Weather' }) })).json();
-  assert.equal(j.status, 'success'); const c = calls.find(x => x.u.includes('/cancel')); assert.match(c.u, /flightplan\/file\/2763\/cancel$/); assert.equal(String(c.init.body), 'reason=Weather');
-});
-
-await T('IFR route: start sends the request to the autorouter router, poll returns solutions with waypoints', async () => {
-  mock((u, init) => {
-    if (u.endsWith('oauth2/token')) return J({ access_token: 'tok', expires_in: 3600 });
-    if (u.endsWith('/router') && init.method == 'POST') return J('EDDS-EDDN-xyz');
-    if (u.includes('/longpoll')) return J([{ cmdname: 'autoroute', status: 'starting' }, { cmdname: 'log', item: 'fplvalidation', text: 'NO ERRORS' },
-      { cmdname: 'solution', fpl: '(FPL-ZZZZZ-IG -P28A/L -SDFGY/S -EDDS0900 -N0120F070 ROTWE DCT TEDGO -EDDN0045)', routedist: 81.2, routetime: 2700, gcdist: 79.5, maxaltitude: 7000, maxaltitudemode: 'std',
-        fplan: [{ name: 'STUTTGART', icao: 'EDDS', coordlatdeg: 48.69, coordlondeg: 9.22, altitude: 1200, flightrules: 'ifr', flighttime: 0 }, { name: '', coordlatdeg: 49, coordlondeg: 10 },
-          { name: 'TEDGO', icao: '', coordlatdeg: 49.2, coordlondeg: 10.5, altitude: 7000, altmode: 'std', flightrules: 'ifr', pathcode: 'Airway', pathname: 'T123', flighttime: 1500 },
-          { name: 'NUERNBERG', icao: 'EDDN', coordlatdeg: 49.5, coordlondeg: 11.08, altitude: 1046, flightrules: 'ifr', flighttime: 2700 }] },
-      { cmdname: 'autoroute', status: 'stopping', routesuccess: true }]);
-    return J({ error: 'unexpected ' + u }, 500);
-  });
-  let j = await (await call('/route', { method: 'POST', body: JSON.stringify({ action: 'start', autorouter: { user: 'u', pass: 'p' }, departure: 'edds', destination: 'EDDN', alternate: 'EDQD', departuretime: 1800000000, minlevel: 50, maxlevel: 100 }) })).json();
-  assert.equal(j.id, 'EDDS-EDDN-xyz');
-  const rb = JSON.parse(calls.find(c => c.u.endsWith('/router')).init.body);
-  assert.deepEqual([rb.departure, rb.destination, rb.alternate1, rb.minlevel, rb.maxlevel, rb.forceenrouteifr, rb.usewind], ['EDDS', 'EDDN', 'EDQD', 50, 100, true, true]);
-  j = await (await call('/route', { method: 'POST', body: JSON.stringify({ action: 'poll', autorouter: { user: 'u', token: 'tok' }, id: 'EDDS-EDDN-xyz' }) })).json();
-  const sol = j.msgs.find(m => m.cmd == 'solution');
-  assert.equal(sol.dist, 81.2); assert.equal(sol.pts.length, 3, 'unnamed points dropped'); assert.equal(sol.pts[1].via, 'T123');
-  assert.ok(j.msgs.some(m => m.cmd == 'autoroute' && m.success === true)); assert.ok(j.msgs.some(m => m.text == 'NO ERRORS'));
-  assert.match(calls.find(c => c.u.includes('longpoll')).init.method, /PUT/);
-});
-await T('Your own route: autorouter decodes the flight plan with current navdata (no routing), then the session is closed', async () => {
-  mock((u, init) => {
-    if (u.endsWith('oauth2/token')) return J({ access_token: 'tok', expires_in: 3600 });
-    if (u.endsWith('/router') && init.method == 'POST') return J('EDDS-EDDK-dec');
-    if (u.includes('/longpoll')) return J([{ cmdname: 'fpl', fpl: '(FPL-X)', routedist: 190.4, fplan: [{ name: 'STUTTGART', icao: 'EDDS', coordlatdeg: 48.69, coordlondeg: 9.22 },
-      { name: 'TEDGO', icao: '', coordlatdeg: 49.4, coordlondeg: 9.6, pathname: 'T161' }, { name: 'WARBURG', icao: 'WRB', coordlatdeg: 51.5057, coordlondeg: 9.1109 }, { name: 'KOELN', icao: 'EDDK', coordlatdeg: 50.87, coordlondeg: 7.14 }] }]);
-    if (u.includes('/close')) return J(true);
-    return J({ error: 'unexpected ' + u }, 500);
-  });
-  const fpl = '(FPL-DELPA-IG -P28A/L -SDFGY/S -EDDS0900 -N0110F070 DCT TEDGO T161 WRB DCT -EDDK0200 -0)';
-  const j = await (await call('/route', { method: 'POST', body: JSON.stringify({ action: 'decode', autorouter: { user: 'u', pass: 'p' }, fpl, aircraftid: 7 }) })).json();
-  assert.equal(j.pts.length, 4); assert.equal(j.pts[1].via, 'T161'); assert.equal(j.dist, 190.4);
-  const rb = JSON.parse(calls.find(c => c.u.endsWith('/router')).init.body); assert.equal(rb.fpl, fpl); assert.equal(rb.aircraftid, 7); assert.equal(rb.departure, undefined, 'no routing');
-  assert.ok(calls.some(c => c.u.includes('/close')), 'closed');
-  mock(() => J({}));
-  assert.equal((await call('/route', { method: 'POST', body: JSON.stringify({ action: 'decode', autorouter: { user: 'u', pass: 'p' }, fpl: 'DCT WRB' }) })).status, 400);
-});
-await T('IFR route: refuses without login or ICAO codes; SIGMETs are reduced to polygons', async () => {
-  mock(() => J({}));
-  assert.equal((await call('/route', { method: 'POST', body: JSON.stringify({ action: 'start', departure: 'EDDS', destination: 'EDDN' }) })).status, 400);
-  assert.equal((await call('/route', { method: 'POST', body: JSON.stringify({ action: 'start', autorouter: { user: 'u', pass: 'p' }, departure: 'DE-0280', destination: 'EDDN' }) })).status, 400);
+  for (const r of ['/route', '/fpl', '/aircraft']) assert.equal((await call(r, { method: 'POST', body: '{}' })).status, 404, r);
   assert.equal(calls.length, 0);
   mock(u => J([{ firId: 'EDGG', firName: 'LANGEN', hazard: 'TS', qualifier: 'EMBD', validTimeFrom: 1, validTimeTo: 2, base: 0, top: 30000, coords: [{ lat: 50, lon: 8 }, { lat: 50, lon: 9 }, { lat: 49, lon: 9 }], rawSigmet: 'EDGG SIGMET 1' }, { firId: 'X', coords: [] }]));
   const j = await (await call('/sigmet')).json();
@@ -272,23 +154,6 @@ await T('Airspace: openAIP polygons with limits, the key goes in the header; key
   assert.equal((await call('/airspace', { method: 'POST', body: JSON.stringify({ key: 'k', bbox: [8, 48, 11, 50], countries: ['DE'] }) })).status, 503);
   assert.equal((await call('/airspace', { method: 'POST', body: JSON.stringify({ bbox: [0, 30, 40, 70], countries: ['DE'] }) }, { OPENAIP_KEY: 'k1' })).status, 400);
   assert.equal(calls.length, 0);
-});
-
-await T('Aircraft: list with performance summary and full definition, token from the login', async () => {
-  mock((u, init) => {
-    if (u.endsWith('/oauth2/token')) return J({ access_token: 'tok', expires_in: 3600 });
-    if (u.includes('/aircraft?')) return J({ page: 1, total: 1, records: 1, rows: [{ id: 123, uid: 42, callsign: 'DEXXX', manufacturer: 'Piper', model: 'PA-28-181', year: 1979, defaultaircraft: true, modelchecked: true, mtom: 2550, fuelunit: 'usgal', massunit: 'lb' }] });
-    if (/\/aircraft\/123$/.test(u)) return J({ callsign: 'DEXXX', icaotypename: 'P28A', equipment: 'SDFGY', transponder: 'S' });
-    return J({ error: 'unexpected ' + u }, 500);
-  });
-  let r = await call('/aircraft', { method: 'POST', body: JSON.stringify({ action: 'list', autorouter: { user: 'a@b.c', pass: 'x' } }) });
-  let j = await r.json();
-  assert.equal(r.status, 200); assert.equal(j.rows.length, 1); assert.equal(j.rows[0].callsign, 'DEXXX'); assert.equal(j.rows[0].def, true); assert.equal(j.token, 'tok');
-  assert.match(calls[1].u, /details=yes/); assert.equal(calls[1].init.headers.authorization, 'Bearer tok');
-  r = await call('/aircraft', { method: 'POST', body: JSON.stringify({ action: 'get', id: 123, autorouter: { user: 'a@b.c', token: 'tok' } }) });
-  j = await r.json(); assert.equal(j.aircraft.icaotypename, 'P28A'); assert.equal(calls.length, 3); assert.match(calls[2].u, /aircraft\/123$/);
-  r = await call('/aircraft', { method: 'POST', body: JSON.stringify({ action: 'get', id: 'x', autorouter: { user: 'a@b.c', token: 'tok' } }) }); assert.equal(r.status, 400);
-  r = await call('/aircraft', { method: 'POST', body: JSON.stringify({ action: 'list' }) }); assert.equal(r.status, 400);
 });
 
 /* ---------- Aircraft Info Desk ---------- */

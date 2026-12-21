@@ -16,9 +16,8 @@ Everything lives in `index.html`: open it in a browser, no build step.
   They also go into Open items. Loaded with the briefing, cached 10 minutes by the proxy.
 - D-ATIS where the airport publishes one: read directly from the free FAA D-ATIS mirror atis.info
   (US airports only, separate arrival and departure ATIS kept). Airports without D-ATIS show nothing.
-- NOTAMs loaded for departure, destination, alternate and the en-route FIRs: from autorouter
-  (Eurocontrol EAD) with your login from Settings, otherwise from the FAA NOTAM API with your own
-  free client ID and secret from Settings (or the proxy's FAA key). Sorted into
+- NOTAMs loaded by themselves for departure, destination, alternate and the en-route FIRs from the
+  FAA NOTAM API with your own free client ID and secret from Settings (or the proxy's FAA key). Sorted into
   departure, destination, alternate and en route by field A); NOTAMs not valid at flight time
   or outside the route corridor are set aside; others can be hidden as not relevant.
 - Live data load by themselves, with no button: METAR/TAF and NOTAMs through the proxy, and the
@@ -27,9 +26,8 @@ Everything lives in `index.html`: open it in a browser, no build step.
 - Winds aloft from the ICON-D2, ICON-EU, ECMWF and GFS models (Open-Meteo, no key needed). The
   mean wind component along the track goes straight into the fuel plan (trip time, trip fuel,
   endurance).
-- Flight plan filing with autorouter: the ICAO flight plan is shown in the flight plan card and can
-  be validated (IFPS), filed, checked and cancelled with your autorouter login, through the proxy.
-  "Copy flight plan" copies the ICAO text for filing elsewhere (e.g. DFS AIS homebriefing).
+- Flight plan: the ICAO flight plan is shown in the flight plan card; "Copy flight plan" copies the
+  ICAO text for filing (e.g. DFS AIS homebriefing).
 - Takeoff and landing distances for D-ELPA (Piper PA-28-181) from the POH charts,
   with surface, slope and safety factors.
 - Fuel plan with legal (Part-NCO) and personal reserves.
@@ -114,27 +112,27 @@ Everything lives in `index.html`: open it in a browser, no build step.
 
 - Route finding: VFR routes avoid restricted, danger and prohibited areas, CTR, ATZ and
   class A–D TMA/CTA below the cruise altitude (airspace from openAIP through the data proxy, which holds the key);
-  IFR routes come from the autorouter router (IFPS-validated). The route length goes into the
+  IFR routes are typed into the route field (direct line until then). The route length goes into the
   fuel plan and the route into item 15.
 - Route definition at the top, below the aerodromes: cruise altitude, item 15 route (found automatically,
   type to override) and an interactive route map (drag, wheel or pinch to zoom, fit button) on OpenStreetMap with the openAIP airspace layer (tiles through the data proxy), the
   airspace the VFR route goes around, SIGMETs and the alternate.
-- Aircraft from autorouter: with an autorouter login the aircraft stored in your autorouter account appear in
-  the aircraft list (reloaded each time you open the briefing, together with the chosen aircraft); choosing one loads registration, ICAO type, equipment, PBN and item 18/19 entries, masses,
-  arms, CG envelope, fuel capacity and density, the cruise table (TAS and fuel flow by altitude and power setting)
-  and takeoff/landing distances, and the IFR router uses that aircraft.
 - Weather along the route: Open-Meteo forecast at the time over each point, with the
   regional high-resolution model chosen automatically (ICON-CH1, ICON-D2, AROME, ICON-2I,
   UKV, else ICON-EU/GFS), a vertical section (cloud, base, 0 °C level, terrain, profile),
   hazard hints, and the forecast wind at cruise altitude in the fuel plan.
 - SIGMETs crossing the route at the planned time and altitude (aviationweather.gov).
+- Convection check: the weather item "Radar and satellite, convection along the route" ticks itself when the route forecast (CAPE, thunder codes), METAR/TAF (TS, CB, TCU in the time window) and SIGMETs show no sign of convection, and stays open with the reason otherwise.
+- Weather layers on the route map: radar (RainViewer, last 2 hours, Europe), satellite and lightning (Deutscher Wetterdienst, free map service).
+- Significant weather chart (SWC): WAFC mid-level Europe chart FL100–FL450 or the high-level chart FL250–FL630 (aviationweather.gov).
 - Runway wind by arrival time: METAR near ETD/ETA, else the TAF group in force, else the model.
+- Runway choice: departure and destination runways are chosen by the wind for the time: paved before grass whenever a paved runway is within your crosswind and tailwind limits (gusts counted), then the most headwind, the least crosswind and the longest. A runway picked by hand is kept.
 
 ## Live data
 
 METAR/TAF and NOTAMs go through a small data proxy (a free Cloudflare Worker), because
-those services do not accept calls from a web page and the FAA needs a key. Setup and
-autorouter login: [worker/README.md](worker/README.md). Without a proxy the app still works
+those services do not accept calls from a web page and the FAA needs a key. Setup:
+[worker/README.md](worker/README.md). Without a proxy the app still works
 with pasted METAR/TAF; winds aloft need no proxy.
 
 ## Tests
@@ -160,9 +158,7 @@ tests: `node worker/test.mjs`.
 an ICAO code, one record per line:
 `[icao, name, lat, lon, elevFt, country, [[le, he, lengthM, leHdgTrue, heHdgTrue, surface, leDisplacedM, heDisplacedM], ...]]`.
 
-IFR waypoints in your own route: with an autorouter login (Settings → Live data) the typed route is sent to autorouter as an
-ICAO flight plan and read with its current AIRAC navdata, without routing; every fix, navaid and airway point comes back with
-its position and is used for distance, fuel, weather, map and the waypoint table. Without a login the offline list below is used.
+IFR waypoints in your own route come from the offline list below.
 
 `navaids.json` holds about 11,000 navaids worldwide (VOR, DME, NDB, TACAN; OurAirports, public domain) and about 6,500 IFR
 waypoints, mainly Europe (github.com/euvl/aviation-waypoints, MIT licence, Copyright (c) 2017 Yev Vlasenko; 2017 data, so
