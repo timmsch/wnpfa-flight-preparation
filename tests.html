@@ -1358,6 +1358,9 @@ describe('Logbook (EASA FCL.050)',()=>{
    has(t(),'Tim Pilot');has(t(),'DE.FCL.ATPL9');has(t(),'ATPL(A)');ok(!/No name|No licence/.test(t()),'no note when data exists');
    M.coverOn='1';const c=W.lgCoverHtml();has(c,'Tim Pilot');has(c,'DE.FCL.ATPL9');ok(!/PPL1/.test(c),'highest licence')}
   finally{W.LOG.quals=kq;const o=JSON.parse(keep);Object.keys(M).forEach(k=>delete M[k]);Object.assign(M,o)}});
+ test('Your name comes from the account only: no name field in the logbook',()=>{ok(!FD.getElementById('lm_self'),'logbook name field still there');const M=W.LOG.meta,k=M.self;
+  try{const n=FD.getElementById('pf_name');n.value='Account Name';n.dispatchEvent(new Event('input',{bubbles:true}));eq(W.covData().name,'Account Name');
+   n.value='';n.dispatchEvent(new Event('input',{bubbles:true}));W.lgCovShow();has(FD.getElementById('lgCovData').textContent,'enter your name in your account')}finally{M.self=k}});
  test('Print section: cover fields and picture controls',()=>{['lm_coverOn','lgCovData','lgCovImg','lgCovDel'].forEach(id=>ok(FD.getElementById(id),id));ok(!FD.getElementById('lm_coverNo'),'no logbook number field');
   const M=W.LOG.meta,keep=M.coverImg;M.coverImg='data:image/jpeg;base64,AAAA';W.lgCovShow();ok(FD.querySelector('#lgCovPrev img'),'preview');eq(FD.getElementById('lgCovDel').hidden,false);
   FD.getElementById('lgCovDel').click();ok(!M.coverImg,'removed');eq(FD.getElementById('lgCovDel').hidden,true);if(keep)M.coverImg=keep});
