@@ -384,6 +384,11 @@ body.scr:not(.lgb):not(.set):not(.acc):not(.locked):not(.modal) .topfab{opacity:
  </div>
 </div></section>
 
+<section id="pilot" class="band sec"><div class="wrap">
+ <div class="sh"><span class="big pic-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8"/></svg></span><div><h2>Pilot in command</h2><p>Name, persons on board and the pilot items: licence, ratings and medical, recent experience, fitness to fly and the passenger briefing.</p></div></div>
+ <div class="card"><div class="fr"><label class="f"><span>Name</span><input id="pic" data-k="pic" autocomplete="name"></label><label class="f"><span>Persons on board</span><input id="pob" data-k="pob" inputmode="numeric"></label></div>
+  <ul class="chk" id="chkB"></ul></div>
+</div></section>
 <section id="briefing" class="band sec"><div class="wrap">
  <div class="sh"><span class="big" style="font-size:40px">B</span><div><h2>Briefing</h2><p>The flight preparation record under EASA Part-NCO, SERA and ICAO Annex 2 and 6: pilot, weather, NOTAMs, performance, fuel, mass and balance, flight plan and alternative course of action, with the verdict and sign-off. Times in UTC.</p></div></div>
  <div class="card fplc" style="margin-bottom:16px"><h3>ATS flight plan</h3>
@@ -402,13 +407,9 @@ body.scr:not(.lgb):not(.set):not(.acc):not(.locked):not(.modal) .topfab{opacity:
  <p class="sum" id="shareNote">The link opens this briefing as a snapshot: later edits need a new link.</p>
  <details class="sheetdet" id="sheetDet"><summary>Briefing sheet <span class="sum">tap to show the full record</span></summary><article class="sheet" id="sheet"></article></details>
  <div class="share" style="margin-top:16px"><button class="pri" id="printBrf">Print / save as PDF</button><span class="sum">Opens the print dialog with the briefing only, in A4 portrait. Choose "Save as PDF" (iPhone and iPad: share the preview, then "Save to Files").</span></div>
-</div></section>
-<section id="pilot" class="band"><div class="wrap">
- <div class="sh"><span class="big pic-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8"/></svg></span><div><h2>Pilot in command</h2><p>Name, persons on board and the pilot items: licence, ratings and medical, recent experience, fitness to fly and the passenger briefing.</p></div></div>
- <div class="card"><div class="fr"><label class="f"><span>Name</span><input id="pic" data-k="pic" autocomplete="name"></label><label class="f"><span>Persons on board</span><input id="pob" data-k="pob" inputmode="numeric"></label></div>
-  <ul class="chk" id="chkB"></ul></div>
  <p class="foot" style="margin-top:22px">Planning aid, not an approved flight-planning system. The flight manual, the AIP and official weather and NOTAM sources prevail. Chart values for D-ELPA were read from the scanned POH and reproduce its worked examples within about 2 %. D-EKDM uses the Cessna 172N POH tables, which the Penn Yan supplement declares valid for the 180 hp conversion. Your entries stay in this browser and, when you are signed in, in your account.</p><p><button id="reset">Clear flight data</button></p>
 </div></section>
+
 </main>
 
 <section id="logbook" class="band"><div class="wrap">

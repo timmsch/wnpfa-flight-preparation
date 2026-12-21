@@ -213,9 +213,9 @@ describe('Alternative course of action',()=>{
 });
 
 describe('Briefing',()=>{
- test('Briefing sheet stays, collapsed; the pilot card is its own section at the end',()=>{const D=FD,det=D.getElementById('sheetDet');ok(det&&det.tagName=='DETAILS'&&!det.open,'sheet not collapsed');ok(det.contains(D.getElementById('sheet')),'sheet not inside');
+ test('Briefing sheet stays, collapsed; the pilot card is its own section just above it',()=>{const D=FD,det=D.getElementById('sheetDet');ok(det&&det.tagName=='DETAILS'&&!det.open,'sheet not collapsed');ok(det.contains(D.getElementById('sheet')),'sheet not inside');
   const pl=D.getElementById('pilot'),br=D.getElementById('briefing');ok(pl&&pl.contains(D.getElementById('chkB'))&&pl.contains(D.getElementById('pic')),'pilot section');ok(!br.contains(D.getElementById('chkB')),'pilot card still in briefing');
-  ok(br.compareDocumentPosition(pl)&Node.DOCUMENT_POSITION_FOLLOWING,'pilot section after the briefing');ok(br.contains(D.getElementById('printBrf')),'print button')});
+  ok(br.compareDocumentPosition(pl)&Node.DOCUMENT_POSITION_PRECEDING,'pilot section before the briefing');ok(br.contains(D.getElementById('printBrf')),'print button')});
  test('Fields in one row line up, even with labels or hints of different length',()=>{W.render();const r=id=>FD.getElementById(id).getBoundingClientRect();
   [['fpl_st','fpl_lvl'],['f_dist','f_wind'],['f_altd','f_extra']].forEach(([a,b])=>{const A=r(a),B=r(b);if(A.width&&B.width&&Math.abs(A.top-B.top)<60&&A.left!=B.left)ok(Math.abs(A.top-B.top)<1,a+' and '+b+' not aligned: '+A.top+' / '+B.top)})});
  test('Add-flight sheet: Save and Cancel are icon buttons',()=>{const s=FD.getElementById('lgSave'),c=FD.getElementById('lgCancel');eq([s.textContent.trim(),c.textContent.trim()],['','']);ok(s.querySelector('svg')&&c.querySelector('svg'),'icons');eq([s.getAttribute('aria-label'),c.getAttribute('aria-label')],['Save','Cancel'])});
