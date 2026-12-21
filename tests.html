@@ -1373,9 +1373,11 @@ describe('Logbook (EASA FCL.050)',()=>{
  test('Your name comes from the account only: no name field in the logbook',()=>{ok(!FD.getElementById('lm_self'),'logbook name field still there');const M=W.LOG.meta,k=M.self;
   try{const n=FD.getElementById('pf_name');n.value='Account Name';n.dispatchEvent(new Event('input',{bubbles:true}));eq(W.covData().name,'Account Name');
    n.value='';n.dispatchEvent(new Event('input',{bubbles:true}));W.lgCovShow();has(FD.getElementById('lgCovData').textContent,'enter your name in your account')}finally{M.self=k}});
- test('Pilots: choose your name or SELF for the PIC column of new flights',()=>{const M=W.LOG.meta,k=[M.self,M.picSelf],sel=FD.getElementById('lm_picSelf');ok(sel,'option missing');
-  try{M.self='Tim Pilot';M.picSelf='';eq(W.selfPic(),'Tim Pilot');sel.value='1';sel.dispatchEvent(new Event('input',{bubbles:true}));eq(M.picSelf,'1');eq(W.selfPic(),'SELF');
-   M.picSelf='';M.self='';eq(W.selfPic(),'SELF','no name in the account: SELF')}finally{M.self=k[0];M.picSelf=k[1]}});
+ test('Pilots: toggle between your account name and SELF for the PIC column of new flights',()=>{const M=W.LOG.meta,k=[M.self,M.picSelf],g=FD.getElementById('lm_picSelf');ok(g,'toggle missing');ok(!FD.querySelector('select#lm_picSelf'),'still a select');
+  try{M.self='Tim Pilot';M.picSelf='';W.psfShow();const nb=FD.getElementById('psfName'),sb=g.querySelector('[data-psf="1"]');eq(nb.textContent,'Tim Pilot','stored name shown');ok(nb.classList.contains('on'),'name active');eq(W.selfPic(),'Tim Pilot');
+   sb.click();eq(M.picSelf,'1');ok(sb.classList.contains('on')&&!nb.classList.contains('on'),'SELF active');eq(sb.getAttribute('aria-pressed'),'true');eq(W.selfPic(),'SELF');
+   nb.click();eq(M.picSelf,'');eq(W.selfPic(),'Tim Pilot');
+   M.self='';W.psfShow();has(nb.textContent,'not set');eq(W.selfPic(),'SELF','no name in the account: SELF')}finally{M.self=k[0];M.picSelf=k[1];W.psfShow()}});
  test('Print section: cover fields and picture controls',()=>{['lm_coverOn','lgCovData','lgCovImg','lgCovDel'].forEach(id=>ok(FD.getElementById(id),id));ok(!FD.getElementById('lm_coverNo'),'no logbook number field');
   const M=W.LOG.meta,keep=M.coverImg;M.coverImg='data:image/jpeg;base64,AAAA';W.lgCovShow();ok(FD.querySelector('#lgCovPrev img'),'preview');eq(FD.getElementById('lgCovDel').hidden,false);
   FD.getElementById('lgCovDel').click();ok(!M.coverImg,'removed');eq(FD.getElementById('lgCovDel').hidden,true);if(keep)M.coverImg=keep});
