@@ -42,7 +42,13 @@ header input,header select{background-color:#272d35;border-color:#3b444f;color:#
 .flight{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;align-items:start}
 .flight>*{grid-column:span 2}.flight .ap{grid-column:span 3}
 .rtdef{margin-top:12px}.rtdef .rtalt{grid-column:span 1}.rtdef .rtr{grid-column:span 4}.rtdef .rtb{grid-column:span 1}.rtdef .rtb button{width:100%}.rtdef .rts{grid-column:1/-1;margin-top:-6px}
-.rmap{display:block;width:100%;height:auto;border-radius:6px;border:1px solid var(--line)}#rtMap{position:relative;overflow:hidden;border-radius:6px;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}#rtMap.drag{cursor:grabbing}#rtMap .rmap{will-change:transform}.rmwrap{position:relative}.rmbtn{position:absolute;top:8px;right:8px;display:flex;flex-direction:column;gap:4px}.rmbtn button{width:34px;height:34px;min-height:0;margin:0;padding:0;border-radius:6px;font-size:18px;line-height:1;background:var(--panel);color:var(--ink);border:1px solid var(--line);box-shadow:0 1px 3px rgba(0,0,0,.2);cursor:pointer}.rmbg{fill:#dde5ea}.rmas{fill:rgba(204,40,40,.13);stroke:#c62828;stroke-width:1.2}.rmas.ctl{fill:rgba(30,90,200,.10);stroke:#1e5ac8}.rmas.oa{fill:none;stroke-width:2.5;stroke-dasharray:2 3}.rmsig{fill:rgba(240,140,0,.22);stroke:#e07800;stroke-width:1.5;stroke-dasharray:5 3}.rmcase{fill:none;stroke:#fff;stroke-width:7;stroke-linejoin:round;stroke-linecap:round}.rmline{fill:none;stroke:#c2187a;stroke-width:3.5;stroke-linejoin:round;stroke-linecap:round}.rmalt{fill:none;stroke:#c2187a;stroke-width:2.5;stroke-dasharray:8 6}.rmpt{fill:#fff;stroke:#c2187a;stroke-width:2.5}.rmpt.ad{fill:#c2187a}.rmpt.alt{fill:#fff;stroke-dasharray:3 2}.rmtx{font:600 14px Barlow,sans-serif;fill:#111;paint-order:stroke;stroke:#fff;stroke-width:4px}.rmatt{font:11px Barlow,sans-serif;fill:#333;paint-order:stroke;stroke:#fff;stroke-width:3px}
+.rmap{display:block;width:100%;height:auto;border-radius:6px;border:1px solid var(--line)}#rtMap{position:relative;overflow:hidden;border-radius:6px;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}#rtMap.drag{cursor:grabbing}#rtMap .rmap{will-change:transform}.rmwrap{position:relative}.swcimg{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:6px;background:#fff;margin-top:8px}
+.rmwx{opacity:.75;pointer-events:none}.rmwx.sat{opacity:.6}
+.rmwxsel{position:absolute;left:8px;top:8px;display:flex;flex-wrap:wrap;gap:4px;max-width:calc(100% - 60px)}
+.rmwxsel button{min-height:0;margin:0;padding:5px 9px;border-radius:6px;font-size:12px;background:var(--panel);color:var(--ink);border:1px solid var(--line);box-shadow:0 1px 3px rgba(0,0,0,.2);cursor:pointer}
+.rmwxsel button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.rmbtn{position:absolute;top:8px;right:8px;display:flex;flex-direction:column;gap:4px}.rmbtn button{width:34px;height:34px;min-height:0;margin:0;padding:0;border-radius:6px;font-size:18px;line-height:1;background:var(--panel);color:var(--ink);border:1px solid var(--line);box-shadow:0 1px 3px rgba(0,0,0,.2);cursor:pointer}.rmbg{fill:#dde5ea}.rmas{fill:rgba(204,40,40,.13);stroke:#c62828;stroke-width:1.2}.rmas.ctl{fill:rgba(30,90,200,.10);stroke:#1e5ac8}.rmas.oa{fill:none;stroke-width:2.5;stroke-dasharray:2 3}.rmsig{fill:rgba(240,140,0,.22);stroke:#e07800;stroke-width:1.5;stroke-dasharray:5 3}.rmcase{fill:none;stroke:#fff;stroke-width:7;stroke-linejoin:round;stroke-linecap:round}.rmline{fill:none;stroke:#c2187a;stroke-width:3.5;stroke-linejoin:round;stroke-linecap:round}.rmalt{fill:none;stroke:#c2187a;stroke-width:2.5;stroke-dasharray:8 6}.rmpt{fill:#fff;stroke:#c2187a;stroke-width:2.5}.rmpt.ad{fill:#c2187a}.rmpt.alt{fill:#fff;stroke-dasharray:3 2}.rmtx{font:600 14px Barlow,sans-serif;fill:#111;paint-order:stroke;stroke:#fff;stroke-width:4px}.rmatt{font:11px Barlow,sans-serif;fill:#333;paint-order:stroke;stroke:#fff;stroke-width:3px}
+
 @media(max-width:640px){.flight>*,.flight .ap,.rtdef>*{grid-column:1/-1}}
 .seg{display:flex;width:100%;border:1px solid #3b444f;border-radius:8px;overflow:hidden}
 .seg label{position:relative;flex:1 1 0}
@@ -319,6 +325,10 @@ body.scr:not(.lgb):not(.set):not(.acc):not(.locked):not(.modal) .topfab{opacity:
    <div class="fr"><label class="f"><span>Forecast model</span><select id="rwx_model" data-k="rwx_model"></select></label></div>
    <div class="lbar"><button id="rwxLoad">Reload</button><span class="sum" id="rwxSrc"></span></div>
    <div id="rwx"></div><h3 style="margin-top:14px">SIGMETs along the route</h3><div id="sig"></div></div>
+  <div class="card" id="swcCard" style="grid-column:1/-1"><h3>Significant weather chart (SWC)</h3>
+   <div class="fr"><label class="f"><span>Chart</span><select id="swc_lvl" data-k="swc_lvl"><option value="mid">Europe, FL100–FL450</option><option value="hi">Europe–Africa, FL250–FL630</option></select></label></div>
+   <a id="swcLink" target="_blank" rel="noopener"><img id="swcImg" class="swcimg" alt="Significant weather chart"></a>
+   <p class="sum" id="swcNote"></p></div>
   <div class="card"><h3>Winds aloft (models)</h3><div class="lbar"><button id="alLoad">Reload</button><span class="sum" id="alSrc"></span></div><div id="aloft"></div>
    <p class="sum">Loaded by itself for departure, midpoint and destination at the times of the flight, on the pressure level nearest the cruise altitude, and again when the route, ETD or cruise altitude change. Models: ICON-D2, ICON-EU, ECMWF IFS and GFS from Open-Meteo. The mean wind component along the track goes straight into the fuel plan.</p></div>
   <div class="card"><h3>Other weather products</h3><ul class="chk" id="chkW"></ul>
@@ -587,7 +597,7 @@ const DEF=()=>({rules:'VFR',ac:'delpa',dep:'EDDS',dst:'EDNY',alt:'EDTY',etd:'202
  notams:'A0487/26 NOTAMN\nQ) EDGG/QMXLC/IV/M/A/000/999/4841N00913E005\nA) EDDS B) 2612050600 C) 2612202000\nE) TWY B BTN TWY B3 AND B5 CLSD DUE TO WIP.\n\nA0512/26 NOTAMN\nQ) EDMM/QIGAS/I/BO/A/000/999/4740N00932E005\nA) EDNY B) 2612080700 C) 2612121600\nE) ILS RWY 24 GP U/S. LOC AVBL.\n\nB1203/26 NOTAMN\nQ) EDMM/QOBCE/IV/M/A/000/015/4739N00930E001\nA) EDNY B) 2612010000 C) 2612312359\nE) OBST CRANE ERECTED 4739.12N 00929.80E, 350FT AGL, 1720FT AMSL, LGT.\n\nC0981/26 NOTAMN\nQ) EDGG/QRRCA/IV/BO/W/000/055/4831N00932E010\nA) EDGG B) 2612090800 C) 2612091600\nE) ED-R 132 ACT.\nF) GND G) 5500FT AMSL',
  nhide:{'A0487/26':true},nsrc:{src:'sample'},nfir:'',aloft:null,wxsrc:null,atis:null,
  pic:'',pob:1,fpl_st:'none',fpl_lvl:'VFR',fpl_id:'',fpl_type:'',fpl_eq:'',fpl_route:'',
- acoa:'',enr:'',rwx_model:'auto',route:null,rwx:null,sig:null,
+ acoa:'',enr:'',rwx_model:'auto',swc_lvl:'mid',mapWx:'',route:null,rwx:null,sig:null,
  p_dep_elev:1276,p_dep_rwy:'25',p_dep_hdg:252,p_dep_len:3345,p_dep_surf:'asph',p_dep_slope:0,p_dep_oat:'',p_dep_qnh:'',p_dep_poh:'',p_dep_flaps:'',p_dep_man:false,
  p_dst_elev:1367,p_dst_rwy:'24',p_dst_hdg:240,p_dst_len:2150,p_dst_surf:'asph',p_dst_slope:0,p_dst_oat:'',p_dst_qnh:'',p_dst_poh:'',p_dst_man:false,
  f_dist:62,f_wind:-10,f_pa:4500,f_pwr:'65',f_tas:110,f_burn:36,f_taxi:4,f_climb:8,f_altd:0,f_extra:0,f_fob:150,f_fair:'on',
@@ -1226,6 +1236,7 @@ function routeMap(R,F,tiles,view){tiles=tiles||!TESTMODE;if(!R||!R.pts||R.pts.le
  tl.forEach(([tx,ty])=>{h+=img('https://tile.openstreetmap.org/'+z+'/'+(((tx%n)+n)%n)+'/'+ty+'.png',tx,ty)});
  /* airspace, airports, navaids and obstacles from openAIP on top (the same key as for VFR routing) */
  if(oa)tl.forEach(([tx,ty])=>{h+=img(oa+'/tiles/'+z+'/'+(((tx%n)+n)%n)+'/'+ty+'.png',tx,ty,'rmoa')});
+ const wl=tiles?mapWxLayer(V,W,H):null;if(wl)h+=wl.svg;
  const path=pl=>pl.map((q,i)=>(i?'L':'M')+P(q[0],q[1]).join(',')).join(' ');
  (R.as||[]).forEach(a=>{if(a.p&&a.p.length>2)h+='<path d="'+path(a.p)+'Z" class="rmas'+(oa?' oa':'')+(AS_CTL.has(a.t)||a.t==4?' ctl':'')+'"><title>'+esc(a.n+' · '+asTxt(a))+'</title></path>'});
  sigHits(R,F).forEach(x=>{h+='<path d="'+path(x.coords)+'Z" class="rmsig"><title>'+esc(sigTxt(x))+'</title></path>'});
@@ -1233,14 +1244,33 @@ function routeMap(R,F,tiles,view){tiles=tiles||!TESTMODE;if(!R||!R.pts||R.pts.le
  h+='<path d="'+path(ll.slice(0,R.pts.length))+'" class="rmcase"/><path d="'+path(ll.slice(0,R.pts.length))+'" class="rmline"/>';
  const lab=(q,t,c)=>{const [x,y]=P(q[0],q[1]);return'<circle cx="'+x+'" cy="'+y+'" r="'+(c?6:4)+'" class="rmpt'+(c?' '+c:'')+'"/><text x="'+(x+8)+'" y="'+(y-8)+'" class="rmtx">'+esc(t)+'</text>'};
  R.pts.forEach((p,i)=>{h+=lab([p.lat,p.lon],p.n||p.name||'',i==0||i==R.pts.length-1?'ad':'')});if(alt)h+=lab([alt.lat,alt.lon],String(S.alt||'').toUpperCase()+' (alternate)','alt');
- return h+'<text x="'+(W-6)+'" y="'+(H-6)+'" class="rmatt" text-anchor="end">© OpenStreetMap contributors'+(oa?' · openAIP':'')+'</text></svg>'}
+ return h+'<text x="'+(W-6)+'" y="'+(H-6)+'" class="rmatt" text-anchor="end">© OpenStreetMap contributors'+(oa?' · openAIP':'')+(wl?' · '+wl.att:'')+'</text></svg>'}
+/* significant weather chart: the WAFC fixed-time charts (WAFC London) from the Aviation Weather Center, free and without a key.
+   The chart is valid for one time only, 24 h after the issue (see the chart header). Low-level charts below FL100 are national products. */
+const swcUrl=l=>'https://aviationweather.gov/data/products/fax/F24_sigwx_'+(l=='hi'?'hi_c':'mid_eur')+'.gif';
+function swcRender(){const im=$('swcImg');if(!im)return;const l=S.swc_lvl=='hi'?'hi':'mid',u=swcUrl(l),h=new Date().toISOString().slice(0,13);
+ $('swcLink').href=u;im.dataset.src=u;if(!TESTMODE&&im.dataset.h!==l+h){im.dataset.h=l+h;im.src=u+'?t='+h}
+ $('swcNote').innerHTML=(l=='hi'?'High-level chart FL250–FL630, ICAO area C (Europe–Africa).':'Mid-level chart FL100–FL450, ICAO area EUR.')+' Issued by WAFC London, from the Aviation Weather Center. It is a fixed-time forecast: check the valid time in its header against your flight. Tap the chart to open it full size. Below FL100: the low-level SWC for Germany at <a href="https://www.flugwetter.de" target="_blank" rel="noopener">flugwetter.de</a> (DWD, login).'}
+/* weather on the map: radar from RainViewer (Europe, the latest image of the last 2 hours, tiles up to zoom 7),
+   satellite and lightning from the free map service of the Deutscher Wetterdienst (one WMS image for the whole view) */
+const MAPWX=[['','No weather'],['radar','Radar'],['sat','Satellite'],['ltg','Lightning (Germany)']];let RVM={at:0,path:'',time:0,busy:false};
+const wmsBox=(V,W,H)=>{const E=20037508.342789244,n=MT*2**V.z,fx=x=>x/V.k/n*2*E-E,fy=y=>E-y/V.k/n*2*E;return[fx(V.x0),fy(V.y0+H),fx(V.x0+W),fy(V.y0)].map(v=>Math.round(v)).join(',')};
+function rvLoad(){if(RVM.busy||Date.now()-RVM.at<6e5)return;RVM.busy=true;fetch('https://api.rainviewer.com/public/weather-maps.json').then(r=>r.json()).then(j=>{const P=(j.radar&&j.radar.past)||[],l=P[P.length-1];RVM={at:Date.now(),path:l?j.host+l.path:'',time:l?l.time:0,busy:false};mapRedraw()}).catch(()=>{RVM.busy=false;RVM.at=Date.now()})}
+function mapWxLayer(V,W,H){const L=S.mapWx;if(!L)return null;
+ if(L=='radar'){if(!RVM.path){rvLoad();return{svg:'',att:'Radar loading…'}}rvLoad();const zz=Math.min(V.z,7),n2=2**zz,ts=MT*V.k*2**(V.z-zz);let h='';
+  for(let tx=Math.floor(V.x0/ts);tx<=Math.floor((V.x0+W)/ts);tx++)for(let ty=Math.floor(V.y0/ts);ty<=Math.floor((V.y0+H)/ts);ty++){if(ty<0||ty>=n2)continue;
+   h+='<image class="rmwx" href="'+RVM.path+'/256/'+zz+'/'+(((tx%n2)+n2)%n2)+'/'+ty+'/2/1_1.png" x="'+Math.floor(tx*ts-V.x0)+'" y="'+Math.floor(ty*ts-V.y0)+'" width="'+(Math.ceil(ts)+1)+'" height="'+(Math.ceil(ts)+1)+'"/>'}
+  return{svg:h,att:'Radar RainViewer '+utz(new Date(RVM.time*1000))}}
+ const lay={sat:'Satellite_meteosat_1km_euat_rgb_day_hrv_and_night_ir108_3h',ltg:'Blitzdichte'}[L];if(!lay)return null;
+ const u='https://maps.dwd.de/geoserver/dwd/wms?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=dwd:'+lay+'&STYLES=&CRS=EPSG:3857&BBOX='+wmsBox(V,W,H)+'&WIDTH='+W+'&HEIGHT='+H+'&FORMAT=image/png&TRANSPARENT=true';
+ return{svg:'<image class="rmwx'+(L=='sat'?' sat':'')+'" href="'+esc(u)+'" x="0" y="0" width="'+W+'" height="'+H+'"/>',att:(L=='sat'?'Satellite':'Lightning')+' © DWD'}}
 /* interactive map: drag to move, wheel or two fingers to zoom, buttons for zoom and fit.
    While moving, the drawn map is only shifted and scaled; it is drawn anew when the gesture ends. */
 function mapRender(R,F){const el=$('rtMap');if(!el)return;const key=mapKey(R);if(key!=MAPV.key){MAPV.key=key;MAPV.v=null}
  if(!R||!R.pts||R.pts.length<2){el.innerHTML='';return}
  if(!MAPV.v){const alt=apPt('alt'),ll=R.pts.map(p=>[p.lat,p.lon]);if(alt)ll.push([alt.lat,alt.lon]);MAPV.v=mapViewZ(mapView(ll,MW,MH))}
  MAPV.drawn=Object.assign({},MAPV.v);MAPV.R=R;MAPV.F=F;
- el.innerHTML='<div class="rmwrap">'+routeMap(R,F,null,MAPV.v)+'<div class="rmbtn"><button type="button" data-mz="1" aria-label="Zoom in" title="Zoom in">+</button><button type="button" data-mz="-1" aria-label="Zoom out" title="Zoom out">−</button><button type="button" data-mz="fit" aria-label="Fit the route" title="Fit the route">⤢</button></div></div>'}
+ el.innerHTML='<div class="rmwrap">'+routeMap(R,F,null,MAPV.v)+'<div class="rmbtn"><button type="button" data-mz="1" aria-label="Zoom in" title="Zoom in">+</button><button type="button" data-mz="-1" aria-label="Zoom out" title="Zoom out">−</button><button type="button" data-mz="fit" aria-label="Fit the route" title="Fit the route">⤢</button></div><div class="rmwxsel" role="group" aria-label="Weather on the map">'+MAPWX.map(([v,t])=>'<button type="button" data-mwx="'+v+'" aria-pressed="'+((S.mapWx||'')==v)+'">'+t+'</button>').join('')+'</div></div>'}
 const mapRedraw=()=>{if(MAPV.R)mapRender(MAPV.R,MAPV.F)};
 /* show a pending view by moving the drawn map, without drawing it again */
 function mapPreview(){const sv=document.querySelector('#rtMap svg.rmap');if(!sv||!MAPV.drawn)return;const a=MAPV.drawn,b=MAPV.v,s=2**(b.Z-a.Z),f=sv.getBoundingClientRect().width/MW||1;
@@ -1249,9 +1279,9 @@ function mapWire(){const el=$('rtMap');if(!el||el.dataset.wired)return;el.datase
  const unit=()=>{const sv=el.querySelector('svg.rmap');return sv?MW/(sv.getBoundingClientRect().width||MW):1};
  const loc=e=>{const r=el.getBoundingClientRect(),u=unit();return[(e.clientX-r.left)*u,(e.clientY-r.top)*u]};
  const start=()=>{const p=[...pt.values()];g={v:Object.assign({},MAPV.v),p:p.map(q=>q.slice())}};
- el.addEventListener('click',e=>{const b=e.target.closest('[data-mz]');if(!b||!MAPV.v)return;const d=b.dataset.mz;
+ el.addEventListener('click',e=>{const w=e.target.closest('[data-mwx]');if(w){S.mapWx=w.dataset.mwx;save();mapRedraw();return}const b=e.target.closest('[data-mz]');if(!b||!MAPV.v)return;const d=b.dataset.mz;
   if(d=='fit')MAPV.v=null;else MAPV.v=mapZoomAt(MAPV.v,+d,MW/2,MH/2);mapRedraw()});
- el.addEventListener('pointerdown',e=>{if(e.target.closest('.rmbtn')||!MAPV.v||e.button>0)return;pt.set(e.pointerId,loc(e));try{el.setPointerCapture(e.pointerId)}catch(x){}start();el.classList.add('drag')});
+ el.addEventListener('pointerdown',e=>{if(e.target.closest('.rmbtn,.rmwxsel')||!MAPV.v||e.button>0)return;pt.set(e.pointerId,loc(e));try{el.setPointerCapture(e.pointerId)}catch(x){}start();el.classList.add('drag')});
  el.addEventListener('pointermove',e=>{if(!pt.has(e.pointerId)||!g)return;pt.set(e.pointerId,loc(e));const p=[...pt.values()];
   if(p.length==1&&g.p.length==1)MAPV.v=mapPan(g.v,p[0][0]-g.p[0][0],p[0][1]-g.p[0][1]);
   else if(p.length>=2&&g.p.length>=2){const c=(a)=>[(a[0][0]+a[1][0])/2,(a[0][1]+a[1][1])/2],d=a=>Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1])||1,c0=c(g.p),c1=c(p);
@@ -1972,7 +2002,19 @@ const ckList=g=>CK[g].filter(x=>!x[2]||(x[2]=='vfr'&&S.rules=='VFR')||(x[2]=='if
 /* pilot items the logbook can verify when you are the PIC: licence, class rating, medical and language proficiency;
    recent experience; IR. ok true → ticked automatically, false → stays open with the reason, null → not enough data */
 const picIsMe=()=>{const p=String(S.pic||'').trim();return!p||!!profName()&&fold(p)==fold(profName())};
-function ckAuto(k){if(!['lic','rec','recn','irv'].includes(k)||!picIsMe())return null;const M=LOG.meta,d=etdD(),now=d?+d:Date.now();
+/* convection along the route, from the data the app already has: model CAPE and thunder codes along the route,
+   TS/CB/TCU in METAR and in the TAF groups of the time window, thunderstorm SIGMETs on the route */
+function convCheck(){let F;try{F=fuel()}catch(e){return null}const bad=[],ok=[],tri=o=>!!o&&(o.wx.some(w=>/TS/.test(w))||o.clouds.some(c=>c.t=='CB'||c.t=='TCU'));let obs=0;
+ ['dep','dst','alt'].forEach(k=>{const R=evalWx(k,F.tripMin);if(R.skip||!R.ic||!R.met&&!R.taf)return;obs++;
+  if(tri(R.met))bad.push(R.ic+' METAR: TS/CB/TCU');(R.taf?R.taf.g:[]).forEach(g=>{if(g.inw&&tri(g.o))bad.push(R.ic+' TAF '+g.type+': TS/CB/TCU')})});
+ if(obs)ok.push('no TS/CB in METAR/TAF');
+ const W=rwxCur();if(W){let cape=0,at=null,ts=null;W.pts.forEach(p=>{const c=p.sfc&&p.sfc.cape;if(c!=null&&c>cape){cape=c;at=p.d}if(p.sfc&&p.sfc.code>=95&&ts==null)ts=p.d});
+  if(ts!=null)bad.push('thunderstorms forecast at NM '+fm(ts));if(cape>=300)bad.push('CAPE '+fm(Math.round(cape))+' J/kg at NM '+fm(at));else ok.push('CAPE max. '+fm(Math.round(cape))+' J/kg')}
+ const R=routeCur();if(R&&S.sig&&S.sig.list&&!S.sig.err){const H=sigHits(R,F).filter(x=>/TS|TC/.test(x.hazard));H.forEach(x=>bad.push(sigTxt(x)));if(!H.length)ok.push('no thunderstorm SIGMET')}
+ if(bad.length)return{ok:false,t:bad.join(' · '),src:'Weather'};
+ if(!W)return{ok:null,t:(ok.length?ok.join(', ')+'; ':'')+'route weather not loaded yet',src:'Weather'};
+ return{ok:true,t:ok.join(', '),src:'Weather'}}
+function ckAuto(k){if(k=='ldr')return convCheck();if(!['lic','rec','recn','irv'].includes(k)||!picIsMe())return null;const M=LOG.meta,d=etdD(),now=d?+d:Date.now();
  const val=(x,n)=>{if(x=='PERM')return{ok:true,t:n+' level 6'};const e=expState(x,now);return e?{ok:e.left>=0,t:n+(e.left>=0?' valid until ':' expired on ')+ymd(e.t)}:{ok:null,t:n+' not entered'}};
  const all=parts=>{const bad=parts.filter(x=>x.ok===false),miss=parts.filter(x=>x.ok==null);return{ok:bad.length?false:miss.length?null:true,t:(bad.length?bad:miss.length?miss:parts).map(x=>x.t).join(' · ')}};
  if(k=='lic'){const L=(LOG.quals||[]).filter(q=>q.cat=='Licence'||/^(ATPL|CPL|MPL|PPL|LAPL)\b/i.test(q.name||''));
@@ -1983,7 +2025,7 @@ function ckAuto(k){if(!['lic','rec','recn','irv'].includes(k)||!picIsMe())return
  if(k=='rec')return rc.ok?{ok:true,t:rc.n+' in the last 90 days, current until '+ymd(rc.until)}:{ok:false,t:'only '+rc.n+' in the last 90 days'};
  return rc.nightOk?{ok:true,t:rc.nN+' at night in the last 90 days, current until '+ymd(rc.nightUntil)}:irValid(M,now)?{ok:true,t:'not required, valid IR'}:{ok:false,t:'no night take-off and landing in the last 90 days'}}
 const ckDone=k=>!!S.chk[k]||(ckAuto(k)||{}).ok===true;
-const ckHtml=g=>ckList(g).map(([k,t])=>{const a=ckAuto(k),au=a&&a.ok===true;return'<li><label><input type="checkbox" data-ck="'+k+'"'+(ckDone(k)?' checked':'')+(au?' disabled':'')+'><span>'+esc(t)+(a?'<small class="ckauto '+(au?'ok':a.ok===false?'bad':'')+'">'+(au?'✓ Logbook: ':'Logbook: ')+esc(a.t)+'</small>':'')+'</span></label></li>'}).join('');
+const ckHtml=g=>ckList(g).map(([k,t])=>{const a=ckAuto(k),au=a&&a.ok===true;return'<li><label><input type="checkbox" data-ck="'+k+'"'+(ckDone(k)?' checked':'')+(au?' disabled':'')+'><span>'+esc(t)+(a?'<small class="ckauto '+(au?'ok':a.ok===false?'bad':'')+'">'+(au?'✓ ':'')+(a.src||'Logbook')+': '+esc(a.t)+'</small>':'')+'</span></label></li>'}).join('');
 const ckOpen=g=>ckList(g).filter(x=>!ckDone(x[0])).map(x=>x[1]);
 
 /* ---------- Fuel ---------- */
@@ -2113,7 +2155,7 @@ function render(){
  ['W','N','A','B'].forEach(g=>$('chk'+g).innerHTML=ckHtml(g));
  let lW=Math.max(...['dep','dst','alt'].map(k=>wx[k].skip?0:wx[k].lvl));if(ckOpen('W').length)lW=Math.max(lW,1);
  const RT0=routeCur(),RW0=rwxCur(),SG0=sigHits(RT0,F);lW=Math.max(lW,...rwxHints(RW0,cruiseFt()).map(m=>m[0]),...SG0.map(sigLvl));
- $('rtSrc').textContent=routeSrcTxt(RT0);$('rtBody').innerHTML=routeHtml(RT0,F);mapWire();mapRender(RT0,F);$('rtMapNote').textContent=RT0?'Magenta: route'+(apPt('alt')?', dashed to the alternate':'')+'. '+(RT0.as&&RT0.as.length?'Dotted red and blue: the airspace the VFR route goes around. ':'')+(sigHits(RT0,F).length?'Orange: SIGMETs on the route. ':'')+(proxyUrl()?'Airspace, aerodromes, navaids and obstacles: openAIP (check against the official chart). ':'Enter the data proxy under Settings → Live data to show airspace on the map. ')+'Map © OpenStreetMap contributors'+(proxyUrl()?', airspace © openAIP':'')+'.':'';$('rtLab').textContent=S.rules=='IFR'?'IFR route (item 15)':'VFR route (item 15)';$('fpl_route').placeholder=(RT0&&!RT0.pending?routeItem15():'')||'Found automatically · type a route to override';$('rwx').innerHTML=rwxHtml(RW0,RT0,F);$('sig').innerHTML=sigHtml(RT0,F);$('rwxSrc').textContent=RW0?'':(RTW.busy?'Loading…':'');
+ $('rtSrc').textContent=routeSrcTxt(RT0);$('rtBody').innerHTML=routeHtml(RT0,F);mapWire();mapRender(RT0,F);$('rtMapNote').textContent=RT0?'Magenta: route'+(apPt('alt')?', dashed to the alternate':'')+'. '+(RT0.as&&RT0.as.length?'Dotted red and blue: the airspace the VFR route goes around. ':'')+(sigHits(RT0,F).length?'Orange: SIGMETs on the route. ':'')+(proxyUrl()?'Airspace, aerodromes, navaids and obstacles: openAIP (check against the official chart). ':'Enter the data proxy under Settings → Live data to show airspace on the map. ')+'Map © OpenStreetMap contributors'+(proxyUrl()?', airspace © openAIP':'')+'.':'';$('rtLab').textContent=S.rules=='IFR'?'IFR route (item 15)':'VFR route (item 15)';$('fpl_route').placeholder=(RT0&&!RT0.pending?routeItem15():'')||'Found automatically · type a route to override';swcRender();$('rwx').innerHTML=rwxHtml(RW0,RT0,F);$('sig').innerHTML=sigHtml(RT0,F);$('rwxSrc').textContent=RW0?'':(RTW.busy?'Loading…':'');
  // NOTAMs
  const ns=splitN(S.notams),nc=nCtx(F);ns.forEach(n=>{n.cat=catN(n,S.dep,S.dst,S.alt);n.why=nWhy(n,Object.assign({cat:n.cat},nc))});
  const vis=ns.filter(n=>!S.nhide[n.id]&&!n.why),hid=ns.filter(n=>S.nhide[n.id]),out=ns.filter(n=>!S.nhide[n.id]&&n.why),rel=vis.length;
@@ -2232,7 +2274,7 @@ function pilotCheck(){
 const etaD=F=>{const d=etdD();return d?new Date(+d+F.tripMin*6e4):null};
 const lcl=d=>d?p2(d.getHours())+':'+p2(d.getMinutes())+' LT':'';
 const li=a=>'<ul class="msgs">'+a.map(([l,t])=>'<li class="m'+l+'">'+esc(t)+'</li>').join('')+'</ul>';
-const ckRec=g=>ckList(g).map(x=>{const a=ckAuto(x[0]),au=!S.chk[x[0]]&&a&&a.ok===true;return[ckDone(x[0])?0:1,(au?'Verified from the logbook: ':ckDone(x[0])?'Done: ':'Open: ')+x[1]+(au?' ('+a.t+')':'')]});
+const ckRec=g=>ckList(g).map(x=>{const a=ckAuto(x[0]),au=!S.chk[x[0]]&&a&&a.ok===true;return[ckDone(x[0])?0:1,(au?'Verified from the '+(a.src||'logbook').toLowerCase()+': ':ckDone(x[0])?'Done: ':'Open: ')+x[1]+(au?' ('+a.t+')':'')]});
 const apName=k=>{const a=apOf(k);return esc((S[k]||'–').toUpperCase())+(a?' <span class="sum">'+esc(a[1])+'</span>':'')};
 const FPLST={none:'No flight plan',todo:'To be filed',filed:'Filed and acknowledged'};
 /* every item still open (caution or warning, unchecked checklist entries), by section, as [level, text] */
@@ -2510,7 +2552,7 @@ twoStep($('a_del'),'Delete account',accRun('pwMsg',async()=>{if(!$('a_pw0').valu
 /* Test hook for tests.html: read access to state and the calculation functions */
 window.__wnpfa={get S(){return S},set S(v){S=v},get PS(){return PS},set PS(v){PS=v},get AP(){return AP},
  DEF,SDEF,DELPA,CH,CR,chartFull,esc,num,fm,hm,hmz,fold,isPIC,isCOP,irValid,paHpa,hpaFt,yBefore,daysTo,ymd,tafTime,nTime,visTxt,windTxt,expTxt,lgTime,lgSorted,regStats,impDateFmt,impDurFmt,impYes,fplId,fplType,etdD,etaD,parseMetar,parseTaf,catOf,apCat,evalWx,minima,fuel,wb,inPoly,perf,sunEl,nightInfo,
- fplText,fplNeed,pilotCheck,acoaGen,splitN,catN,nGroups,firAuto,firList,qPos,nWhy,segNM,applyWx,applyNotams,loadNotams,loadWx,lvlFor,brg,aloftUrl,aloftParse,aloftWind,loadAloft,get CONN(){return CONN},set CONN(v){CONN=v},get ACCT(){return ACCT},set ACCT(v){ACCT=v;saveA()},get GATEOFF(){return GATEOFF},set GATEOFF(v){GATEOFF=v},route,locked,accHost,picName,profName,sigFor,genTime,sheetText,renderProf,get FLIGHTS(){return FLIGHTS},get LOG(){return LOG},set LOG(v){LOG=normLog(v)},pMin,blockMin,utcAt,nightCalc,lgTotals,recency,reval,expState,lgCsv,normLog,ftl,fiReval,typeReval,recMatch,afIndex,afGet,afSearch,afVisits,lgPeriod,lgFilter,lgAgg,lgGroup,lgTotalsData,lapl,limitsData,regRead,regSave,regDelete,regFill,regFromLog,lgRegFill,get LGF(){return LGF},set LGF(v){LGF=v},get LGTAB(){return LGTAB},csvRows,impParse,impReg,impSim,adIcao,afReplace,afVisitedHtml,lgAuto,t4,routeCountries,isFI,isFE,lgFnNorm,fnLabel,lgTimeErr,lgSwap,hhmmOk,fmtT,lgRegInfo,lgRegFill,lgAdCheck,lgVisited,regK,phSet,phEval,phAdd,phRender,ph:()=>PH,aidfDates,acOpts,routeMap,mapView,mapViewOf,mapViewZ,mapZoomAt,mapPan,mapKey,mapRender,MAPV,thinLL,asTxt,rMode,routeKey,routeCur,apPt,parseRoute,userRoute,navIndex,rtCoord,rtDest,userRouteTxt,routeLegs,AC,fplEq,acReg,POHS,isPoh,aidMsgs,aidFor,aidSet,aidReset,aidHtml,aidAuto,aidLvl,lgIfrFill,lgTypeLock,lgNightMin,lgCheck,lgCheckHtml,mfrOnly,normLog,atisParse,atisFor,atisLab,loadAtis,routeItem15,fplCoord,fplRoute,hull,thin,grow,cuts,pIn,asAvoid,asFt,vfrPath,findRoute,regionModel,rSamples,rwxUrl,rwxParse,rwxKey,rwxCur,rAt,rwxWind,rwxHints,rwxSvg,rwxHtml,cbEst,terrAt,sigHits,sigTxt,sigLvl,ptInPoly,metTime,windFor,routeSrcTxt,fWind,gcNM,distAuto,fDist,fAltd,wxKey,windAuto,aloftKey,autoRun,AUTO,get WMODELS(){return WMODELS},lgClose,lgSync,lgStep,pilotNames,pilotSug,sugShow,lgCopyLast,apGet,apFromAf,acFind,fplPlace,get LGSHOW(){return LGSHOW},set LGSHOW(v){LGSHOW=v},lgChartData,lgFnData,lgFnHtml,drawLgChart,niceStep,get LGCH(){return LGCH},set LGCH(v){LGCH=v},ckAuto,ckDone,picIsMe,notify,notifyClose,isLP,lpLevel,lpList,lpDate,lgMatch,lgFltHtml,lgShow,regMatch,get LGS(){return LGS},set LGS(v){LGS=v},RGQ,regTableHtml,lgTableHtml,lgStatHtml,openItems,openCount,brfTitle,printBrf,printDone,ckList,ckOpen,get LAST(){return LAST},lgIcaoFix,afSearch,impDate,impClock,impDur,impRow,impBuild,impApply,lgKey,lgBackup,lgRestore,impLoad,get IMP(){return IMP},lgPrintHtml,lgCoverHtml,lgCovShow,lgOpen,lgRead,lgSave,lgDelete,renderLog,pilotCheck,clearSync(){clearTimeout(SYNC.timer);SYNC.dirty={}},deriveKey,encConn,decConn,signIn,pull,flushSync,markLocal,signOut,syncPick,pend,saveFlightAs,openFlight,deleteFlight,changePw,deleteAccount,renderAcc,rwyEnds,autoRwy,clean,acFind,render,sheetText};
+ fplText,fplNeed,pilotCheck,acoaGen,splitN,catN,nGroups,firAuto,firList,qPos,nWhy,segNM,applyWx,applyNotams,loadNotams,loadWx,lvlFor,brg,aloftUrl,aloftParse,aloftWind,loadAloft,get CONN(){return CONN},set CONN(v){CONN=v},get ACCT(){return ACCT},set ACCT(v){ACCT=v;saveA()},get GATEOFF(){return GATEOFF},set GATEOFF(v){GATEOFF=v},route,locked,accHost,picName,profName,sigFor,genTime,sheetText,renderProf,get FLIGHTS(){return FLIGHTS},get LOG(){return LOG},set LOG(v){LOG=normLog(v)},pMin,blockMin,utcAt,nightCalc,lgTotals,recency,reval,expState,lgCsv,normLog,ftl,fiReval,typeReval,recMatch,afIndex,afGet,afSearch,afVisits,lgPeriod,lgFilter,lgAgg,lgGroup,lgTotalsData,lapl,limitsData,regRead,regSave,regDelete,regFill,regFromLog,lgRegFill,get LGF(){return LGF},set LGF(v){LGF=v},get LGTAB(){return LGTAB},csvRows,impParse,impReg,impSim,adIcao,afReplace,afVisitedHtml,lgAuto,t4,routeCountries,isFI,isFE,lgFnNorm,fnLabel,lgTimeErr,lgSwap,hhmmOk,fmtT,lgRegInfo,lgRegFill,lgAdCheck,lgVisited,regK,phSet,phEval,phAdd,phRender,ph:()=>PH,aidfDates,acOpts,routeMap,mapView,mapViewOf,mapViewZ,mapZoomAt,mapPan,mapKey,mapRender,MAPV,thinLL,asTxt,rMode,routeKey,routeCur,apPt,parseRoute,userRoute,navIndex,rtCoord,rtDest,userRouteTxt,routeLegs,AC,fplEq,acReg,POHS,isPoh,aidMsgs,aidFor,aidSet,aidReset,aidHtml,aidAuto,aidLvl,lgIfrFill,lgTypeLock,lgNightMin,lgCheck,lgCheckHtml,mfrOnly,normLog,atisParse,atisFor,atisLab,loadAtis,routeItem15,fplCoord,fplRoute,hull,thin,grow,cuts,pIn,asAvoid,asFt,vfrPath,findRoute,regionModel,rSamples,rwxUrl,rwxParse,rwxKey,rwxCur,rAt,rwxWind,rwxHints,rwxSvg,rwxHtml,cbEst,terrAt,sigHits,sigTxt,sigLvl,ptInPoly,metTime,windFor,routeSrcTxt,fWind,gcNM,distAuto,fDist,fAltd,wxKey,windAuto,aloftKey,autoRun,AUTO,get WMODELS(){return WMODELS},lgClose,lgSync,lgStep,pilotNames,pilotSug,sugShow,lgCopyLast,apGet,apFromAf,acFind,fplPlace,get LGSHOW(){return LGSHOW},set LGSHOW(v){LGSHOW=v},lgChartData,lgFnData,lgFnHtml,drawLgChart,niceStep,get LGCH(){return LGCH},set LGCH(v){LGCH=v},ckAuto,convCheck,mapWxLayer,wmsBox,swcUrl,rvSet:v=>{RVM=v},ckDone,picIsMe,notify,notifyClose,isLP,lpLevel,lpList,lpDate,lgMatch,lgFltHtml,lgShow,regMatch,get LGS(){return LGS},set LGS(v){LGS=v},RGQ,regTableHtml,lgTableHtml,lgStatHtml,openItems,openCount,brfTitle,printBrf,printDone,ckList,ckOpen,get LAST(){return LAST},lgIcaoFix,afSearch,impDate,impClock,impDur,impRow,impBuild,impApply,lgKey,lgBackup,lgRestore,impLoad,get IMP(){return IMP},lgPrintHtml,lgCoverHtml,lgCovShow,lgOpen,lgRead,lgSave,lgDelete,renderLog,pilotCheck,clearSync(){clearTimeout(SYNC.timer);SYNC.dirty={}},deriveKey,encConn,decConn,signIn,pull,flushSync,markLocal,signOut,syncPick,pend,saveFlightAs,openFlight,deleteFlight,changePw,deleteAccount,renderAcc,rwyEnds,autoRwy,clean,acFind,render,sheetText};
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
 }
 </script>
