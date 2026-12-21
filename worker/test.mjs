@@ -164,6 +164,14 @@ const AID_FND = { data: [{ id: 1, callsign: 'D-EABC', incident: 'Oil leak observ
   { id: 2, callsign: 'D-EABC', incident: 'Old one', reported_at: '2025-01-15 09:00:00', status: 'done', remarks: '', no_of_attachments: 0, attachments: [] },
   { id: 3, callsign: 'D-ELPA', incident: 'Landing light u/s', reported_at: '2026-02-01 10:00:00', status: 'hold item', remarks: '', no_of_attachments: 0, attachments: [] }], meta: { limit: 500, offset: 0, total: 3 } };
 const aidMock = () => mock(u => /resources/.test(u) ? J(AID_RES) : /findingsfromflight/.test(u) ? J(AID_FND) : J({}, 404));
+await T('AID: address and key come from the worker settings for everyone; the app sends neither', async () => {
+  const env = { ACCOUNTS: memKV(), AID_URL: 'https://aid.example/srv', AID_KEY: 'server-key' }; aidMock();
+  const { aid } = await import('./proxy.js');
+  const j = await aid({}, env);
+  assert.ok(Array.isArray(j.resources) && j.resources.length);
+  assert.ok(calls.length && calls.every(c => c.u.startsWith('https://aid.example/srv/api/public/v1/') && c.init.headers['X-API-Key'] == 'server-key'), 'server address and key used');
+  await assert.rejects(aid({}, { ACCOUNTS: memKV() }), e => e.status == 400 && /not set up on the server/.test(e.message));
+});
 await T('AID: status and open findings, key in X-API-Key, base completed, signed-in only, cached 10 min', async () => {
   const env = AENV(), { token } = await reg(env);
   aidMock();

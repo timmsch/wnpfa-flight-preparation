@@ -305,7 +305,7 @@ describe('Accounts',()=>{
  const setup=()=>{W.CONN={proxy:'https://p.example',faaId:'me',faaSecret:'s3cr3t-faa'};localStorage.removeItem('wnpfa-at');localStorage.removeItem('wnpfa-pend')};
  test('The live-data connection is encrypted with a key from the account password',async()=>{
   const k=await W.deriveKey('correct horse','a@b.de'),e=await W.encConn({proxy:'https://p',faaId:'me',faaSecret:'s3cr3t-faa'},k);
-  ok(!JSON.stringify(e).includes('s3cr3t'),'plaintext in ciphertext');eq(await W.decConn(e,k),{proxy:'https://p',faaId:'me',faaSecret:'s3cr3t-faa',aidUrl:'',aidKey:'',aidCust:''});ok(!document.getElementById('app').contentDocument.getElementById('c_arAc'),'no aircraft ID field');
+  ok(!JSON.stringify(e).includes('s3cr3t'),'plaintext in ciphertext');eq(await W.decConn(e,k),{proxy:'https://p',faaId:'me',faaSecret:'s3cr3t-faa',aidCust:''});ok(!document.getElementById('app').contentDocument.getElementById('c_arAc'),'no aircraft ID field');
   let bad=false;try{await W.decConn(e,await W.deriveKey('other password','a@b.de'))}catch(x){bad=true}ok(bad,'wrong key decrypted')});
  test('Create account: invite sent, session kept without the password, local data uploaded encrypted',async()=>{setup();
   const m=server({'POST /auth/register':()=>({token:'T1',email:'a@b.de',expires:Date.now()+1e9}),'GET /data':()=>({settings:null,flight:null,conn:null,at:{},flights:[]}),'PUT /data':()=>({ok:true})});
@@ -1129,12 +1129,12 @@ describe('Aircraft Info Desk (AID)',()=>{
   eq(W.aidMsgs('D-EXYZ',60),[[1,'AID: maintenance due on D-EXYZ'],[1,'AID: next check at 12 h, 2 h left (now 10 h)']]);
   eq(W.aidMsgs('D-ENOT',60),[[1,'AID: D-ENOT is not in Aircraft Info Desk']]);W.aidReset()});
  test('AID findings reach the aircraft card, open items, the briefing and the text, and are not loaded in tests',()=>{const D=document.getElementById('app').contentDocument;
-  W.aidReset();ok(!W.aidAuto(),'no load in test mode');W.S.ac='delpa';W.CONN.aidUrl='https://aid.example/club';W.CONN.aidKey='k';W.aidSet(J);W.render();
+  W.aidReset();ok(!W.aidAuto(),'no load in test mode');W.S.ac='delpa';const kp=W.CONN.proxy;W.CONN.proxy='https://p.example';W.aidSet(J);W.render();
   ok(/Landing light u\/s/.test(D.getElementById('aidBox').textContent),'card');
   ok(W.openItems(W.LAST).some(g=>g.k=='A'&&g.ms.some(x=>/Landing light/.test(x[1]))),'open items');
   ok(/Landing light u\/s/.test(D.getElementById('sheet').textContent),'briefing');ok(/Landing light u\/s/.test(W.sheetText()),'text');
-  W.CONN.aidUrl='';W.CONN.aidKey='';W.aidReset();W.render();ok(/Settings → Live data/.test(D.getElementById('aidBox').textContent),'hint without a key');
-  ok(D.getElementById('c_aidUrl')&&D.getElementById('c_aidKey').type=='password','settings fields')});
+  W.CONN.proxy='';W.aidReset();W.render();ok(/Settings → Live data/.test(D.getElementById('aidBox').textContent),'hint without the proxy');W.CONN.proxy=kp;
+  ok(!D.getElementById('c_aidUrl')&&!D.getElementById('c_aidKey'),'AID address and key are server settings now');ok(D.getElementById('c_aidCust'),'customer number stays')});
 });
 describe('Aircraft picker labels',()=>{
  test('Picker shows registration and ICAO type only',()=>{const o=[...FD.getElementById('ac').options].map(x=>x.textContent);eq(o.slice(0,2).join('|'),'D-ELPA · P28A|D-EKDM · C172');ok(!o.some(x=>/POH|180 hp/.test(x)),'no POH or hp');});

@@ -10,7 +10,7 @@ Everything lives in `index.html`: open it in a browser, no build step.
 
 - METAR/TAF loaded from aviationweather.gov (or pasted) and decoded, flight category (VFR, MVFR, IFR, LIFR) and approach category
   (CAT I, II, IIIA–C), checked against personal minima in a ±1 h window around ETD/ETA.
-- Aircraft Info Desk (AID): with your club's AID server address and public API key (Settings → Live data),
+- Aircraft Info Desk (AID): the club's AID server and API key are set once in the worker for all users,
   the Aircraft section and the briefing show the aircraft's status (airworthy, grounded, maintenance due),
   the hours left to the next check against the planned flight time and the open defects from the fault book.
   They also go into Open items. Loaded with the briefing, cached 10 minutes by the proxy.

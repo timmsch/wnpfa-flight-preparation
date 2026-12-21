@@ -533,12 +533,10 @@ body.scr:not(.lgb):not(.set):not(.acc):not(.locked):not(.modal) .topfab{opacity:
    <label class="f"><span>Data proxy URL</span><input data-c="proxy" id="c_proxy" inputmode="url" spellcheck="false" autocomplete="off" placeholder="https://wnpfa-proxy.example.workers.dev"></label>
    <div class="fr"><label class="f"><span>FAA NOTAM API client ID</span><input data-c="faaId" id="c_faaId" placeholder="optional" autocomplete="off" spellcheck="false"></label>
    <label class="f"><span>FAA NOTAM API client secret</span><input data-c="faaSecret" id="c_faaSecret" type="password" placeholder="optional" autocomplete="off" spellcheck="false"></label></div>
-   <div class="fr"><label class="f"><span>AID server address</span><input data-c="aidUrl" id="c_aidUrl" inputmode="url" spellcheck="false" autocomplete="off" placeholder="https://server/yoursystem"></label>
-   <label class="f"><span>AID API key</span><input data-c="aidKey" id="c_aidKey" type="password" placeholder="optional" autocomplete="off" spellcheck="false"></label>
-   <label class="f"><span>Your AID customer number</span><input data-c="aidCust" id="c_aidCust" inputmode="numeric" placeholder="for the logbook import" autocomplete="off" spellcheck="false"></label></div>
+   <div class="fr"><label class="f"><span>Your AID customer number</span><input data-c="aidCust" id="c_aidCust" inputmode="numeric" placeholder="for the logbook import" autocomplete="off" spellcheck="false"></label></div>
    <div class="fr"><label class="f"><span>En-route corridor NM</span><input data-s="corr" id="s_corr" inputmode="numeric"></label></div>
    <p class="sum">NOTAMs come from the FAA NOTAM API with your own client ID and secret (free, register at api.faa.gov), which also carries NOTAMs of airports outside the USA. Without either, the proxy's own FAA key is used if it has one. The keys are saved encrypted in your account, are never part of a share link and are sent only to your proxy. Setup: worker/README.md in the repository.</p>
-   <p class="sum"><b>Aircraft Info Desk (AID):</b> with your club's AID server address and a public API key, the briefing shows each aircraft's status (airworthy, grounded, maintenance due), the hours left to the next check and the open defects from the fault book. Ask your AID administrator or info@aircraft-info.de for a key. The key is saved encrypted in your account and sent only to your proxy, which asks AID at most every 10 minutes.</p>
+   <p class="sum"><b>Aircraft Info Desk (AID):</b> the club's AID system is set up on the server for everyone: the briefing shows each aircraft's status (airworthy, grounded, maintenance due), the hours left to the next check and the open defects from the fault book; the proxy asks AID at most every 10 minutes. Your customer number is only needed to import your own flights from AID into the logbook.</p>
    <p class="sum">VFR route finding uses airspace data from <b>openAIP</b>, which the data proxy loads with its own key for every account; the airspace map comes the same way. Without the data proxy the VFR route is the direct line. IFR routes: type them into the route field at the top.</p>
    <p><button id="connTest">Test proxy</button> <span class="sum" id="connMsg"></span></p></div>
  </div>
@@ -860,9 +858,9 @@ const NCAT=[['dep','Departure'],['dst','Destination'],['alt','Alternate'],['enr'
 function catN(n,dep,dst,alt){const a=(n.ad||'').toUpperCase();if(a){for(const [k,v] of [['dep',dep],['dst',dst],['alt',alt]])if(a===(v||'').trim().toUpperCase())return k}return'enr'}
 const nGroups=(list,S)=>NCAT.map(([k,l])=>({k,l,ic:k=='enr'?'':(S[k]||'').trim().toUpperCase(),ns:list.filter(n=>catN(n,S.dep,S.dst,S.alt)===k)}));
 /* ---------- Live data: data proxy (aviationweather.gov, FAA) and Open-Meteo ---------- */
-const CKEY='wnpfa-conn';let CONN={proxy:'',faaId:'',faaSecret:'',aidUrl:'',aidKey:'',aidCust:''};
+const CKEY='wnpfa-conn';let CONN={proxy:'',faaId:'',faaSecret:'',aidCust:''};
 try{const c=JSON.parse(localStorage.getItem(CKEY)||'null');if(c&&typeof c=='object')CONN=Object.assign(CONN,c)}catch(e){}
-delete CONN.windyKey;delete CONN.windyModel;['arUser','arPass','arToken','arExp'].forEach(k=>{delete CONN[k]});
+delete CONN.windyKey;delete CONN.windyModel;delete CONN.aidUrl;delete CONN.aidKey;['arUser','arPass','arToken','arExp'].forEach(k=>{delete CONN[k]});
 const saveC=(sync=true)=>{try{localStorage.setItem(CKEY,JSON.stringify(CONN))}catch(e){}if(sync)markLocal('conn')};
 const FIRS={ED:['EDGG','EDMM','EDWW'],ET:['EDGG','EDMM','EDWW'],LS:['LSAS'],LO:['LOVV'],LK:['LKAA'],EP:['EPWW'],EH:['EHAA'],EB:['EBBU'],EL:['EBBU'],LF:['LFFF','LFEE','LFMM','LFRR','LFBB'],LI:['LIMM','LIRR','LIBB'],EK:['EKDK'],LJ:['LJLA'],LH:['LHCC'],LZ:['LZBB'],EG:['EGTT','EGPX'],EI:['EISN'],ES:['ESAA'],EN:['ENOR'],EF:['EFIN'],LD:['LDZO'],LE:['LECM','LECB']};
 /* FIRs for en-route NOTAMs: typed list, else from the countries of departure, destination and alternate */
@@ -1199,11 +1197,11 @@ function acOpts(){const el=$('ac');if(!el)return;
  el.innerHTML=Object.keys(POHS).map(k=>'<option value="'+k+'">'+POHS[k].opt+'</option>').join('')+'<option value="own">Other aircraft (manual data)</option>';el.value=S.ac}
 /* ---------- Aircraft Info Desk (AID): status and open defects of the chosen aircraft ---------- */
 let AID={at:0,res:[],fnd:[],err:'',stale:'',tried:0,busy:false};
-const aidCan=()=>!!(proxyUrl()&&CONN.aidUrl&&CONN.aidKey);
+const aidCan=()=>!!proxyUrl();
 function aidReset(){Object.assign(AID,{at:0,res:[],fnd:[],err:'',stale:'',warn:'',tried:0})}
 function aidSet(j){AID.at=j.at||Date.now();AID.res=j.resources||[];AID.fnd=j.findings||[];AID.err='';AID.stale=j.stale||'';AID.warn=j.warn||''}
 function aidAuto(force){const now=Date.now();if(TESTMODE&&!force||!aidCan()||locked()||AID.busy||now-(AID.tried||0)<3e5)return false;
- AID.tried=now;AID.busy=true;api('/aid','POST',{base:CONN.aidUrl,key:CONN.aidKey}).then(aidSet).catch(e=>{AID.err=String(e.message||e).replace(/\.+$/,'')}).finally(()=>{AID.busy=false;render()});return true}
+ AID.tried=now;AID.busy=true;api('/aid','POST',{}).then(aidSet).catch(e=>{AID.err=String(e.message||e).replace(/\.+$/,'')}).finally(()=>{AID.busy=false;render()});return true}
 function aidFor(reg){if(!AID.at||!regK(reg))return null;const k=regK(reg);return{r:AID.res.find(x=>regK(x.reg)==k)||null,f:AID.fnd.filter(x=>regK(x.reg)==k)}}
 function aidMsgs(reg,tripMin){const R=aidFor(reg);if(!R)return[];const m=[],r=R.r,u=r&&r.until?' ('+r.until+')':'';
  if(!r)m.push([1,'AID: '+reg+' is not in Aircraft Info Desk']);
@@ -1214,7 +1212,7 @@ function aidMsgs(reg,tripMin){const R=aidFor(reg);if(!R)return[];const m=[],r=R.
  R.f.forEach(f=>m.push([1,'Open defect ('+f.status+(f.at?', reported '+String(f.at).slice(0,10):'')+'): '+f.txt+(f.rmk?' · '+f.rmk:'')]));
  return m}
 const aidLvl=(reg,tripMin)=>aidMsgs(reg,tripMin).reduce((l,x)=>Math.max(l,x[0]),0);
-function aidHtml(reg,tripMin){if(!(CONN.aidUrl&&CONN.aidKey))return'<p class="sum">Add your AID server address and API key under Settings → Live data to see this aircraft\'s status and open defects from Aircraft Info Desk.</p>';
+function aidHtml(reg,tripMin){if(!proxyUrl())return'<p class="sum">Enter the data proxy under Settings → Live data to see this aircraft\'s status and open defects from Aircraft Info Desk.</p>';
  const m=aidMsgs(reg,tripMin);
  return(m.length?li(m):'<p class="sum">'+(AID.busy?'Loading from Aircraft Info Desk…':AID.err?'':'Not loaded yet.')+'</p>')+
   '<p class="sum">'+(AID.at?'Updated '+utz(new Date(AID.at))+' UTC'+(AID.stale?' · AID not reachable now: '+esc(AID.stale.replace(/\.+$/,'')):''):'')+(AID.warn?' '+esc(AID.warn):'')+(AID.err?' AID: '+esc(AID.err.replace(/\.+$/,''))+'.':'')+(m.length&&!m.some(x=>/^Open defect/.test(x[1]))&&aidFor(reg)&&aidFor(reg).r?' No open defects.':'')+'</p>'}
@@ -1327,7 +1325,7 @@ const u8=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.cha
 async function deriveKey(pw,email){const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveBits']);
  return bs(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:new TextEncoder().encode('wnpfa-conn|'+email.toLowerCase()),iterations:100000},k,256))}
 const aesKey=k=>crypto.subtle.importKey('raw',u8(k),'AES-GCM',false,['encrypt','decrypt']);
-async function encConn(c,k){const iv=crypto.getRandomValues(new Uint8Array(12)),pt=new TextEncoder().encode(JSON.stringify({proxy:c.proxy||'',faaId:c.faaId||'',faaSecret:c.faaSecret||'',aidUrl:c.aidUrl||'',aidKey:c.aidKey||'',aidCust:c.aidCust||''}));
+async function encConn(c,k){const iv=crypto.getRandomValues(new Uint8Array(12)),pt=new TextEncoder().encode(JSON.stringify({proxy:c.proxy||'',faaId:c.faaId||'',faaSecret:c.faaSecret||'',aidCust:c.aidCust||''}));
  return{v:1,iv:bs(iv),ct:bs(await crypto.subtle.encrypt({name:'AES-GCM',iv},await aesKey(k),pt))}}
 async function decConn(o,k){const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:u8(o.iv)},await aesKey(k),u8(o.ct));return JSON.parse(new TextDecoder().decode(pt))}
 async function api(path,method='GET',body){const u=proxyUrl();if(!/^(https:\/\/[^/]+|http:\/\/(localhost|127\.0\.0\.1)(:\d+)?)/.test(u))throw new Error('enter the server (data proxy URL) first');
@@ -1349,7 +1347,7 @@ async function pull(){if(!ACCT)return;const d=await api('/data'),L=lat(),P=pend(
  const take={settings:()=>{PS=Object.assign({},SDEF,d.settings);try{localStorage.setItem(SKEY,JSON.stringify(PS))}catch(e){}},
   flight:()=>{if(SHARED)return false;S=clean(Object.assign(DEF(),d.flight));try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}},
   logbook:()=>{LOG=normLog(d.logbook);try{localStorage.setItem(LKEY,JSON.stringify(LOG))}catch(e){}},
-  conn:async()=>{const c=await decConn(d.conn,ACCT.key);Object.assign(CONN,c);delete CONN.windyKey;delete CONN.windyModel;['arUser','arPass','arToken','arExp'].forEach(k=>{delete CONN[k]});saveC(false)}};
+  conn:async()=>{const c=await decConn(d.conn,ACCT.key);Object.assign(CONN,c);delete CONN.windyKey;delete CONN.windyModel;delete CONN.aidUrl;delete CONN.aidKey;['arUser','arPass','arToken','arExp'].forEach(k=>{delete CONN[k]});saveC(false)}};
  for(const k of['settings','flight','logbook','conn']){const w=syncPick(k,d,at,L,P);
   if(w=='send')SYNC.dirty[k]=true;
   else if(w=='take'){try{if(await take[k]()===false)continue;setLat(k,at[k]);setPend(k,0);delete SYNC.dirty[k];ch=true}catch(e){if(k=='conn')SYNC.txt='The saved connection could not be decrypted.'}}}
@@ -1718,10 +1716,10 @@ async function phRead(){const fs=[...($('ph_file').files||[])],msg=$('phMsg');if
  catch(e){msg.textContent='Could not read the photos: '+String(e.message||e).replace(/\.+$/,'')+'.'}finally{b.disabled=false}}
 function phSet(j,at){const rows=(j&&Array.isArray(j.flights)?j.flights:[]).map(f=>{const r={};PHF.forEach(k=>{r[k]=String(f[k]||'')});r.unsure=Array.isArray(f.unsure)?f.unsure.slice():[];if(f.aid){r.aid=String(f.aid);if(!r.type){const g=lgRegInfo(r.reg);if(g&&g.type)r.type=g.type;else r.unsure.push('type')}}return r});
  PH=rows.length?{rows,use:rows.map(()=>true),note:String(j.note||''),at:at||'phRes'}:null;phRender()}
-async function aidfRead(){const msg=$('aidfMsg');if(!(CONN.aidUrl&&CONN.aidKey&&CONN.aidCust)){msg.textContent='Enter the AID address, API key and your customer number under Settings → Live data first.';return}
+async function aidfRead(){const msg=$('aidfMsg');if(!CONN.aidCust){msg.textContent='Enter your AID customer number under Settings → Live data first.';return}
  const from=$('aidf_from').value,to=$('aidf_to').value;if(!from||!to||from>to){msg.textContent='Choose a valid date range.';return}
  const b=$('aidf_read');b.disabled=true;msg.textContent='Loading flights from AID …';
- try{const j=await api('/aid/flights','POST',{base:CONN.aidUrl,key:CONN.aidKey,cust:CONN.aidCust,from,to});phSet(j,'aidRes');
+ try{const j=await api('/aid/flights','POST',{cust:CONN.aidCust,from,to});phSet(j,'aidRes');
   msg.textContent=PH?(j.skipped?'Names of '+j.skipped+' crew members not looked up yet (AID limit); load again later or type them in.':''):'No flights of yours in AID between '+from+' and '+to+'.'}
  catch(e){msg.textContent='AID: '+String(e.message||e).replace(/\.+$/,'')+'.'}finally{b.disabled=false}}
 /* default range: from the day after the last AID import (or 30 days back) until today */
@@ -2433,7 +2431,7 @@ $('navBrf').addEventListener('click',e=>{e.preventDefault();history.pushState(nu
 window.addEventListener('popstate',route);
 document.addEventListener('input',e=>{
  const el=e.target;
- if(el.dataset.c){const c=el.dataset.c;CONN[c]=el.value.trim();if(c=='aidUrl'||c=='aidKey')aidReset();saveC();render();return}
+ if(el.dataset.c){const c=el.dataset.c;CONN[c]=el.value.trim();saveC();render();return}
  if(el.dataset.ck)S.chk[el.dataset.ck]=el.checked;
  else if(el.dataset.s){PS[el.dataset.s]=el.value;saveS();render();return}
  else if(el.dataset.k){const k=el.dataset.k;if(k=='f_dist'||k=='f_altd'||k=='f_wind')S[k+'_man']=true;if(k=='dep'||k=='dst')S.f_dist_man=S.f_altd_man=S.f_wind_man=false;if(k=='alt')S.f_altd_man=false;if(k=='acoa')S.acoa_auto=false;if(el.type=='radio'&&!el.checked)return;S[k]=['dep','dst','alt'].includes(k)?el.value.toUpperCase().trim().slice(0,10):el.value;
