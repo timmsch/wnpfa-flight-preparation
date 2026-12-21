@@ -1352,6 +1352,7 @@ describe('Logbook (EASA FCL.050)',()=>{
    delete M.coverName;M.self='Self Name';has(W.lgCoverHtml(),'Self Name','falls back to the PIC name');
    const css=[...FD.querySelectorAll('style')].map(x=>x.textContent).join('');has(css,'@media print and (orientation:portrait)');has(css,'rotate(90deg)')}
   finally{const o=JSON.parse(keep);Object.keys(M).forEach(k=>delete M[k]);Object.assign(M,o)}});
+ test('Flight import: file only, no paste field',()=>{ok(FD.getElementById('imp_file'),'file input');ok(!FD.getElementById('imp_txt')&&!FD.getElementById('imp_read'),'paste field still there');ok(!/paste/i.test(FD.getElementById('lgImpC').textContent),'paste still mentioned')});
  test('Print section: cover fields and picture controls',()=>{['lm_coverOn','lm_coverName','lm_coverLic','lgCovImg','lgCovDel'].forEach(id=>ok(FD.getElementById(id),id));ok(!FD.getElementById('lm_coverNo'),'no logbook number field');
   const M=W.LOG.meta,keep=M.coverImg;M.coverImg='data:image/jpeg;base64,AAAA';W.lgCovShow();ok(FD.querySelector('#lgCovPrev img'),'preview');eq(FD.getElementById('lgCovDel').hidden,false);
   FD.getElementById('lgCovDel').click();ok(!M.coverImg,'removed');eq(FD.getElementById('lgCovDel').hidden,true);if(keep)M.coverImg=keep});
