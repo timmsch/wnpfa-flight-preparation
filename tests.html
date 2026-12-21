@@ -1352,6 +1352,7 @@ describe('Logbook (EASA FCL.050)',()=>{
    M.self='Self Name';has(W.lgCoverHtml(),'Self Name','the PIC name comes first');W.LOG.quals=kq;
    const css=[...FD.querySelectorAll('style')].map(x=>x.textContent).join('');has(css,'@media print and (orientation:portrait)');has(css,'rotate(90deg)')}
   finally{const o=JSON.parse(keep);Object.keys(M).forEach(k=>delete M[k]);Object.assign(M,o)}});
+ test('Flight import: file only, no paste field',()=>{ok(FD.getElementById('imp_file'),'file input');ok(!FD.getElementById('imp_txt')&&!FD.getElementById('imp_read'),'paste field still there');ok(!/paste/i.test(FD.getElementById('lgImpC').textContent),'paste still mentioned')});
  test('Cover page: holder and licence number come from the logbook, with a note when missing',()=>{const M=W.LOG.meta,keep=JSON.stringify(M),kq=W.LOG.quals;
   try{delete M.coverName;delete M.coverLic;M.self='';W.LOG.quals=[];W.lgCovShow();const t=()=>FD.getElementById('lgCovData').textContent;has(t(),'No name yet');has(t(),'No licence number yet');ok(FD.querySelector('#lgCovData .covmiss'),'note styled');
    M.self='Tim Pilot';W.LOG.quals=[{cat:'Licence',name:'PPL(A)',num:'DE.FCL.PPL1'},{cat:'Licence',name:'ATPL(A)',num:'DE.FCL.ATPL9'},{cat:'Medical',name:'Class 1',num:'X'}];W.lgCovShow();
