@@ -48,7 +48,7 @@ header input,header select{background-color:#272d35;border-color:#3b444f;color:#
 .rmwxsel button{min-height:0;margin:0;padding:5px 9px;border-radius:6px;font-size:12px;background:var(--panel);color:var(--ink);border:1px solid var(--line);box-shadow:0 1px 3px rgba(0,0,0,.2);cursor:pointer}
 .rmwxsel button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .rmbtn{position:absolute;top:8px;right:8px;display:flex;flex-direction:column;gap:4px}.rmbtn button{width:34px;height:34px;min-height:0;margin:0;padding:0;border-radius:6px;font-size:18px;line-height:1;background:var(--panel);color:var(--ink);border:1px solid var(--line);box-shadow:0 1px 3px rgba(0,0,0,.2);cursor:pointer}.rmbg{fill:#dde5ea}.rmas{fill:rgba(204,40,40,.13);stroke:#c62828;stroke-width:1.2}.rmas.ctl{fill:rgba(30,90,200,.10);stroke:#1e5ac8}.rmas.oa{fill:none;stroke-width:2.5;stroke-dasharray:2 3}.rmsig{fill:rgba(240,140,0,.22);stroke:#e07800;stroke-width:1.5;stroke-dasharray:5 3}.rmcase{fill:none;stroke:#fff;stroke-width:7;stroke-linejoin:round;stroke-linecap:round}.rmline{fill:none;stroke:#c2187a;stroke-width:3.5;stroke-linejoin:round;stroke-linecap:round}.rmalt{fill:none;stroke:#c2187a;stroke-width:2.5;stroke-dasharray:8 6}.rmpt{fill:#fff;stroke:#c2187a;stroke-width:2.5}.rmpt.ad{fill:#c2187a}.rmpt.alt{fill:#fff;stroke-dasharray:3 2}.rmtx{font:600 14px Barlow,sans-serif;fill:#111;paint-order:stroke;stroke:#fff;stroke-width:4px}.rmatt{font:11px Barlow,sans-serif;fill:#333;paint-order:stroke;stroke:#fff;stroke-width:3px}
-body.crt .crm,body:not(.crt) .crt{display:none}
+
 @media(max-width:640px){.flight>*,.flight .ap,.rtdef>*{grid-column:1/-1}}
 .seg{display:flex;width:100%;border:1px solid #3b444f;border-radius:8px;overflow:hidden}
 .seg label{position:relative;flex:1 1 0}
@@ -307,7 +307,7 @@ body.scr:not(.lgb):not(.set):not(.acc):not(.locked):not(.modal) .topfab{opacity:
  <div class="card rmc"><h3>Map</h3><div id="rtMap"></div><p class="sum" id="rtMapNote"></p></div>
  <div class="card" id="rtCard" style="margin-top:16px"><h3>Waypoints</h3>
   <div id="rtBody"></div>
-  <p class="sum">VFR: the shortest way around restricted, danger and prohibited areas, control zones, ATZ and TMA/CTA of class A to D whose lower limit is below the cruise altitude, 1.5 NM clear, from openAIP through the data proxy. Airspace around the departure and destination is not avoided: follow the published VFR routes and ATC. IFR: the autorouter router finds an IFPS-validated route with your autorouter login. The route length goes into the fuel plan, the route into item 15 and the weather along it into the forecast.</p></div>
+  <p class="sum">VFR: the shortest way around restricted, danger and prohibited areas, control zones, ATZ and TMA/CTA of class A to D whose lower limit is below the cruise altitude, 1.5 NM clear, from openAIP through the data proxy. Airspace around the departure and destination is not avoided: follow the published VFR routes and ATC. IFR: type your route into the route field; until then the direct line is used. The route length goes into the fuel plan, the route into item 15 and the weather along it into the forecast.</p></div>
 </div></section>
 
 <section id="weather" class="band sec"><div class="wrap">
@@ -337,11 +337,11 @@ body.scr:not(.lgb):not(.set):not(.acc):not(.locked):not(.modal) .topfab{opacity:
 </div></section>
 
 <section id="notams" class="band sec"><div class="wrap">
- <div class="sh"><span class="big" id="bN">N</span><div><h2>NOTAMs</h2><p>NOTAMs for departure, destination, alternate and the en-route FIRs are loaded from autorouter (Eurocontrol EAD) with your login from Settings, otherwise from the FAA. They are sorted by the aerodrome in field A) and key words are highlighted. NOTAMs not valid at flight time and en-route NOTAMs outside the route corridor are set aside; every other NOTAM goes into the briefing unless you hide it.</p></div></div>
+ <div class="sh"><span class="big" id="bN">N</span><div><h2>NOTAMs</h2><p>NOTAMs for departure, destination, alternate and the en-route FIRs are loaded by themselves from the FAA NOTAM API through your data proxy, again when the aerodromes change. They are sorted by the aerodrome in field A) and key words are highlighted. NOTAMs not valid at flight time and en-route NOTAMs outside the route corridor are set aside; every other NOTAM goes into the briefing unless you hide it.</p></div></div>
  <div class="g2">
   <div><div id="nList"></div><p class="sum" id="nEmpty"></p></div>
   <div style="display:grid;gap:16px;align-content:start">
-   <div class="card"><h3>Load NOTAMs</h3><div class="lbar"><button class="pri" id="nLoad">Load NOTAMs</button></div><label class="f"><span>En-route FIRs</span><input id="nfir" data-k="nfir" spellcheck="false" autocomplete="off"></label><p class="sum" id="nSrc"></p></div>
+   <div class="card"><h3>NOTAM source</h3><label class="f"><span>En-route FIRs</span><input id="nfir" data-k="nfir" spellcheck="false" autocomplete="off"></label><p class="sum" id="nSrc"></p></div>
    <div class="card"><h3>Checklist</h3><ul class="chk" id="chkN"></ul>
     <div class="links">Sources: <a href="https://aip.dfs.de" target="_blank" rel="noopener">DFS AIP</a><a href="https://www.ead.eurocontrol.int" target="_blank" rel="noopener">EAD Basic</a><a href="https://notams.aim.faa.gov/notamSearch/" target="_blank" rel="noopener">FAA NOTAM Search</a></div></div>
   </div>
@@ -361,7 +361,7 @@ body.scr:not(.lgb):not(.set):not(.acc):not(.locked):not(.modal) .topfab{opacity:
   <div class="card"><h3>Route and cruise</h3>
    <div class="fr"><label class="f"><span>Distance NM</span><input id="f_dist" data-k="f_dist" inputmode="decimal"><small class="sum" id="fDistSrc"></small></label><label class="f"><span>Wind component kt (− head)</span><input id="f_wind" data-k="f_wind" inputmode="numeric"><small class="sum" id="fWindSrc"></small></label></div>
    <div class="fr poh"><label class="f"><span>Power</span><select id="f_pwr" data-k="f_pwr"><option value="75">75 % best power</option><option value="65">65 % economy</option><option value="55">55 % economy</option></select></label></div>
-   <div class="fr own crt"><label class="f"><span>Power setting (autorouter cruise table)</span><select id="o_crName" data-k="o_crName"></select></label></div><div class="fr own crm"><label class="f"><span>TAS kt</span><input id="f_tas" data-k="f_tas" inputmode="numeric"></label><label class="f"><span>Fuel flow L/h</span><input id="f_burn" data-k="f_burn" inputmode="decimal"></label></div>
+   <div class="fr own"><label class="f"><span>TAS kt</span><input id="f_tas" data-k="f_tas" inputmode="numeric"></label><label class="f"><span>Fuel flow L/h</span><input id="f_burn" data-k="f_burn" inputmode="decimal"></label></div>
    <div class="fr"><label class="f"><span>Taxi L</span><input id="f_taxi" data-k="f_taxi" inputmode="decimal"></label><label class="f"><span>Climb allowance L</span><input id="f_climb" data-k="f_climb" inputmode="decimal"></label></div>
    <div class="fr"><label class="f"><span>Destination to alternate NM</span><input id="f_altd" data-k="f_altd" inputmode="decimal"><small class="sum" id="fAltdSrc"></small></label><label class="f"><span>Extra min</span><input id="f_extra" data-k="f_extra" inputmode="numeric"></label></div>
    <div class="fr"><label class="f"><span>Fuel on board L</span><input id="f_fob" data-k="f_fob" inputmode="decimal"></label><label class="f poh"><span>Wheel fairings</span><select id="f_fair" data-k="f_fair"><option value="on">Fitted</option><option value="off">Removed (−3 KTAS)</option></select></label></div>
@@ -378,7 +378,7 @@ body.scr:not(.lgb):not(.set):not(.acc):not(.locked):not(.modal) .topfab{opacity:
  <div class="grid" style="margin-top:16px">
   <div class="card"><h3>Airworthiness and equipment</h3><ul class="chk" id="chkA"></ul></div>
   <div class="card" id="aidCard"><h3>Aircraft Info Desk</h3><div id="aidBox"></div></div>
-  <div class="card own"><h3>Aircraft data</h3><p class="sum">From the weighing report and flight manual of your aircraft, or from your autorouter account (loaded each time you open the briefing): registration, ICAO type, equipment, PBN and item 18/19 entries, masses, arms, CG envelope, fuel, cruise table and takeoff/landing distances.</p><p class="sum" id="arAcNote"></p><div class="fr" id="acFields"></div>
+  <div class="card own"><h3>Aircraft data</h3><p class="sum">From the weighing report and flight manual of your aircraft: registration, ICAO type, equipment, PBN and item 18/19 entries, masses, arms, CG envelope, fuel and takeoff/landing distances.</p><div class="fr" id="acFields"></div>
    <label class="f"><span>CG limits (arm m, mass kg; separate points with ;)</span><input id="o_env" data-k="o_env"></label></div>
  </div>
 </div></section>
@@ -395,9 +395,8 @@ body.scr:not(.lgb):not(.set):not(.acc):not(.locked):not(.modal) .topfab{opacity:
    <p class="sum">Route (item 15): set at the top of the page.</p>
    <p class="sum" id="fplNeedTxt"></p>
    <pre id="fplPre"></pre>
-   <div class="lbar"><button id="fplVal">Validate</button><button class="pri" id="fplFile">File with autorouter</button><button id="fplStat" hidden>Status</button><button id="fplCan" hidden>Cancel flight plan</button><button id="fplCopy">Copy flight plan</button></div>
-   <p class="sum" id="fplMsg"></p>
-   <p class="sum">Filing is free with an autorouter account (API access on request). Without it, copy the flight plan and file it yourself, for example with DFS AIS homebriefing or with your briefing office (AIS/ARO).</p></div>
+   <div class="lbar"><button class="pri" id="fplCopy">Copy flight plan</button></div>
+   <p class="sum">Copy the flight plan and file it yourself, for example with DFS AIS homebriefing or with your briefing office (AIS/ARO).</p></div>
  </div>
  <div class="g2" style="margin-bottom:16px">
   <div class="card"><h3>Alternative course of action</h3><textarea id="acoa" data-k="acoa" rows="6" placeholder="What you will do if the flight cannot be completed as planned"></textarea><p class="sum">Required by SERA.2010(b) and ICAO Annex 2, 2.3.2. Generated from the flight and updated whenever you change it; once you edit the text it stays as you wrote it. <button id="acoaAuto" hidden>Use generated text again</button></p></div>
@@ -532,18 +531,16 @@ body.scr:not(.lgb):not(.set):not(.acc):not(.locked):not(.modal) .topfab{opacity:
   <div class="card"><h3>Saved</h3><p id="setInfo" class="sum"></p><p><a href="#route" class="lbtn">Back to flight</a> <button id="setReset">Restore defaults</button></p></div>
   <div class="card wide"><h3>Live data</h3>
    <label class="f"><span>Data proxy URL</span><input data-c="proxy" id="c_proxy" inputmode="url" spellcheck="false" autocomplete="off" placeholder="https://wnpfa-proxy.example.workers.dev"></label>
-   <div class="fr"><label class="f"><span>autorouter e-mail</span><input data-c="arUser" id="c_arUser" type="email" placeholder="optional" autocomplete="username" spellcheck="false"></label>
-   <label class="f"><span>autorouter password</span><input data-c="arPass" id="c_arPass" type="password" autocomplete="current-password"></label></div>
    <div class="fr"><label class="f"><span>FAA NOTAM API client ID</span><input data-c="faaId" id="c_faaId" placeholder="optional" autocomplete="off" spellcheck="false"></label>
    <label class="f"><span>FAA NOTAM API client secret</span><input data-c="faaSecret" id="c_faaSecret" type="password" placeholder="optional" autocomplete="off" spellcheck="false"></label></div>
    <div class="fr"><label class="f"><span>AID server address</span><input data-c="aidUrl" id="c_aidUrl" inputmode="url" spellcheck="false" autocomplete="off" placeholder="https://server/yoursystem"></label>
    <label class="f"><span>AID API key</span><input data-c="aidKey" id="c_aidKey" type="password" placeholder="optional" autocomplete="off" spellcheck="false"></label>
    <label class="f"><span>Your AID customer number</span><input data-c="aidCust" id="c_aidCust" inputmode="numeric" placeholder="for the logbook import" autocomplete="off" spellcheck="false"></label></div>
    <div class="fr"><label class="f"><span>En-route corridor NM</span><input data-s="corr" id="s_corr" inputmode="numeric"></label></div>
-   <p class="sum">NOTAMs come from autorouter (Eurocontrol EAD) with your autorouter login; otherwise from the FAA NOTAM API with your own client ID and secret (free, register at api.faa.gov), which also carries NOTAMs of airports outside the USA. Without either, the proxy's own FAA key is used if it has one. The login is stored only in this browser, is never part of a share link and is sent only to your proxy. It is also used to file flight plans with autorouter. Setup: worker/README.md in the repository.</p>
+   <p class="sum">NOTAMs come from the FAA NOTAM API with your own client ID and secret (free, register at api.faa.gov), which also carries NOTAMs of airports outside the USA. Without either, the proxy's own FAA key is used if it has one. The keys are saved encrypted in your account, are never part of a share link and are sent only to your proxy. Setup: worker/README.md in the repository.</p>
    <p class="sum"><b>Aircraft Info Desk (AID):</b> with your club's AID server address and a public API key, the briefing shows each aircraft's status (airworthy, grounded, maintenance due), the hours left to the next check and the open defects from the fault book. Ask your AID administrator or info@aircraft-info.de for a key. The key is saved encrypted in your account and sent only to your proxy, which asks AID at most every 10 minutes.</p>
-   <p class="sum">VFR route finding uses airspace data from <b>openAIP</b>, which the data proxy loads with its own key for every account; the airspace map comes the same way. Without the data proxy the VFR route is the direct line. IFR routes come from the autorouter router with your autorouter login and the aircraft chosen at the top (an autorouter aircraft, otherwise autorouter's built-in one).</p>
-   <p><button id="connTest">Test proxy</button> <button id="connForget">Forget login</button> <span class="sum" id="connMsg"></span></p></div>
+   <p class="sum">VFR route finding uses airspace data from <b>openAIP</b>, which the data proxy loads with its own key for every account; the airspace map comes the same way. Without the data proxy the VFR route is the direct line. IFR routes: type them into the route field at the top.</p>
+   <p><button id="connTest">Test proxy</button> <span class="sum" id="connMsg"></span></p></div>
  </div>
 </div></section>
 
@@ -598,9 +595,9 @@ const DEF=()=>({rules:'VFR',ac:'delpa',dep:'EDDS',dst:'EDNY',alt:'EDTY',etd:'202
  m_alt:'METAR EDTY 090950Z 25010KT 9999 SCT040 05/00 Q1015',t_alt:'',
  iDepDH:200,iDepV:550,iDstT:'3d',iDstDH:200,iDstV:550,iAltT:'2d',iAltDH:450,iAltV:1500,
  notams:'A0487/26 NOTAMN\nQ) EDGG/QMXLC/IV/M/A/000/999/4841N00913E005\nA) EDDS B) 2612050600 C) 2612202000\nE) TWY B BTN TWY B3 AND B5 CLSD DUE TO WIP.\n\nA0512/26 NOTAMN\nQ) EDMM/QIGAS/I/BO/A/000/999/4740N00932E005\nA) EDNY B) 2612080700 C) 2612121600\nE) ILS RWY 24 GP U/S. LOC AVBL.\n\nB1203/26 NOTAMN\nQ) EDMM/QOBCE/IV/M/A/000/015/4739N00930E001\nA) EDNY B) 2612010000 C) 2612312359\nE) OBST CRANE ERECTED 4739.12N 00929.80E, 350FT AGL, 1720FT AMSL, LGT.\n\nC0981/26 NOTAMN\nQ) EDGG/QRRCA/IV/BO/W/000/055/4831N00932E010\nA) EDGG B) 2612090800 C) 2612091600\nE) ED-R 132 ACT.\nF) GND G) 5500FT AMSL',
- nhide:{'A0487/26':true},nsrc:{src:'sample'},nfir:'',aloft:null,fpl_ar:null,wxsrc:null,atis:null,
+ nhide:{'A0487/26':true},nsrc:{src:'sample'},nfir:'',aloft:null,wxsrc:null,atis:null,
  pic:'',pob:1,fpl_st:'none',fpl_lvl:'VFR',fpl_id:'',fpl_type:'',fpl_eq:'',fpl_route:'',
- acoa:'',enr:'',rwx_model:'auto',swc_lvl:'mid',mapWx:'',route:null,route_dec:null,rwx:null,sig:null,
+ acoa:'',enr:'',rwx_model:'auto',swc_lvl:'mid',mapWx:'',route:null,rwx:null,sig:null,
  p_dep_elev:1276,p_dep_rwy:'25',p_dep_hdg:252,p_dep_len:3345,p_dep_surf:'asph',p_dep_slope:0,p_dep_oat:'',p_dep_qnh:'',p_dep_poh:'',p_dep_flaps:'',p_dep_man:false,
  p_dst_elev:1367,p_dst_rwy:'24',p_dst_hdg:240,p_dst_len:2150,p_dst_surf:'asph',p_dst_slope:0,p_dst_oat:'',p_dst_qnh:'',p_dst_poh:'',p_dst_man:false,
  f_dist:62,f_wind:-10,f_pa:4500,f_pwr:'65',f_tas:110,f_burn:36,f_taxi:4,f_climb:8,f_altd:0,f_extra:0,f_fob:150,f_fair:'on',
@@ -854,10 +851,10 @@ function splitN(txt){
 const NCAT=[['dep','Departure'],['dst','Destination'],['alt','Alternate'],['enr','En route']];
 function catN(n,dep,dst,alt){const a=(n.ad||'').toUpperCase();if(a){for(const [k,v] of [['dep',dep],['dst',dst],['alt',alt]])if(a===(v||'').trim().toUpperCase())return k}return'enr'}
 const nGroups=(list,S)=>NCAT.map(([k,l])=>({k,l,ic:k=='enr'?'':(S[k]||'').trim().toUpperCase(),ns:list.filter(n=>catN(n,S.dep,S.dst,S.alt)===k)}));
-/* ---------- Live data: data proxy (aviationweather.gov, autorouter, FAA) and Open-Meteo ---------- */
-const CKEY='wnpfa-conn';let CONN={proxy:'',arUser:'',arPass:'',arToken:'',arExp:0,faaId:'',faaSecret:'',aidUrl:'',aidKey:'',aidCust:''};
+/* ---------- Live data: data proxy (aviationweather.gov, FAA) and Open-Meteo ---------- */
+const CKEY='wnpfa-conn';let CONN={proxy:'',faaId:'',faaSecret:'',aidUrl:'',aidKey:'',aidCust:''};
 try{const c=JSON.parse(localStorage.getItem(CKEY)||'null');if(c&&typeof c=='object')CONN=Object.assign(CONN,c)}catch(e){}
-delete CONN.windyKey;delete CONN.windyModel;
+delete CONN.windyKey;delete CONN.windyModel;['arUser','arPass','arToken','arExp'].forEach(k=>{delete CONN[k]});
 const saveC=(sync=true)=>{try{localStorage.setItem(CKEY,JSON.stringify(CONN))}catch(e){}if(sync)markLocal('conn')};
 const FIRS={ED:['EDGG','EDMM','EDWW'],ET:['EDGG','EDMM','EDWW'],LS:['LSAS'],LO:['LOVV'],LK:['LKAA'],EP:['EPWW'],EH:['EHAA'],EB:['EBBU'],EL:['EBBU'],LF:['LFFF','LFEE','LFMM','LFRR','LFBB'],LI:['LIMM','LIRR','LIBB'],EK:['EKDK'],LJ:['LJLA'],LH:['LHCC'],LZ:['LZBB'],EG:['EGTT','EGPX'],EI:['EISN'],ES:['ESAA'],EN:['ENOR'],EF:['EFIN'],LD:['LDZO'],LE:['LECM','LECB']};
 /* FIRs for en-route NOTAMs: typed list, else from the countries of departure, destination and alternate */
@@ -904,12 +901,12 @@ function applyNotams(j,locs){const ns=(j.notams||[]).filter(n=>n&&n.txt);
  S.nsrc={src:j.source||'proxy',at:Date.now(),n:ns.length,locs,warn:j.warning||'',key:wxKey()+'|'+(S.nfir||'')};save();render()}
 async function loadNotams(){$('nSrc').textContent='Loading NOTAMs…';
  const locs=[...new Set([...[S.dep,S.dst,S.alt].map(x=>(x||'').toUpperCase()).filter(x=>/^[A-Z0-9]{4}$/.test(x)),...firList(S)])];
- const body={locations:locs};if(CONN.arUser&&CONN.arPass)body.autorouter={user:CONN.arUser,pass:CONN.arPass,token:CONN.arExp>Date.now()?CONN.arToken:''};if(CONN.faaId&&CONN.faaSecret)body.faa={id:CONN.faaId,secret:CONN.faaSecret};
- try{const j=await px('/notams',body);if(j.token){CONN.arToken=j.token;CONN.arExp=Date.now()+(j.expires_in||3600)*1000-120000;saveC(false)}applyNotams(j,locs)}
+ const body={locations:locs};if(CONN.faaId&&CONN.faaSecret)body.faa={id:CONN.faaId,secret:CONN.faaSecret};
+ try{const j=await px('/notams',body);applyNotams(j,locs)}
  catch(e){$('nSrc').textContent='NOTAMs not loaded: '+String(e.message).replace(/\.+$/,'')+'.'}}
-function nSrcTxt(){const n=S.nsrc||{};if(n.src=='sample'||!n.at)return'Sample NOTAMs. Load NOTAMs for this flight.';
+function nSrcTxt(){const n=S.nsrc||{};if(n.src=='sample'||!n.at)return'Sample NOTAMs. '+(proxyUrl()?'The NOTAMs for this flight load by themselves once departure and destination have ICAO codes.':'Enter your data proxy under Settings → Live data: the NOTAMs for this flight then load by themselves.');
  const now=[S.dep,S.dst,S.alt].map(x=>(x||'').toUpperCase()).filter(Boolean),stale=now.some(x=>!(n.locs||[]).includes(x));
- return(n.src=='autorouter'?'autorouter (Eurocontrol EAD)':n.src)+' · '+n.n+' NOTAMs for '+(n.locs||[]).join(' ')+' · loaded '+utz(new Date(n.at))+(n.warn?' · '+n.warn:'')+(stale?' · Aerodromes changed: load again.':'')}
+ return n.src+' · '+n.n+' NOTAMs for '+(n.locs||[]).join(' ')+' · loaded '+utz(new Date(n.at))+(n.warn?' · '+n.warn:'')+(stale?' · Aerodromes changed: loading again…':'')}
 /* winds aloft from Open-Meteo (CORS-enabled, no key) */
 const PLV=[1000,925,850,700,600,500],MODELS=[['icon_d2','ICON-D2'],['icon_eu','ICON-EU'],['ecmwf_ifs025','ECMWF'],['gfs_seamless','GFS']];
 const paHpa=ft=>1013.25*Math.pow(1-6.8756e-6*ft,5.2559),hpaFt=p=>(1-Math.pow(p/1013.25,1/5.2559))/6.8756e-6;
@@ -937,7 +934,6 @@ function autoRun(){const now=Date.now(),fresh=(o,key,age)=>o&&o.at&&o.key===key&
  const ap=wxKey(),icao=['dep','dst'].every(k=>/^[A-Z0-9]{4}$/.test(String(S[k]||'').toUpperCase()));
  if(proxyUrl()&&icao){if(!fresh(S.wxsrc,ap,20*6e4)&&!tried('wx',ap))loadWx();const nk=ap+'|'+(S.nfir||'');if(!fresh(S.nsrc&&S.nsrc.at?{at:S.nsrc.at,key:S.nsrc.key}:null,nk,60*6e4)&&!tried('n',nk))loadNotams()}
  const ak=aloftKey();if(apPt('dep')&&apPt('dst')&&etdD()&&!fresh(S.aloft,ak,60*6e4)&&!tried('al',ak))loadAloft();
- if(userRouteTxt()&&arCan()){const dk=decKey();if(!(S.route_dec&&S.route_dec.key===dk)&&!tried('dec',dk))decodeRoute()}
  const rk=routeKey();if(apPt('dep')&&apPt('dst')&&!userRouteTxt()&&!(S.route&&S.route.key===rk)&&!tried('rt',rk))findRoute();
  const R=routeCur(),wk=rwxKey();if(R&&!R.pending&&etdD()&&!fresh(S.rwx,wk,60*6e4)&&!tried('rw',wk))loadRouteWx();
  if(proxyUrl()&&R&&!R.pending){const sk=routeSig(R);if(!fresh(S.sig,sk,30*6e4)&&!tried('sg',sk))loadSig()}}
@@ -958,9 +954,9 @@ function aloftHtml(al){if(!al||!al.pts)return'<p class="sum">No model forecast l
  return'<div style="overflow-x:auto"><table class="aloft"><thead><tr><th></th>'+MS.map(m=>'<th>'+modelName(m[0])+'</th>').join('')+'<th>0 °C level</th></tr></thead><tbody>'+al.pts.map(p=>{const fz=MS.map(m=>p.m[m[0]]&&p.m[m[0]].fz).find(v=>v!=null);
   return'<tr><th>'+esc(p.n)+'<br><span class="sum">'+utz(new Date(p.t))+'</span></th>'+MS.map(m=>'<td class="nu">'+wTxt(p.m[m[0]])+'</td>').join('')+'<td class="nu">'+(fz!=null?fm(Math.round(fz*3.28084/100)*100)+' ft':'–')+'</td></tr>'}).join('')+'</tbody></table></div>'+
   '<p class="sum">'+al.lvl+' hPa ≈ '+fm(Math.round(hpaFt(al.lvl)/100)*100)+' ft pressure altitude, nearest to '+fm(al.ft)+' ft cruise. Track '+String(Math.round(al.track)%360).padStart(3,'0')+'° true.'+(W2?' Mean wind component '+(W2.comp<0?'':'+')+fm(W2.comp)+' kt ('+W2.models.join(', ')+'), used in the fuel plan.':'')+' Loaded '+utz(new Date(al.at))+'.'+(al.err?' '+esc(al.err)+'.':'')+(al.key&&al.key!==aloftKey()?' Route, ETD or cruise altitude changed: loading again.':'')+'</p>'}
-/* ---------- Route: direct, VFR around controlled and restricted airspace (openAIP), IFR from the autorouter router ---------- */
+/* ---------- Route: direct, VFR around controlled and restricted airspace (openAIP), IFR as typed by the pilot ---------- */
 const rMode=()=>S.rules=='IFR'?'ifr':'vfr';
-const RLAB={direct:'Direct',vfr:'VFR route',ifr:'IFR route (autorouter)'};
+const RLAB={direct:'Direct',vfr:'VFR route',ifr:'IFR route'};
 const cruiseFt=()=>num(S.f_pa)||4500;
 const routeKey=()=>{const m=rMode();return[S.dep,S.dst,m,m=='vfr'?Math.round(cruiseFt()/500)*500+'|'+(proxyUrl()?'oa':''):'',m=='ifr'?String(S.alt||'')+'|'+String(S.etd||'').slice(0,10):''].join('|').toUpperCase()};
 const legDist=pts=>pts.slice(1).reduce((a,p,i)=>a+gcNM(pts[i],p),0);
@@ -989,23 +985,10 @@ function parseRoute(txt,a,b){const toks=String(txt||'').toUpperCase().split(/\s+
   if(!p&&/^[A-Z0-9]{1,5}$/.test(t)){if(!NAV){need=true;unk.push(t);return}const n=navNear(t,prev,b);if(n)p={n:t,lat:n.lat,lon:n.lon,kind:'nav',name:n.type=='FIX'?'fix, position from the 2017 list: check it':n.name+' '+n.type+(n.f?' '+n.f:'')}}
   if(p){pts.push(p);prev=p}else unk.push(t)});
  return{pts,unk,aw,need}}
-/* your route read by autorouter with the current AIRAC navdata: every fix, navaid and airway point with its position */
-const decKey=()=>['dec',userRouteTxt(),S.dep,S.dst].join('|').toUpperCase();
-const arCan=()=>!!(proxyUrl()&&CONN.arUser&&CONN.arPass);
-async function decodeRoute(){const key=decKey(),t=userRouteTxt();if(!t||!arCan()||RT.dec===key)return;const dep=String(S.dep||'').toUpperCase(),dst=String(S.dst||'').toUpperCase();
- if(!/^[A-Z]{4}$/.test(dep)||!/^[A-Z]{4}$/.test(dst))return;RT.dec=key;
- try{const auth={user:CONN.arUser,pass:CONN.arPass,token:CONN.arExp>Date.now()?CONN.arToken:''};
-  const j=await px('/route',{autorouter:auth,action:'decode',fpl:fplFlat(fuel()),aircraftid:isAr()?+S.ac.slice(3):0});
-  if(j.token){CONN.arToken=j.token;CONN.arExp=Date.now()+(j.expires_in||3600)*1000-120000;saveC(false)}
-  if(decKey()!==key)return;S.route_dec={key,at:Date.now(),pts:(j.pts||[]).map(p=>({n:p.icao||p.name,lat:p.lat,lon:p.lon,via:p.via||''})),err:''}}
- catch(e){if(decKey()===key)S.route_dec={key,at:Date.now(),pts:[],err:String(e.message||e).slice(0,200)}}
- finally{if(RT.dec===key)RT.dec='';save();render()}}
-function userRoute(a,b){const t=userRouteTxt();if(!t)return null;const D=S.route_dec;
- if(D&&D.key===decKey()&&D.pts&&D.pts.length>1){const pts=D.pts.map(p=>Object.assign({},p));pts[0]=Object.assign(pts[0],{n:String(S.dep).toUpperCase(),lat:a.lat,lon:a.lon});pts[pts.length-1]=Object.assign(pts[pts.length-1],{n:String(S.dst).toUpperCase(),lat:b.lat,lon:b.lon});
-  return{mode:rMode(),user:true,ar:true,key:'user|'+t,pts,dist:legDist(pts),item15:t,unk:[],aw:[]}}
+function userRoute(a,b){const t=userRouteTxt();if(!t)return null;
  const P=parseRoute(t,a,b);if(P.need)navLoad();
  const pts=[{n:String(S.dep).toUpperCase(),lat:a.lat,lon:a.lon}].concat(P.pts.map(p=>({n:p.n,lat:p.lat,lon:p.lon,name:p.name})),[{n:String(S.dst).toUpperCase(),lat:b.lat,lon:b.lon}]);
- return{mode:rMode(),user:true,key:'user|'+t,pts,dist:legDist(pts),item15:t,unk:P.need&&NAVST!='failed'?[]:P.unk,aw:P.aw,loading:P.need&&NAVST!='failed',decoding:RT.dec===decKey(),decErr:D&&D.key===decKey()?D.err:''}}
+ return{mode:rMode(),user:true,key:'user|'+t,pts,dist:legDist(pts),item15:t,unk:P.need&&NAVST!='failed'?[]:P.unk,aw:P.aw,loading:P.need&&NAVST!='failed'}}
 function routeCur(){const a=apPt('dep'),b=apPt('dst');if(!a||!b)return null;const m=rMode(),R=S.route;
  const U=userRoute(a,b);if(U)return U;
  if(R&&R.key===routeKey()&&Array.isArray(R.pts)&&R.pts.length>1)return R;
@@ -1052,12 +1035,13 @@ function vfrPath(a,b,as,ft,gnd,buf){buf=buf||1.5;const lat0=(a.lat+b.lat)/2,lon0
  if(!isFinite(dist[1]))return{ok:false,avoided:obs.map(o=>o.name),skipped};
  const path=[];for(let v=1;v>=0;v=prev[v])path.unshift(v);
  return{ok:true,pts:path.slice(1,-1).map(i=>P.b(N[i][0],N[i][1])),avoided:obs.map(o=>o.name),skipped}}
-const RT={busy:'',stop:false,dec:''};
+const RT={busy:'',stop:false};
 async function findRoute(force){const key=routeKey(),m=rMode(),a=apPt('dep'),b=apPt('dst');if(!a||!b||RT.busy===key)return;
  if(!force&&S.route&&S.route.key===key)return;const dep=String(S.dep).toUpperCase(),dst=String(S.dst).toUpperCase(),end=[{n:dep,lat:a.lat,lon:a.lon},{n:dst,lat:b.lat,lon:b.lon}];
  const done=R=>{if(routeKey()!==key)return;R.key=key;R.at=Date.now();R.mode=m;R.dist=legDist(R.pts);S.route=R;S.f_dist_man=false;save();render()};
  if(m=='direct'){done({pts:end,note:''});return}
- RT.busy=key;$('rtSrc').textContent=m=='ifr'?'Asking the autorouter router…':'Finding a VFR route…';
+ if(m=='ifr'){done({pts:end,note:'IFR: type your route into the route field (item 15), e.g. from your IFR planning tool; until then the direct line is used'});return}
+ RT.busy=key;$('rtSrc').textContent='Finding a VFR route…';
  try{
   if(m=='vfr'){if(!proxyUrl()){done({pts:end,note:'Direct line: enter the data proxy under Settings → Live data to route around controlled and restricted airspace.'});return}
    const pad=.6,bbox=[Math.min(a.lon,b.lon)-pad,Math.min(a.lat,b.lat)-pad*.7,Math.max(a.lon,b.lon)+pad,Math.max(a.lat,b.lat)+pad*.7];
@@ -1067,22 +1051,7 @@ async function findRoute(force){const key=routeKey(),m=rMode(),a=apPt('dep'),b=a
    const pts=[end[0]].concat(r.pts.map((p,i)=>({n:'WP'+(i+1),lat:p.lat,lon:p.lon})),[end[1]]);
    const asv=(j.airspaces||[]).filter(x=>asAvoid(x,cruiseFt(),gnd)&&x.poly&&x.poly.length>2&&r.avoided.includes(x.name)).slice(0,60).map(x=>({n:x.name,t:x.type,c:x.cls,lo:x.lo,hi:x.hi,p:thinLL(x.poly)}));
    done({pts,as:asv,avoided:r.avoided.length,skipped:r.skipped,note:r.pts.length?'Around '+r.avoided.length+' airspaces at '+fm(cruiseFt())+' ft (openAIP)'+(r.skipped.length?'; not avoided because departure or destination lies in them: '+r.skipped.slice(0,4).join(', '):''):'Direct line is clear of the airspaces at '+fm(cruiseFt())+' ft (openAIP)'+(r.skipped.length?'; departure or destination lie in: '+r.skipped.slice(0,4).join(', '):'')});return}
-  /* IFR: start, poll the long-poll channel, keep the best solution (no VFR legs first, then the shortest) */
-  if(!(CONN.arUser&&CONN.arPass))throw new Error('enter your autorouter login under Settings → Live data for IFR routes');
-  if(!/^[A-Z]{4}$/.test(dep)||!/^[A-Z]{4}$/.test(dst))throw new Error('IFR routing needs ICAO codes for departure and destination');
-  const fl=Math.round(cruiseFt()/100),d=etdD(),auth=()=>({user:CONN.arUser,pass:CONN.arPass,token:CONN.arExp>Date.now()?CONN.arToken:''});
-  const call=async b2=>{const j=await px('/route',Object.assign({autorouter:auth()},b2));if(j.token){CONN.arToken=j.token;CONN.arExp=Date.now()+(j.expires_in||3600)*1000-120000;saveC(false)}return j};
-  const s=await call({action:'start',departure:dep,destination:dst,alternate:/^[A-Z]{4}$/.test(String(S.alt||'').toUpperCase())?String(S.alt).toUpperCase():'',departuretime:d?Math.round(+d/1000):0,minlevel:Math.max(30,fl-20),maxlevel:Math.max(fl+20,50),aircraftid:isAr()?+S.ac.slice(3):0});
-  let best=null,fin=false,err='',last='';const t0=Date.now();
-  while(!fin&&Date.now()-t0<6*6e4&&routeKey()===key){const j=await call({action:'poll',id:s.id});
-   (j.msgs||[]).forEach(x=>{if(x.error)err=x.error;if(x.cmd=='log'&&x.text)last=x.text;if(x.cmd=='autoroute'&&/stopping|quit|terminate/.test(x.status))fin=true;
-    if(x.cmd=='solution'&&x.pts&&x.pts.length>1){const vfrLegs=x.pts.slice(0,-1).some(p=>p.rules=='vfr');x.score=(vfrLegs?1e4:0)+x.dist;if(!best||x.score<best.score)best=x}});
-   if(err)break;$('rtSrc').textContent='autorouter is routing… '+(best?'best so far '+fm(Math.round(best.dist))+' NM':'')+(last?' · '+last:'');await new Promise(r=>setTimeout(r,1200))}
-  call({action:'close',id:s.id}).catch(()=>{});
-  if(!best)throw new Error(err||'autorouter found no route'+(last?': '+last:''));
-  const m15=best.fpl.replace(/\s+/g,' ').match(/-([NKM]\d{3,4})(VFR|[AFSM]\d{3,4})\s+(.*?)\s+-[A-Z]{4}\d{4}/);
-  const pts=best.pts.map(p=>({n:p.icao||p.name,lat:p.lat,lon:p.lon,via:p.via,rules:p.rules}));pts[0].n=dep;pts[pts.length-1].n=dst;
-  done({pts,item15:m15?m15[3]:'',lvl15:m15?m15[2]:'',fpl:best.fpl,note:'autorouter: IFPS-validated route, '+fm(Math.round(best.dist))+' NM'+(best.maxalt?', up to '+(best.maxmode=='std'?'FL'+String(Math.round(best.maxalt/100)).padStart(3,'0'):fm(best.maxalt)+' ft'):'')})}
+  }
  catch(e){if(routeKey()===key){S.route={key,at:Date.now(),mode:m,pts:end,dist:gcNM(a,b),err:String(e.message||e).replace(/\.+$/,''),note:''};save();render()}}
  finally{if(RT.busy===key)RT.busy=''}}
 function routeHtml(R,F){if(!R)return'<p class="sum">Departure and destination with known positions are needed for the route.</p>';
@@ -1090,7 +1059,7 @@ function routeHtml(R,F){if(!R)return'<p class="sum">Departure and destination wi
  const rows=L.map(l=>{const min=l.d/Math.max(30,F.gs)*60;if(t!=null)t+=min*6e4;return'<tr><td>'+esc(l.to.n)+(l.to.via?' <span class="sum">'+esc(l.to.via)+'</span>':'')+(l.to.name?' <span class="sum">'+esc(l.to.name)+'</span>':'')+'</td><td class="nu">'+fplCoord(l.to.lat,l.to.lon)+'</td><td class="n">'+String(Math.round(l.trk)%360||360).padStart(3,'0')+'°</td><td class="n">'+fm(l.d,1)+'</td><td class="n">'+fm(l.c1,1)+'</td><td class="n">'+hm(min)+'</td><td class="n">'+(t!=null?utz(new Date(t)):'–')+'</td></tr>'}).join('');
  return'<div class="scroll"><table class="t"><thead><tr><th>To</th><th>Position</th><th class="n">Track °T</th><th class="n">NM</th><th class="n">Total</th><th class="n">Time</th><th class="n">ETO</th></tr></thead><tbody><tr><td>'+esc(R.pts[0].n)+'</td><td class="nu">'+fplCoord(R.pts[0].lat,R.pts[0].lon)+'</td><td></td><td></td><td></td><td></td><td class="n">'+(d?utz(d):'–')+'</td></tr>'+rows+'</tbody></table></div>'+
   '<p class="sum">Item 15: <span class="nu">'+esc(routeItem15(R))+'</span>. Ground speed '+fm(F.gs)+' kt from the fuel plan.</p>'}
-function routeSrcTxt(R){if(!R)return'';if(R.user)return'Your route'+(R.ar?', points from autorouter (current AIRAC)':R.decoding?': autorouter is reading it …':'')+(R.decErr?' · autorouter: '+R.decErr:'')+(R.loading?': loading the navaid database …':'')+(R.unk&&R.unk.length?' · not found, left out: '+R.unk.join(', '):'')+(R.aw&&R.aw.length?' · airways flown as a straight line: '+R.aw.join(', '):'')+'. Clear the field or press Find route for the automatic route.';if(R.err)return RLAB[R.mode]+' not found: '+R.err+'. Direct line used.';if(R.pending)return RT.busy?'Finding the '+RLAB[R.mode]+'…':RLAB[R.mode]+': not found yet, direct line used.';
+function routeSrcTxt(R){if(!R)return'';if(R.user)return'Your route'+(R.loading?': loading the navaid database …':'')+(R.unk&&R.unk.length?' · not found, left out: '+R.unk.join(', '):'')+(R.aw&&R.aw.length?' · airways flown as a straight line: '+R.aw.join(', '):'')+'. Clear the field or press Find route for the automatic route.';if(R.err)return RLAB[R.mode]+' not found: '+R.err+'. Direct line used.';if(R.pending)return RT.busy?'Finding the '+RLAB[R.mode]+'…':RLAB[R.mode]+': not found yet, direct line used.';
  return(R.direct&&R.mode=='direct'?'Direct':RLAB[R.mode]||'Route')+' · '+fm(R.dist,1)+' NM in '+(R.pts.length-1)+' leg'+(R.pts.length>2?'s':'')+(R.note?' · '+R.note:'')}
 
 /* ---------- Weather along the route: Open-Meteo, the high-resolution model of each region, at the time over each point ---------- */
@@ -1218,61 +1187,8 @@ function windFor(k,F){const d=etdD(),T=d?+d+(k=='dst'?F.tripMin*6e4:0):null,met=
    taf.g.forEach(g=>{if(/TEMPO|PROB/.test(g.type)&&g.from<=T&&g.to>=T&&g.o.ws!=null){const gg=Math.max(g.o.gs||0,g.o.ws);if(gg>(w.gs||w.ws)){w.gs=gg;w.src+=', '+g.type+' up to '+gg+' kt'}}});return w}}
  const W=rwxCur();if(W){const p=k=='dst'?W.pts[W.pts.length-1]:W.pts[0],s=p.sfc;if(s.ws!=null&&s.wd!=null)return{ws:Math.round(s.ws),wd:Math.round(s.wd/10)*10||360,gs:s.gust!=null&&s.gust>=s.ws+10?Math.round(s.gust):null,src:'model '+rwmName(p.m)+' '+utz(new Date(p.t))}}
  return hasM?Object.assign({},met,{src:'METAR (observed away from the '+(k=='dep'?'ETD':'ETA')+')'}):null}
-/* ---------- Aircraft from autorouter: list, definition, mapping to the app's aircraft data ---------- */
-const ARAC_KEY='wnpfa_arac';
-let ARAC=(()=>{try{const j=JSON.parse(localStorage.getItem(ARAC_KEY)||'null');return j&&Array.isArray(j.rows)?j:{rows:[],at:0}}catch(e){return{rows:[],at:0}}})();
-const isAr=()=>/^ar:\d+$/.test(String(S.ac||''));
-const arReg=c=>{c=String(c||'').toUpperCase().replace(/[^A-Z0-9]/g,'');if(/^[DFGIMC][A-Z]{4}$/.test(c))return c[0]+'-'+c.slice(1);
- const m=c.match(/^(OE|HB|PH|OO|OY|SE|OH|EI|LN|SP|OK|OM|HA|YR|LX|EC|CS|SX|TF|ES|YL|LY|S5|9A|9H|LZ|ZS|VH|ZK)([A-Z0-9]{3,4})$/);return m?m[1]+'-'+m[2]:c};
-const r3=x=>Math.round(x*1000)/1000;
-/* everything the app can use from an autorouter aircraft definition (autorouter.aero/wiki/api/aircraft) */
-function arMap(d){d=d||{};const wb=d.wb||{},kgU=String(wb.massunitname||'lb').toLowerCase()=='kg'?1:0.45359237,
- mU={in:.0254,cm:.01,mm:.001,m:1}[String(wb.armunitname||'in').toLowerCase()]||.0254,kg=x=>+x*kgU,mm=x=>+x*mU;
- const st=(Array.isArray(wb.stations)?wb.stations:[]).filter(s=>s&&typeof s=='object'),fl=s=>String(s.flags||''),
-  armOf=s=>Array.isArray(s.arm)?mm((s.arm[s.arm.length-1]||{}).arm||0):mm(s.arm||0);
- const bem=st.find(s=>/fixed/.test(fl(s))),seats=st.filter(s=>/seating/.test(fl(s))),tanks=st.filter(s=>/avgas|jeta/.test(fl(s))),bags=st.filter(s=>!fl(s).trim());
- const jet=tanks.some(s=>/jeta/.test(fl(s)))||/turbo/.test(String(d.propulsion||'')),dd=jet?.8:.72,fu=String(d.fuelunit||'l').toLowerCase(),fpu=+d.fuelmass||0;
- let lpu=1,dens=dd;if(fu=='l'){if(fpu)dens=kg(fpu)}else if(fu=='usgal'){lpu=3.78541;if(fpu)dens=kg(fpu)/lpu}else if(fu=='impgal'){lpu=4.54609;if(fpu)dens=kg(fpu)/lpu}else if(fu=='kg')lpu=1/dens;else if(fu=='lb')lpu=0.45359237/dens;
- const envs=Array.isArray(wb.envelopes)&&wb.envelopes.length?wb.envelopes:[{name:'Normal',points:wb.envelope||[]}],
-  env=(envs.find(e=>/normal/i.test(e.name||''))||envs[0]).points||[];
- /* cruise: one table per power setting, the heaviest mass at ISA */
- const crv={};(Array.isArray(d.cruise)?d.cruise:[]).filter(c=>c&&!/hold/.test(String(c.flags||''))&&Array.isArray(c.points)).forEach(c=>{const n=String(c.name||'Cruise'),cur=crv[n];
-  if(cur&&(cur.m>(+c.mass||0)||Math.abs(+c.isaoffs||0)>Math.abs(cur.i)))return;
-  crv[n]={m:+c.mass||0,i:+c.isaoffs||0,p:c.points.filter(p=>isFinite(+p.pa)&&+p.tas>0).map(p=>[+p.pa,Math.round(+p.tas),Math.round(+p.ff*lpu*10)/10]).sort((a,b)=>a[0]-b[0])}});
- const crt={};Object.keys(crv).forEach(n=>{if(crv[n].p.length)crt[n]=crv[n].p});
- const dist=d.distances||{},dU=String(dist.unitname||'ft').toLowerCase()=='m'?1:.3048,at0=a=>{a=(Array.isArray(a)?a:[]).filter(p=>isFinite(+p.da)&&+p.obstdist>0).sort((x,y)=>x.da-y.da);
-  if(!a.length)return 0;if(a.length==1||a[0].da>=0)return+a[0].obstdist*dU;const j=a.findIndex(p=>p.da>=0);if(j<0)return+a[a.length-1].obstdist*dU;
-  const p=a[j-1],q=a[j];return(+p.obstdist+(0-p.da)/(q.da-p.da)*(q.obstdist-p.obstdist))*dU};
- const f=(k,t)=>{const v=String(d[k]||'').trim().toUpperCase();return v?t+'/'+v:''},j=a=>a.filter(Boolean).join(' ');
- const nd=+d.dinghies||0,i19=j([d.emergencyradio?'R/'+String(d.emergencyradio).toUpperCase():'',d.survival?'S/'+String(d.survival).toUpperCase():'',d.lifejackets?'J/'+String(d.lifejackets).toUpperCase():'',
-  nd?'D/'+p2(nd)+' '+String(Math.round(+d.dinghycapacity||0)).padStart(3,'0')+(d.dinghycover?' C':'')+(d.dinghycolor?' '+String(d.dinghycolor).toUpperCase():''):'',
-  d.colormarking?'A/'+String(d.colormarking).toUpperCase():'',d.remarks?'N/'+String(d.remarks).toUpperCase():'']);
- const capL=tanks.reduce((s,t)=>s+kg(+t.massmax||0),0)/dens;
- const o={o_reg:arReg(d.callsign),o_icao:String(d.icaotypename||'').toUpperCase().slice(0,4),o_type:[d.manufacturername,d.modelname].filter(Boolean).join(' '),
-  o_eq:(String(d.equipment||'').toUpperCase()+'/'+String(d.transponder||'').toUpperCase()).replace(/^\/$/,''),
-  o_i18a:j([f('sts','STS'),f('pbn','PBN'),f('nav','NAV'),f('com','COM'),f('dat','DAT'),f('sur','SUR')]),o_i18b:j([f('code','CODE'),f('opr','OPR'),f('per','PER'),d.rmk?'RMK/'+String(d.rmk).toUpperCase():'']),o_i19:i19,
-  o_cruise:Object.keys(crt).length?JSON.stringify(crt):'',o_crName:Object.keys(crt).find(n=>/normal/i.test(n))||Object.keys(crt)[0]||'',
-  o_maxfl:+d.defaultmaxfl||0,o_home:String(d.homebase||'').toUpperCase(),o_cont:isFinite(+d.contingencyfuel)?+d.contingencyfuel:null};
- if(bem){o.o_bew=Math.round(kg(+bem.massmax||0));o.o_bewArm=r3(armOf(bem))}
- if(seats[0])o.o_front=r3(armOf(seats[0]));if(seats[1])o.o_rear=r3(armOf(seats[1]));if(bags[0])o.o_bag=r3(armOf(bags[0]));
- if(tanks.length){o.o_fuelArm=r3(armOf(tanks[0]));o.o_cap=Math.round(capL);o.o_dens=Math.round(dens*1000)/1000}
- if(+wb.mtom)o.o_mtow=Math.round(kg(wb.mtom));if(+wb.mlm||+wb.mtom)o.o_mlw=Math.round(kg(+wb.mlm||wb.mtom));
- if(env.length>2)o.o_env=env.map(p=>r3(mm(p.arm))+','+Math.round(kg(p.mass))).join('; ');
- const to=at0(dist.takeoff),ld=at0(dist.landing);if(to)o.o_to=Math.round(to);if(ld)o.o_ld=Math.round(ld);if(+dist.vrotate)o.o_vr=Math.round(+dist.vrotate);
- Object.keys(o).forEach(k=>{if(o[k]==null||o[k]===''&&!/^o_i1|o_cruise|o_crName/.test(k))delete o[k]});return o}
-/* cruise TAS and fuel flow from the autorouter table at the cruise altitude */
-function crTab(){if(isPoh()||!S.o_cruise)return null;try{const t=JSON.parse(S.o_cruise);const n=t[S.o_crName]?S.o_crName:Object.keys(t)[0];return n&&t[n]&&t[n].length?{name:n,p:t[n]}:null}catch(e){return null}}
-function crAt(T,pa){const p=T.p;if(pa<=p[0][0])return{tas:p[0][1],ff:p[0][2],cl:pa<p[0][0]};const L=p[p.length-1];if(pa>=L[0])return{tas:L[1],ff:L[2],cl:pa>L[0]};
- const i=p.findIndex(q=>q[0]>=pa),a=p[i-1],b=p[i],t=(pa-a[0])/(b[0]-a[0]);return{tas:a[1]+t*(b[1]-a[1]),ff:a[2]+t*(b[2]-a[2]),cl:false}}
-async function arCall(path,b){if(!(CONN.arUser&&CONN.arPass))throw new Error('enter your autorouter login under Settings → Live data');
- const j=await px(path,Object.assign({autorouter:{user:CONN.arUser,pass:CONN.arPass,token:CONN.arExp>Date.now()?CONN.arToken:''}},b||{}));
- if(j.token){CONN.arToken=j.token;CONN.arExp=Date.now()+(j.expires_in||3600)*1000-120000;saveC(false)}return j}
-function acOpts(){const el=$('ac');if(!el)return;const rows=ARAC.rows||[],lab=r=>{const t=String(r.icaotypename||r.icaotype||('ar:'+r.id==S.ac?S.o_icao:'')||'').toUpperCase().slice(0,4);return arReg(r.callsign)+(t?' · '+t:'')};
- el.innerHTML=Object.keys(POHS).map(k=>'<option value="'+k+'">'+POHS[k].opt+'</option>').join('')+'<option value="own">Other aircraft (manual data)</option>'+
-  (rows.length?'<optgroup label="From autorouter">'+rows.map(r=>'<option value="ar:'+r.id+'">'+esc(lab(r))+'</option>').join('')+'</optgroup>':'')+
-  (isAr()&&!rows.some(r=>'ar:'+r.id==S.ac)?'<option value="'+esc(S.ac)+'">'+esc((S.o_reg||'autorouter aircraft')+(S.o_icao?' · '+S.o_icao:''))+'</option>':'');el.value=S.ac}
-function arAcAuto(force){const now=Date.now();if(TESTMODE&&!force||!proxyUrl()||!(CONN.arUser&&CONN.arPass)||locked()||now-(ARAC.tried||0)<6e4)return false;
- ARAC.tried=now;arAcList(true).then(ok=>{if(ok&&isAr())arAcPick(+S.ac.slice(3),true)});return true}
+function acOpts(){const el=$('ac');if(!el)return;
+ el.innerHTML=Object.keys(POHS).map(k=>'<option value="'+k+'">'+POHS[k].opt+'</option>').join('')+'<option value="own">Other aircraft (manual data)</option>';el.value=S.ac}
 /* ---------- Aircraft Info Desk (AID): status and open defects of the chosen aircraft ---------- */
 let AID={at:0,res:[],fnd:[],err:'',stale:'',tried:0,busy:false};
 const aidCan=()=>!!(proxyUrl()&&CONN.aidUrl&&CONN.aidKey);
@@ -1294,26 +1210,6 @@ function aidHtml(reg,tripMin){if(!(CONN.aidUrl&&CONN.aidKey))return'<p class="su
  const m=aidMsgs(reg,tripMin);
  return(m.length?li(m):'<p class="sum">'+(AID.busy?'Loading from Aircraft Info Desk…':AID.err?'':'Not loaded yet.')+'</p>')+
   '<p class="sum">'+(AID.at?'Updated '+utz(new Date(AID.at))+' UTC'+(AID.stale?' · AID not reachable now: '+esc(AID.stale.replace(/\.+$/,'')):''):'')+(AID.warn?' '+esc(AID.warn):'')+(AID.err?' AID: '+esc(AID.err.replace(/\.+$/,''))+'.':'')+(m.length&&!m.some(x=>/^Open defect/.test(x[1]))&&aidFor(reg)&&aidFor(reg).r?' No open defects.':'')+'</p>'}
-/* aircraft from autorouter that the logbook does not know yet go into the logbook's aircraft list (ICAO type from the definition) */
-async function arToLog(rows){LOG.aircraft=LOG.aircraft||[];const add=[];
- (rows||[]).forEach(r=>{const reg=arReg(r.callsign);if(regK(reg).length<3||LOG.aircraft.some(a=>regK(a.reg)==regK(reg))||add.some(x=>regK(x[0].reg)==regK(reg)))return;
-  const a={id:regId(),reg,type:'',cls:'SEP',mode:'SE',mfr:mfrOnly(r.manufacturer,r.model),rmk:'From autorouter'};LOG.aircraft.push(a);add.push([a,r.id])});
- if(!add.length)return 0;saveL();
- for(const [a,id] of add){try{const d=(await arCall('/aircraft',{action:'get',id})).aircraft||{};a.type=String(d.icaotypename||'').toUpperCase().slice(0,4);if(/turbo/.test(String(d.propulsion||'')))a.cls='MET'}catch(e){}}
- saveL();if(document.body.classList.contains('lgb'))renderLog();return add.length}
-async function arAcList(quiet){const el=$('acSrc');if(!quiet&&el)el.textContent='Loading your aircraft from autorouter…';
- try{const j=await arCall('/aircraft',{action:'list'});ARAC={rows:j.rows||[],at:Date.now(),tried:ARAC.tried};try{localStorage.setItem(ARAC_KEY,JSON.stringify(ARAC))}catch(e){}acOpts();arToLog(ARAC.rows).then(n=>{if(n&&$('acSrc'))$('acSrc').textContent+=' '+n+' added to your logbook aircraft.'}).catch(()=>{});
-  if(el)el.textContent=ARAC.rows.length?ARAC.rows.length+' aircraft from your autorouter account in the list.':'No aircraft stored in your autorouter account.';
-  if(isAr()&&!quiet)await arAcPick(+S.ac.slice(3),true);return true}
- catch(e){if(el)el.textContent='autorouter aircraft: '+e.message;return false}}
-async function arAcPick(id,keep){const el=$('acSrc');if(el)el.textContent='Loading the aircraft from autorouter…';
- try{const j=await arCall('/aircraft',{action:'get',id});const o=arMap(j.aircraft);
-  ['o_i18a','o_i18b','o_i19','o_cruise','o_crName','o_icao','o_eq','o_maxfl','o_home','o_cont','o_type'].forEach(k=>{delete S[k]});
-  Object.assign(S,o);S.ac='ar:'+id;S.o_arAt=Date.now();if(!keep){S.fpl_id='';S.fpl_type='';S.fpl_eq=''}save();sync();acOpts();render();
-  if(el)el.textContent=arAcTxt();if(!keep)notify('Aircraft loaded',S.o_reg+' · '+(S.o_type||S.o_icao||'')+' from autorouter')}
- catch(e){if(el)el.textContent='autorouter aircraft: '+e.message}}
-function arAcTxt(){if(!isAr())return CONN.arUser&&ARAC.rows.length?ARAC.rows.length+' aircraft from autorouter in the list.':'';const T=crTab();
- return 'From autorouter: '+[S.o_icao,S.o_eq,S.o_i18a].filter(Boolean).join(' · ')+(T?' · cruise table “'+T.name+'”':'')+(S.o_arAt?' · loaded '+new Date(S.o_arAt).toISOString().slice(0,16).replace('T',' ')+'Z':'')}
 
 /* ---------- Route map: OpenStreetMap tiles with the route, airspace and SIGMETs ---------- */
 const MT=256,mX=(lon,z)=>(lon+180)/360*MT*2**z,mY=(lat,z)=>{const s=Math.sin(Math.max(-85,Math.min(85,lat))*Math.PI/180);return(.5-Math.log((1+s)/(1-s))/(4*Math.PI))*MT*2**z};
@@ -1423,7 +1319,7 @@ const u8=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.cha
 async function deriveKey(pw,email){const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveBits']);
  return bs(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:new TextEncoder().encode('wnpfa-conn|'+email.toLowerCase()),iterations:100000},k,256))}
 const aesKey=k=>crypto.subtle.importKey('raw',u8(k),'AES-GCM',false,['encrypt','decrypt']);
-async function encConn(c,k){const iv=crypto.getRandomValues(new Uint8Array(12)),pt=new TextEncoder().encode(JSON.stringify({proxy:c.proxy||'',arUser:c.arUser||'',arPass:c.arPass||'',faaId:c.faaId||'',faaSecret:c.faaSecret||'',aidUrl:c.aidUrl||'',aidKey:c.aidKey||'',aidCust:c.aidCust||''}));
+async function encConn(c,k){const iv=crypto.getRandomValues(new Uint8Array(12)),pt=new TextEncoder().encode(JSON.stringify({proxy:c.proxy||'',faaId:c.faaId||'',faaSecret:c.faaSecret||'',aidUrl:c.aidUrl||'',aidKey:c.aidKey||'',aidCust:c.aidCust||''}));
  return{v:1,iv:bs(iv),ct:bs(await crypto.subtle.encrypt({name:'AES-GCM',iv},await aesKey(k),pt))}}
 async function decConn(o,k){const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:u8(o.iv)},await aesKey(k),u8(o.ct));return JSON.parse(new TextDecoder().decode(pt))}
 async function api(path,method='GET',body){const u=proxyUrl();if(!/^(https:\/\/[^/]+|http:\/\/(localhost|127\.0\.0\.1)(:\d+)?)/.test(u))throw new Error('enter the server (data proxy URL) first');
@@ -1445,7 +1341,7 @@ async function pull(){if(!ACCT)return;const d=await api('/data'),L=lat(),P=pend(
  const take={settings:()=>{PS=Object.assign({},SDEF,d.settings);try{localStorage.setItem(SKEY,JSON.stringify(PS))}catch(e){}},
   flight:()=>{if(SHARED)return false;S=clean(Object.assign(DEF(),d.flight));try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}},
   logbook:()=>{LOG=normLog(d.logbook);try{localStorage.setItem(LKEY,JSON.stringify(LOG))}catch(e){}},
-  conn:async()=>{const c=await decConn(d.conn,ACCT.key);Object.assign(CONN,c);delete CONN.windyKey;delete CONN.windyModel;CONN.arToken='';CONN.arExp=0;saveC(false)}};
+  conn:async()=>{const c=await decConn(d.conn,ACCT.key);Object.assign(CONN,c);delete CONN.windyKey;delete CONN.windyModel;['arUser','arPass','arToken','arExp'].forEach(k=>{delete CONN[k]});saveC(false)}};
  for(const k of['settings','flight','logbook','conn']){const w=syncPick(k,d,at,L,P);
   if(w=='send')SYNC.dirty[k]=true;
   else if(w=='take'){try{if(await take[k]()===false)continue;setLat(k,at[k]);setPend(k,0);delete SYNC.dirty[k];ch=true}catch(e){if(k=='conn')SYNC.txt='The saved connection could not be decrypted.'}}}
@@ -2035,7 +1931,7 @@ function afReplace(from,to){from=String(from||'').trim().toUpperCase();to=adIcao
 function lgLists(){const opt=a=>[...new Set(a.filter(Boolean))].map(v=>'<option value="'+esc(v)+'">').join('');
  $('dlReg').innerHTML=opt(LOG.aircraft.map(a=>a.reg));$('dlPilot').innerHTML=opt([LOG.meta.self||'SELF'].concat(LOG.pilots.map(p=>p.name)));
  $('dlAf').innerHTML=opt(LOG.fields.map(f=>String(f.code).toUpperCase()).concat(afVisits(LOG.list).map(v=>v.code)));$('dlQual').innerHTML=opt(QUALN)}
-/* typing a registration fills type, class and operation: your aircraft list, then your last flight in it, then D-ELPA and D-EKDM, then your autorouter aircraft */
+/* typing a registration fills type, class and operation: your aircraft list, then your last flight in it, then D-ELPA and D-EKDM */
 const regK=r=>String(r||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
 function lgRegInfo(r){const k=regK(r);if(k.length<3)return null;
  const a=(LOG.aircraft||[]).find(x=>regK(x.reg)==k);if(a)return{reg:a.reg,type:a.type||'',cls:a.cls||'',mode:a.mode||'',src:'your aircraft list'};
@@ -2043,7 +1939,6 @@ function lgRegInfo(r){const k=regK(r);if(k.length<3)return null;
  if(f)return{reg:f.reg,type:f.type||'',cls:f.cls||'',mode:f.mode||'',src:'your flight on '+f.date};
  if(k=='DELPA')return{reg:'D-ELPA',type:'PA28',cls:'SEP',mode:'SE',src:'D-ELPA (PA-28-181)'};
  if(k=='DEKDM')return{reg:'D-EKDM',type:'C172',cls:'SEP',mode:'SE',src:'D-EKDM (Cessna F172N)'};
- const g=(ARAC.rows||[]).find(x=>regK(x.callsign)==k);if(g)return{reg:arReg(g.callsign),type:'',cls:'',mode:'',src:'autorouter',ar:g.id,name:[g.manufacturer,g.model].filter(Boolean).join(' ')};
  return null}
 /* a known aircraft fixes the type: the field is locked until the registration changes */
 function lgTypeLock(on){const t=$('lg_type');t.readOnly=!!on;t.classList.toggle('tlk',!!on);$('lgh_type').textContent=on?'from the aircraft':''}
@@ -2051,8 +1946,6 @@ function lgRegFill(final){const el=$('lg_reg'),h=$('lgh_reg'),L=$('lgl_reg'),v=e
  if(!i){lgTypeLock(false);h.textContent=regK(v).length>=4?'New aircraft: enter type and class':'';return false}
  if(final&&regK(el.value)==regK(i.reg))el.value=i.reg;if(i.type)$('lg_type').value=i.type;lgTypeLock(!!i.type);if(i.cls)$('lg_cls').value=i.cls;if(i.mode)$('lg_mode').value=i.mode;
  h.textContent=(i.name?i.name+' · ':'')+(i.type?i.type+' · ':'')+(i.cls||'')+' from '+i.src;
- if(i.ar&&!i.type&&final&&CONN.arUser){const id=i.ar;arCall('/aircraft',{action:'get',id}).then(j=>{const d=j.aircraft||{},t=String(d.icaotypename||'').toUpperCase();
-  if(t&&regK($('lg_reg').value)==regK(i.reg)){$('lg_type').value=t;lgTypeLock(true);h.textContent=(i.name?i.name+' · ':'')+t+' from autorouter'}}).catch(()=>{})}
  return true}
 /* departure and arrival: IATA to ICAO, name from the database, and a colour for an aerodrome you have never been to */
 function lgVisited(){const v=new Set();(LOG.list||[]).forEach(x=>{if(x.kind=='fstd'||x.id===LGEDIT)return;[x.dep,x.arr].forEach(c=>{if(c)v.add(String(c).toUpperCase())})});return v}
@@ -2141,7 +2034,7 @@ function fuel(){
  let tas,burn,rpm=null;
  if(del){const C=POH().cr,c=C[S.f_pwr]||C[65],pa=num(S.f_pa);tas=lin(pa,c.pa,c.tas)-(S.f_fair=='off'?3:0);rpm=c.rpm?lin(pa,c.pa,c.rpm):null;burn=c.gph*L2G;
   if(pa>c.pa[1])ms.push([1,S.f_pwr+' % is charted only up to '+fm(c.pa[1])+' ft']);}
- else{const T=crTab();if(T){const c=crAt(T,num(S.f_pa));tas=c.tas;burn=c.ff;if(c.cl)ms.push([1,'The autorouter cruise table “'+T.name+'” covers '+fm(T.p[0][0])+'–'+fm(T.p[T.p.length-1][0])+' ft'])}else{tas=num(S.f_tas);burn=num(S.f_burn)}}
+ else{tas=num(S.f_tas);burn=num(S.f_burn)}
  const gs=Math.max(30,tas+fWind()),tripMin=fDist()/gs*60;
  const taxi=num(S.f_taxi),climb=num(S.f_climb),trip=tripMin/60*burn+climb,cont=trip*num(PS.cont)/100;
  const altMin=fAltd()/Math.max(30,tas)*60,alt=altMin/60*burn;
@@ -2249,7 +2142,7 @@ function sync(){
 /* ---------- Render ---------- */
 let LAST={};
 function render(){
- document.body.dataset.rules=S.rules;document.body.dataset.ac=isPoh()?S.ac:'own';document.body.classList.toggle('crt',!!crTab());
+ document.body.dataset.rules=S.rules;document.body.dataset.ac=isPoh()?S.ac:'own';
  $('pic_dep').textContent=S.dep||'';$('pic_dst').textContent=S.dst||'';
  ['dep','dst','alt'].forEach(k=>{const a=apOf(k);if(S[k]&&!AP[String(S[k]).toUpperCase()])afLoad();$('nm_'+k).textContent=a?a[1]+(a[4]!=null?' · '+fm(a[4])+' ft':'')+(a[7]&&k!='alt'?' · no runway data, enter it by hand':''):(S[k]&&Object.keys(AP).length?(AFST=='loading'?'looking up …':'not in database'):'')});
  ['dep','dst'].forEach(k=>{fillRwy(k);const a=apOf(k),e=rwyEnds(a).find(x=>x.id==S['p_'+k+'_rwy']);$('rsrc_'+k).textContent=e?'Database: '+(e.tr?'true heading':'heading from runway number (magnetic)')+(S['p_'+k+'_man']?', picked by you':', chosen into wind'):'Manual runway data'});
@@ -2262,7 +2155,7 @@ function render(){
  ['W','N','A','B'].forEach(g=>$('chk'+g).innerHTML=ckHtml(g));
  let lW=Math.max(...['dep','dst','alt'].map(k=>wx[k].skip?0:wx[k].lvl));if(ckOpen('W').length)lW=Math.max(lW,1);
  const RT0=routeCur(),RW0=rwxCur(),SG0=sigHits(RT0,F);lW=Math.max(lW,...rwxHints(RW0,cruiseFt()).map(m=>m[0]),...SG0.map(sigLvl));
- $('rtSrc').textContent=routeSrcTxt(RT0);$('rtBody').innerHTML=routeHtml(RT0,F);mapWire();mapRender(RT0,F);$('rtMapNote').textContent=RT0?'Magenta: route'+(apPt('alt')?', dashed to the alternate':'')+'. '+(RT0.as&&RT0.as.length?'Dotted red and blue: the airspace the VFR route goes around. ':'')+(sigHits(RT0,F).length?'Orange: SIGMETs on the route. ':'')+(proxyUrl()?'Airspace, aerodromes, navaids and obstacles: openAIP (check against the official chart). ':'Enter the data proxy under Settings → Live data to show airspace on the map. ')+'Map © OpenStreetMap contributors'+(proxyUrl()?', airspace © openAIP':'')+'.':'';$('rtLab').textContent=S.rules=='IFR'?'IFR route (item 15)':'VFR route (item 15)';$('fpl_route').placeholder=(RT0&&!RT0.pending?routeItem15():'')||'Found automatically · type a route to override';$('acSrc').textContent=arAcTxt();$('arAcNote').textContent=CONN.arUser?'Your autorouter aircraft are loaded each time you open the briefing.':'Add your autorouter login under Settings → Live data to load your aircraft from autorouter.';{const T=crTab(),el=$('o_crName');if(T){let t={};try{t=JSON.parse(S.o_cruise)}catch(e){}el.innerHTML=Object.keys(t).map(n=>'<option>'+esc(n)+'</option>').join('');el.value=T.name}}swcRender();$('rwx').innerHTML=rwxHtml(RW0,RT0,F);$('sig').innerHTML=sigHtml(RT0,F);$('rwxSrc').textContent=RW0?'':(RTW.busy?'Loading…':'');
+ $('rtSrc').textContent=routeSrcTxt(RT0);$('rtBody').innerHTML=routeHtml(RT0,F);mapWire();mapRender(RT0,F);$('rtMapNote').textContent=RT0?'Magenta: route'+(apPt('alt')?', dashed to the alternate':'')+'. '+(RT0.as&&RT0.as.length?'Dotted red and blue: the airspace the VFR route goes around. ':'')+(sigHits(RT0,F).length?'Orange: SIGMETs on the route. ':'')+(proxyUrl()?'Airspace, aerodromes, navaids and obstacles: openAIP (check against the official chart). ':'Enter the data proxy under Settings → Live data to show airspace on the map. ')+'Map © OpenStreetMap contributors'+(proxyUrl()?', airspace © openAIP':'')+'.':'';$('rtLab').textContent=S.rules=='IFR'?'IFR route (item 15)':'VFR route (item 15)';$('fpl_route').placeholder=(RT0&&!RT0.pending?routeItem15():'')||'Found automatically · type a route to override';swcRender();$('rwx').innerHTML=rwxHtml(RW0,RT0,F);$('sig').innerHTML=sigHtml(RT0,F);$('rwxSrc').textContent=RW0?'':(RTW.busy?'Loading…':'');
  // NOTAMs
  const ns=splitN(S.notams),nc=nCtx(F);ns.forEach(n=>{n.cat=catN(n,S.dep,S.dst,S.alt);n.why=nWhy(n,Object.assign({cat:n.cat},nc))});
  const vis=ns.filter(n=>!S.nhide[n.id]&&!n.why),hid=ns.filter(n=>S.nhide[n.id]),out=ns.filter(n=>!S.nhide[n.id]&&n.why),rel=vis.length;
@@ -2304,7 +2197,7 @@ function render(){
   ['A','Aircraft','#aircraft',lA,fm(B.T.m)+' kg · CG '+fm(B.T.cg,3)+' m'+((R=>R&&R.r?' · '+(R.r.status||'')+(R.f.length?', '+R.f.length+' open defect'+(R.f.length>1?'s':''):''):'')(aidFor(acReg())))]];
  if(S.acoa_auto){S.acoa=acoaGen(F,NI);const ta=$('acoa');if(document.activeElement!==ta)ta.value=S.acoa}
  $('acoaAuto').hidden=!!S.acoa_auto;
- const PC=pilotCheck();$('fplPre').textContent=fplText(F);$('fplStat').hidden=$('fplCan').hidden=!S.fpl_ar;$('fplFile').hidden=!!S.fpl_ar;if(S.fpl_ar&&!$('fplMsg').textContent)$('fplMsg').textContent=fplArTxt();
+ const PC=pilotCheck();$('fplPre').textContent=fplText(F);
  $('fplNeedTxt').textContent=PC.need.length?'Flight plan required: '+PC.need.join('; ')+'.':'No flight plan required by SERA.4001(b) for this flight (check national rules and controlled airspace).';
  $('fpl_id').placeholder=acReg().replace('-','');$('fpl_type').placeholder=isPoh()?POH().icao:'';$('fpl_eq').placeholder=isPoh()?POH().eq:'e.g. SY/C';
  const all=Math.max(PC.lvl,...T.map(t=>t[3]));
@@ -2346,28 +2239,6 @@ function fplText(F){
   '\n-'+(!isPoh()&&S.o_i18a?S.o_i18a+' ':'')+'DOF/'+dof+(fplType()=='ZZZZ'?' TYP/'+(S.o_type||''):'')+[['dep','DEP'],['dst','DEST'],['alt','ALTN']].map(([k,t])=>S[k]&&ic(S[k])=='ZZZZ'?' '+t+'/'+fplPlace(S[k]):'').join('')+(!isPoh()&&S.o_i18b?' '+S.o_i18b:'')+
   '\n-E/'+hhmm4(F.end)+' P/'+String(Math.max(1,Math.round(num(S.pob)||1))).padStart(3,'0')+(!isPoh()&&S.o_i19?' '+S.o_i19:'')+')';
 }
-/* ---------- filing with autorouter through the proxy (login from Settings → Live data) ---------- */
-async function arFpl(action,extra){if(!(CONN.arUser&&CONN.arPass))throw new Error('enter your autorouter login under Settings → Live data');
- const j=await px('/fpl',Object.assign({action,autorouter:{user:CONN.arUser,pass:CONN.arPass,token:CONN.arExp>Date.now()?CONN.arToken:''}},extra||{}));
- if(j.token){CONN.arToken=j.token;CONN.arExp=Date.now()+(j.expires_in||3600)*1000-120000;saveC(false)}return j}
-const fplFlat=F=>fplText(F).replace(/\s+/g,' ').trim();
-/* what stops filing: missing items, ETD outside the window Eurocontrol accepts (now − 15 min to 5 days ahead), no ICAO departure */
-function fplBlock(F,now){const t=fplText(F),d=etdD();now=now||Date.now();
- if(t.includes('…'))return'equipment (item 10) is missing';if(!d)return'the ETD is missing';if(+d<now-15*6e4)return'the ETD is in the past';if(+d>now+120*36e5)return'the ETD is more than 5 days ahead';
- if(!/^[A-Z]{4}$/.test(String(S.dep||'').toUpperCase()))return'autorouter needs a departure aerodrome with an ICAO code';if(!/^[A-Z]{4}$/.test(String(S.dst||'').toUpperCase())&&!/DEST\//.test(t))return'the destination is missing';return''}
-function fplArTxt(){const a=S.fpl_ar;if(!a)return'';return'Filed with autorouter: flight plan ID '+a.id+(a.tk?' (tracking '+a.tk+')':'')+', '+a.route+', EOBT '+utz(new Date(a.eobt*1000))+(a.status?' · status '+a.status:a.queued?' · queued for manual processing at Eurocontrol, the status follows within 10 to 20 minutes':' · acknowledged')+'.'}
-const arm=(b,txt)=>{if(b.dataset.armed){delete b.dataset.armed;b.textContent=b.dataset.orig;return true}b.dataset.armed='1';b.dataset.orig=b.textContent;b.textContent=txt;setTimeout(()=>{if(b.dataset.armed){delete b.dataset.armed;b.textContent=b.dataset.orig}},5000);return false};
-async function fplDo(act){const F=fuel(),m=$('fplMsg');try{
- if(act=='validate'){m.textContent='Validating with autorouter (IFPS)…';const j=await arFpl('validate',{fpl:fplFlat(F)});m.textContent='IFPS: '+(j.validation||'no answer');return}
- if(act=='file'){const why=fplBlock(F);if(why){m.textContent='Not filed: '+why+'.';return}if(!arm($('fplFile'),'Sure? File now'))return;m.textContent='Filing with autorouter…';
-  const d=etdD(),j=await arFpl('file',{fpl:fplFlat(F),departure:String(S.dep).toUpperCase(),eobt:Math.round(+d/1000)});
-  S.fpl_ar={id:j.flightid,tk:j.trackingkey||'',queued:!!j.queued,at:Date.now(),eobt:Math.round(+d/1000),route:String(S.dep).toUpperCase()+'–'+String(S.dst).toUpperCase(),fpl:fplFlat(F),status:''};S.fpl_st=j.queued?'todo':'filed';
-  sync();save();render();m.textContent=fplArTxt();notify('Flight plan filed','autorouter ID '+j.flightid+(j.queued?' · queued for manual processing':''));return}
- if(act=='status'){if(!S.fpl_ar)return;m.textContent='Asking autorouter…';const j=await arFpl('list'),r=(j.rows||[]).find(x=>x.id==S.fpl_ar.id);
-  if(r){S.fpl_ar.status=r.status||'';if(/filed|ack|active/i.test(r.status||''))S.fpl_st='filed';save();render();m.textContent=fplArTxt()}else m.textContent='Flight plan '+S.fpl_ar.id+' is not among your current autorouter flight plans (closed or cancelled).';return}
- if(act=='cancel'){if(!S.fpl_ar)return;if(!arm($('fplCan'),'Sure? Cancel it'))return;m.textContent='Cancelling…';await arFpl('cancel',{id:S.fpl_ar.id,reason:'Cancelled by the pilot'});
-  const id=S.fpl_ar.id;S.fpl_ar=null;S.fpl_st='todo';sync();save();render();m.textContent='Flight plan '+id+' cancelled.';notify('Flight plan cancelled','autorouter ID '+id)}
- }catch(e){m.textContent=(act=='file'?'Not filed: ':act=='cancel'?'Not cancelled: ':'')+e.message+'.'}}
 function acoaGen(F,NI){
  const U=x=>(x||'').toUpperCase(),dep=U(S.dep)||'the departure aerodrome',dst=U(S.dst)||'the destination',alt=U(S.alt),L=[];
  const mn=minima('dst');
@@ -2453,7 +2324,7 @@ function sheet(L){
  // A
  h+='<h3>'+lt(4)+'Mass and balance, airworthiness</h3>'+ref('NCO.POL.105, NCO.GEN.135, NCO.IDE.A, Part-ML')+'<div class="scroll"><table class="t"><thead><tr><th>Station</th><th class="n">kg</th><th class="n">Arm m</th><th class="n">Moment</th></tr></thead><tbody>'+B.rows.map(r=>'<tr><td>'+esc(r[0])+'</td><td class="n">'+fm(r[1])+'</td><td class="n">'+fm(r[2],2)+'</td><td class="n">'+fm(r[1]*r[2],1)+'</td></tr>').join('')+'<tr class="tot"><td>Takeoff</td><td class="n">'+fm(B.T.m)+'</td><td class="n">'+fm(B.T.cg,3)+'</td><td></td></tr><tr><td>Landing</td><td class="n">'+fm(B.L.m)+'</td><td class="n">'+fm(B.L.cg,3)+'</td><td></td></tr></tbody></table></div>'+li([...(B.ms.length?B.ms.map(x=>[2,x]):[[0,'Mass and CG within limits (MTOM '+A.mtow+' kg)']]),...aidMsgs(acReg(),F.tripMin),...ckRec('A')]);
  // Flight plan
- h+='<h3><span class="lt l'+(PC.need.length&&S.fpl_st!='filed'?1:0)+'" title="ATS flight plan">'+LTI.fpl+'</span>ATS flight plan</h3>'+ref('SERA.4001, SERA.4005, ICAO Doc 4444 Appendix 2')+'<p>'+esc(FPLST[S.fpl_st]||'–')+'. '+(S.fpl_ar?esc(fplArTxt())+' ':'')+esc(PC.need.length?'Required: '+PC.need.join('; ')+'.':'Not required by SERA.4001(b); check national rules and controlled airspace.')+'</p><pre>'+esc(fplText(F))+'</pre><p class="sum">Draft for checking only. File through the official flight plan service.</p>';
+ h+='<h3><span class="lt l'+(PC.need.length&&S.fpl_st!='filed'?1:0)+'" title="ATS flight plan">'+LTI.fpl+'</span>ATS flight plan</h3>'+ref('SERA.4001, SERA.4005, ICAO Doc 4444 Appendix 2')+'<p>'+esc(FPLST[S.fpl_st]||'–')+'. '+esc(PC.need.length?'Required: '+PC.need.join('; ')+'.':'Not required by SERA.4001(b); check national rules and controlled airspace.')+'</p><pre>'+esc(fplText(F))+'</pre><p class="sum">Draft for checking only. File through the official flight plan service.</p>';
  // Plan B
  h+='<h3><span class="lt l'+((S.acoa||'').trim()?0:1)+'" title="Alternative course of action">'+LTI.acoa+'</span>Alternative course of action</h3>'+ref('SERA.2010(b), ICAO Annex 2 2.3.2')+((S.acoa||'').trim()?'<pre>'+esc(S.acoa.trim())+'</pre>':'<p>None planned.</p>')+'<p>Alternate: '+apName('alt')+(F.altMin?' · '+hm(F.altMin)+' h, '+fm(F.alt)+' L from destination':'')+'</p>';
  {const O=openItems(L),n=openCount(O);h+='<h3>Open items'+(n?' ('+n+')':'')+'</h3>'+(n?O.map(g=>'<p class="oig"><span class="lt sm l'+Math.min(2,g.ms[0][0])+'">'+(g.k=='1'?LTI.pic:g.k)+'</span>'+esc(g.l)+'</p>'+li(g.ms)).join(''):'<p>None. All checklist items are done and no section has a caution or warning.</p>')}
@@ -2475,7 +2346,7 @@ function sheetText(){
  out.push('','PERFORMANCE');[pd,pa].forEach(p=>out.push((p.to?'Takeoff ':'Landing ')+(p.to?S.dep:S.dst)+' rwy '+(p.to?S.p_dep_rwy:S.p_dst_rwy)+': PA '+fm(p.pa)+' ft, DA '+fm(p.da)+' ft, '+fm(p.mass)+' kg, required '+fm(p.req)+' m of '+fm(p.av)+' m ('+fm(p.use)+' %)'));
  out.push('','FUEL');F.rows.forEach(r=>out.push(r[0]+': '+fm(r[2])+' L / '+fm(r[4])+' US gal'));out.push('Minimum '+fm(F.req)+' L / '+fm(F.gal.req)+' US gal, on board '+fm(F.fob)+' L / '+fm(F.gal.fob)+' US gal, at destination '+fm(F.land)+' L / '+fm(F.gal.land)+' US gal ('+hm(F.landMin)+' h)');
  out.push('','MASS & BALANCE, AIRWORTHINESS','Takeoff '+fm(B.T.m)+' kg / CG '+fm(B.T.cg,3)+' m · Landing '+fm(B.L.m)+' kg / CG '+fm(B.L.cg,3)+' m'+(B.ms.length?' · '+B.ms.join(', '):''));aidMsgs(acReg(),F.tripMin).forEach(x=>out.push('  '+x[1]));ckRec('A').forEach(x=>out.push('  '+x[1]));
- out.push('','ATS FLIGHT PLAN: '+(FPLST[S.fpl_st]||'–')+(PC.need.length?' (required: '+PC.need.join('; ')+')':''));if(S.fpl_ar)out.push(fplArTxt());out.push(fplText(F));
+ out.push('','ATS FLIGHT PLAN: '+(FPLST[S.fpl_st]||'–')+(PC.need.length?' (required: '+PC.need.join('; ')+')':''));out.push(fplText(F));
  out.push('','ALTERNATIVE COURSE OF ACTION',(S.acoa||'none planned').trim());
  {const O=openItems(LAST);out.push('','OPEN ITEMS ('+openCount(O)+')');if(!O.length)out.push('  none');O.forEach(g=>{out.push((g.k=='1'?'':g.k+' ')+g.l.toUpperCase());g.ms.forEach(m=>out.push('  ['+LV[m[0]]+'] '+m[1]))})}
  const pn=picName();out.push('','PIC: '+pn+'   Signature: '+(sigFor(pn)?'signed (image in the briefing)':'____________')+'   Date/time UTC: '+genTime(new Date()));
@@ -2484,13 +2355,13 @@ function sheetText(){
 
 /* ---------- Views, events ---------- */
 const SHARE_RE=/^#b-([a-z0-9]{6,16})$/;
-function route(){const L=locked(),s=!L&&location.hash=='#settings',a=L||location.hash=='#account',g=!L&&/^#logbook(\/[a-z]+)?$/.test(location.hash);document.body.classList.toggle('locked',L);if(g){const t=location.hash.split('/')[1]||'flights';LGTAB=LTABS.some(x=>x[0]==t)?t:'flights';afLoad()}document.body.classList.toggle('set',s);document.body.classList.toggle('acc',a);document.body.classList.toggle('lgb',g);$('navSet').classList.toggle('on',s);$('navAcc').classList.toggle('on',a);$('navLog').classList.toggle('on',g);$('navBrf').classList.toggle('on',!s&&!a&&!g);$('navBrf').toggleAttribute('aria-current',!s&&!a&&!g);if(!s&&!a&&!g){arAcAuto();aidAuto()}if(a||g)window.scrollTo(0,0);if(g)renderLog();if(g&&!s)lgTabsShow();if(s)window.scrollTo(0,0);const m=!L&&location.hash.match(SHARE_RE);if(m&&SHARED!==m[1])openShared(m[1])}
+function route(){const L=locked(),s=!L&&location.hash=='#settings',a=L||location.hash=='#account',g=!L&&/^#logbook(\/[a-z]+)?$/.test(location.hash);document.body.classList.toggle('locked',L);if(g){const t=location.hash.split('/')[1]||'flights';LGTAB=LTABS.some(x=>x[0]==t)?t:'flights';afLoad()}document.body.classList.toggle('set',s);document.body.classList.toggle('acc',a);document.body.classList.toggle('lgb',g);$('navSet').classList.toggle('on',s);$('navAcc').classList.toggle('on',a);$('navLog').classList.toggle('on',g);$('navBrf').classList.toggle('on',!s&&!a&&!g);$('navBrf').toggleAttribute('aria-current',!s&&!a&&!g);if(!s&&!a&&!g)aidAuto();if(a||g)window.scrollTo(0,0);if(g)renderLog();if(g&&!s)lgTabsShow();if(s)window.scrollTo(0,0);const m=!L&&location.hash.match(SHARE_RE);if(m&&SHARED!==m[1])openShared(m[1])}
 function clean(s){
  if(!['VFR','IFR'].includes(s.rules))s.rules='VFR';if(!['delpa','dekdm','own'].includes(s.ac)&&!/^ar:\d+$/.test(String(s.ac||'')))s.ac='delpa';if(!['55','65','75'].includes(String(s.f_pwr)))s.f_pwr='65';
  s.nhide=s.nhide&&typeof s.nhide=='object'?s.nhide:{};s.chk=s.chk&&typeof s.chk=='object'?s.chk:{};
  if(typeof s.acoa_auto!='boolean')s.acoa_auto=!(s.acoa||'').trim()||/^Weather below minima en route or at [\w-]+: divert to [\w-]+ or return to [\w-]+\.$/.test(s.acoa.trim());
  delete s.route_mode;if(String(s.fpl_route||'').trim().toUpperCase()=='DCT')s.fpl_route='';if(!RWM.some(m=>m[0]==s.rwx_model))s.rwx_model='auto';
- delete s.windy;['nsrc','aloft','wxsrc','atis','fpl_ar','route','route_dec','rwx','sig'].forEach(k=>{if(!s[k]||typeof s[k]!='object')s[k]=k=='nsrc'?{src:'sample'}:null});if(typeof s.nfir!='string')s.nfir='';
+ delete s.windy;delete s.route_dec;delete s.fpl_ar;if(/^ar:/.test(String(s.ac||'')))s.ac='own';['o_cruise','o_crName','o_arAt'].forEach(k=>{delete s[k]});['nsrc','aloft','wxsrc','atis','route','rwx','sig'].forEach(k=>{if(!s[k]||typeof s[k]!='object')s[k]=k=='nsrc'?{src:'sample'}:null});if(typeof s.nfir!='string')s.nfir='';
  if(s.nst&&typeof s.nst=='object'){Object.keys(s.nst).forEach(k=>{if(s.nst[k]=='n')s.nhide[k]=true});delete s.nst}
  return s;
 }
@@ -2554,11 +2425,10 @@ $('navBrf').addEventListener('click',e=>{e.preventDefault();history.pushState(nu
 window.addEventListener('popstate',route);
 document.addEventListener('input',e=>{
  const el=e.target;
- if(el.dataset.c){const c=el.dataset.c;CONN[c]=c=='arPass'?el.value:el.value.trim();if(c=='arUser'||c=='arPass'){CONN.arToken='';CONN.arExp=0}if(c=='aidUrl'||c=='aidKey')aidReset();saveC();if(c!='arPass')render();return}
+ if(el.dataset.c){const c=el.dataset.c;CONN[c]=el.value.trim();if(c=='aidUrl'||c=='aidKey')aidReset();saveC();render();return}
  if(el.dataset.ck)S.chk[el.dataset.ck]=el.checked;
  else if(el.dataset.s){PS[el.dataset.s]=el.value;saveS();render();return}
  else if(el.dataset.k){const k=el.dataset.k;if(k=='f_dist'||k=='f_altd'||k=='f_wind')S[k+'_man']=true;if(k=='dep'||k=='dst')S.f_dist_man=S.f_altd_man=S.f_wind_man=false;if(k=='alt')S.f_altd_man=false;if(k=='acoa')S.acoa_auto=false;if(el.type=='radio'&&!el.checked)return;S[k]=['dep','dst','alt'].includes(k)?el.value.toUpperCase().trim().slice(0,10):el.value;
-  if(k=='ac'&&/^ar:\d+$/.test(el.value))arAcPick(+el.value.slice(3));
   if(k=='dep'||k=='dst'){if(apOf(k)){newAirport(k);sync()}}
   else if(k=='m_dep'||k=='m_dst'){const kk=k.slice(2);if(!S['p_'+kk+'_man']){autoRwy(kk);sync()}}
   else if(k=='p_dep_rwy'||k=='p_dst_rwy'){const kk=k.slice(2,5),e2=rwyEnds(apOf(kk)).find(x=>x.id==el.value);S['p_'+kk+'_man']=true;if(e2){setEnd(kk,e2);sync()}}}
@@ -2567,15 +2437,14 @@ document.addEventListener('input',e=>{
 });
 document.addEventListener('click',e=>{const d=e.target.closest('[data-dauto]');if(d){S[d.dataset.dauto+'_man']=false;save();render();return}});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-n]');if(!b)return;const id=b.dataset.n;if(b.dataset.v=='h')S.nhide[id]=true;else delete S.nhide[id];save();render()});
-['validate','file','status','cancel'].forEach(a=>$({validate:'fplVal',file:'fplFile',status:'fplStat',cancel:'fplCan'}[a]).addEventListener('click',()=>fplDo(a)));
-$('wxLoad').addEventListener('click',loadWx);$('nLoad').addEventListener('click',loadNotams);$('alLoad').addEventListener('click',loadAloft);/* back to the top of the briefing: the button shows once the page is scrolled */
+
+$('wxLoad').addEventListener('click',loadWx);$('alLoad').addEventListener('click',loadAloft);/* back to the top of the briefing: the button shows once the page is scrolled */
 {const sc=()=>document.body.classList.toggle('scr',(window.scrollY||document.documentElement.scrollTop)>400);window.addEventListener('scroll',sc,{passive:true});sc();
  $('topBtn').addEventListener('click',()=>{window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});$('topBtn').blur()})}
 /* send pending changes when the app goes to the background or is closed (iPhone: switching apps) */
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState=='hidden'&&!TESTMODE)flushSync()});window.addEventListener('pagehide',()=>{if(!TESTMODE)flushSync()});
 $('rtFind').addEventListener('click',()=>{if(userRouteTxt()){S.fpl_route='';$('fpl_route').value='';save();render()}findRoute(true)});$('rwxLoad').addEventListener('click',loadRouteWx);
-$('connTest').addEventListener('click',async()=>{const m=$('connMsg');m.textContent='Testing…';try{const j=await px('/');m.textContent='Proxy OK · NOTAMs from '+(CONN.arUser&&CONN.arPass?'autorouter':'the FAA')+(j.faa?' · FAA key set':' · no FAA key in the worker')+'.'}catch(e){m.textContent='Proxy not reachable: '+String(e.message).replace(/\.+$/,'')+'.'}});
-$('connForget').addEventListener('click',()=>{CONN.arUser='';CONN.arPass='';CONN.arToken='';CONN.arExp=0;saveC();sync();$('connMsg').textContent='Login removed from this browser.'});
+$('connTest').addEventListener('click',async()=>{const m=$('connMsg');m.textContent='Testing…';try{const j=await px('/');m.textContent='Proxy OK · NOTAMs from the FAA'+(j.faa?' · FAA key set':' · no FAA key in the worker')+'.'}catch(e){m.textContent='Proxy not reachable: '+String(e.message).replace(/\.+$/,'')+'.'}});
 /* confirmation pop-up with a green tick over a dimmed page; closes by a click or tap anywhere, Escape or after a few seconds */
 let NTFT=0;
 function notify(title,sub){const n=$('ntf');if(!n)return;$('ntfT').textContent=title;$('ntfS').textContent=sub||'';$('ntfS').hidden=!sub;n.hidden=false;clearTimeout(NTFT);if(!TESTMODE)NTFT=setTimeout(notifyClose,sub?4000:2200)}
@@ -2683,7 +2552,7 @@ twoStep($('a_del'),'Delete account',accRun('pwMsg',async()=>{if(!$('a_pw0').valu
 /* Test hook for tests.html: read access to state and the calculation functions */
 window.__wnpfa={get S(){return S},set S(v){S=v},get PS(){return PS},set PS(v){PS=v},get AP(){return AP},
  DEF,SDEF,DELPA,CH,CR,chartFull,esc,num,fm,hm,hmz,fold,isPIC,isCOP,irValid,paHpa,hpaFt,yBefore,daysTo,ymd,tafTime,nTime,visTxt,windTxt,expTxt,lgTime,lgSorted,regStats,impDateFmt,impDurFmt,impYes,fplId,fplType,etdD,etaD,parseMetar,parseTaf,catOf,apCat,evalWx,minima,fuel,wb,inPoly,perf,sunEl,nightInfo,
- fplText,fplNeed,pilotCheck,acoaGen,splitN,catN,nGroups,firAuto,firList,qPos,nWhy,segNM,applyWx,applyNotams,loadNotams,loadWx,lvlFor,brg,aloftUrl,aloftParse,aloftWind,loadAloft,get CONN(){return CONN},set CONN(v){CONN=v},get ACCT(){return ACCT},set ACCT(v){ACCT=v;saveA()},get GATEOFF(){return GATEOFF},set GATEOFF(v){GATEOFF=v},route,locked,accHost,picName,profName,sigFor,genTime,sheetText,renderProf,get FLIGHTS(){return FLIGHTS},get LOG(){return LOG},set LOG(v){LOG=normLog(v)},pMin,blockMin,utcAt,nightCalc,lgTotals,recency,reval,expState,lgCsv,normLog,ftl,fiReval,typeReval,recMatch,afIndex,afGet,afSearch,afVisits,lgPeriod,lgFilter,lgAgg,lgGroup,lgTotalsData,lapl,limitsData,regRead,regSave,regDelete,regFill,regFromLog,lgRegFill,get LGF(){return LGF},set LGF(v){LGF=v},get LGTAB(){return LGTAB},csvRows,impParse,impReg,impSim,adIcao,afReplace,afVisitedHtml,lgAuto,arToLog,t4,routeCountries,isFI,isFE,lgFnNorm,fnLabel,lgTimeErr,lgSwap,hhmmOk,fmtT,lgRegInfo,lgRegFill,lgAdCheck,lgVisited,regK,arMap,arReg,arAcAuto,crTab,crAt,phSet,phEval,phAdd,phRender,ph:()=>PH,aidfDates,acOpts,arac:()=>ARAC,isAr,routeMap,mapView,mapViewOf,mapViewZ,mapZoomAt,mapPan,mapKey,mapRender,MAPV,thinLL,asTxt,arAcTxt,rMode,routeKey,routeCur,apPt,parseRoute,userRoute,navIndex,rtCoord,rtDest,userRouteTxt,routeLegs,decodeRoute,AC,fplEq,acReg,POHS,isPoh,aidMsgs,aidFor,aidSet,aidReset,aidHtml,aidAuto,aidLvl,lgIfrFill,lgTypeLock,lgNightMin,lgCheck,lgCheckHtml,mfrOnly,normLog,atisParse,atisFor,atisLab,loadAtis,decKey,routeItem15,fplCoord,fplRoute,hull,thin,grow,cuts,pIn,asAvoid,asFt,vfrPath,findRoute,regionModel,rSamples,rwxUrl,rwxParse,rwxKey,rwxCur,rAt,rwxWind,rwxHints,rwxSvg,rwxHtml,cbEst,terrAt,sigHits,sigTxt,sigLvl,ptInPoly,metTime,windFor,routeSrcTxt,fWind,gcNM,distAuto,fDist,fAltd,wxKey,windAuto,aloftKey,autoRun,AUTO,fplBlock,fplFlat,fplArTxt,fplDo,arFpl,get WMODELS(){return WMODELS},lgClose,lgSync,lgStep,pilotNames,pilotSug,sugShow,lgCopyLast,apGet,apFromAf,acFind,fplPlace,get LGSHOW(){return LGSHOW},set LGSHOW(v){LGSHOW=v},lgChartData,lgFnData,lgFnHtml,drawLgChart,niceStep,get LGCH(){return LGCH},set LGCH(v){LGCH=v},ckAuto,convCheck,mapWxLayer,wmsBox,swcUrl,rvSet:v=>{RVM=v},ckDone,picIsMe,notify,notifyClose,isLP,lpLevel,lpList,lpDate,lgMatch,lgFltHtml,lgShow,regMatch,get LGS(){return LGS},set LGS(v){LGS=v},RGQ,regTableHtml,lgTableHtml,lgStatHtml,openItems,openCount,brfTitle,printBrf,printDone,ckList,ckOpen,get LAST(){return LAST},lgIcaoFix,afSearch,impDate,impClock,impDur,impRow,impBuild,impApply,lgKey,lgBackup,lgRestore,impLoad,get IMP(){return IMP},lgPrintHtml,lgCoverHtml,lgCovShow,lgOpen,lgRead,lgSave,lgDelete,renderLog,pilotCheck,clearSync(){clearTimeout(SYNC.timer);SYNC.dirty={}},deriveKey,encConn,decConn,signIn,pull,flushSync,markLocal,signOut,syncPick,pend,saveFlightAs,openFlight,deleteFlight,changePw,deleteAccount,renderAcc,rwyEnds,autoRwy,clean,acFind,render,sheetText};
+ fplText,fplNeed,pilotCheck,acoaGen,splitN,catN,nGroups,firAuto,firList,qPos,nWhy,segNM,applyWx,applyNotams,loadNotams,loadWx,lvlFor,brg,aloftUrl,aloftParse,aloftWind,loadAloft,get CONN(){return CONN},set CONN(v){CONN=v},get ACCT(){return ACCT},set ACCT(v){ACCT=v;saveA()},get GATEOFF(){return GATEOFF},set GATEOFF(v){GATEOFF=v},route,locked,accHost,picName,profName,sigFor,genTime,sheetText,renderProf,get FLIGHTS(){return FLIGHTS},get LOG(){return LOG},set LOG(v){LOG=normLog(v)},pMin,blockMin,utcAt,nightCalc,lgTotals,recency,reval,expState,lgCsv,normLog,ftl,fiReval,typeReval,recMatch,afIndex,afGet,afSearch,afVisits,lgPeriod,lgFilter,lgAgg,lgGroup,lgTotalsData,lapl,limitsData,regRead,regSave,regDelete,regFill,regFromLog,lgRegFill,get LGF(){return LGF},set LGF(v){LGF=v},get LGTAB(){return LGTAB},csvRows,impParse,impReg,impSim,adIcao,afReplace,afVisitedHtml,lgAuto,t4,routeCountries,isFI,isFE,lgFnNorm,fnLabel,lgTimeErr,lgSwap,hhmmOk,fmtT,lgRegInfo,lgRegFill,lgAdCheck,lgVisited,regK,phSet,phEval,phAdd,phRender,ph:()=>PH,aidfDates,acOpts,routeMap,mapView,mapViewOf,mapViewZ,mapZoomAt,mapPan,mapKey,mapRender,MAPV,thinLL,asTxt,rMode,routeKey,routeCur,apPt,parseRoute,userRoute,navIndex,rtCoord,rtDest,userRouteTxt,routeLegs,AC,fplEq,acReg,POHS,isPoh,aidMsgs,aidFor,aidSet,aidReset,aidHtml,aidAuto,aidLvl,lgIfrFill,lgTypeLock,lgNightMin,lgCheck,lgCheckHtml,mfrOnly,normLog,atisParse,atisFor,atisLab,loadAtis,routeItem15,fplCoord,fplRoute,hull,thin,grow,cuts,pIn,asAvoid,asFt,vfrPath,findRoute,regionModel,rSamples,rwxUrl,rwxParse,rwxKey,rwxCur,rAt,rwxWind,rwxHints,rwxSvg,rwxHtml,cbEst,terrAt,sigHits,sigTxt,sigLvl,ptInPoly,metTime,windFor,routeSrcTxt,fWind,gcNM,distAuto,fDist,fAltd,wxKey,windAuto,aloftKey,autoRun,AUTO,get WMODELS(){return WMODELS},lgClose,lgSync,lgStep,pilotNames,pilotSug,sugShow,lgCopyLast,apGet,apFromAf,acFind,fplPlace,get LGSHOW(){return LGSHOW},set LGSHOW(v){LGSHOW=v},lgChartData,lgFnData,lgFnHtml,drawLgChart,niceStep,get LGCH(){return LGCH},set LGCH(v){LGCH=v},ckAuto,convCheck,mapWxLayer,wmsBox,swcUrl,rvSet:v=>{RVM=v},ckDone,picIsMe,notify,notifyClose,isLP,lpLevel,lpList,lpDate,lgMatch,lgFltHtml,lgShow,regMatch,get LGS(){return LGS},set LGS(v){LGS=v},RGQ,regTableHtml,lgTableHtml,lgStatHtml,openItems,openCount,brfTitle,printBrf,printDone,ckList,ckOpen,get LAST(){return LAST},lgIcaoFix,afSearch,impDate,impClock,impDur,impRow,impBuild,impApply,lgKey,lgBackup,lgRestore,impLoad,get IMP(){return IMP},lgPrintHtml,lgCoverHtml,lgCovShow,lgOpen,lgRead,lgSave,lgDelete,renderLog,pilotCheck,clearSync(){clearTimeout(SYNC.timer);SYNC.dirty={}},deriveKey,encConn,decConn,signIn,pull,flushSync,markLocal,signOut,syncPick,pend,saveFlightAs,openFlight,deleteFlight,changePw,deleteAccount,renderAcc,rwyEnds,autoRwy,clean,acFind,render,sheetText};
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
 }
 </script>
