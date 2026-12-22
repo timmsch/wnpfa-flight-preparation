@@ -806,7 +806,7 @@ describe('Route finding and weather along the route',()=>{
   W.S.rules='IFR';W.S.fpl_route='';W.CONN={proxy:'https://p.example'};const fw=document.getElementById('app').contentWindow,o=fw.fetch;let n=0;fw.fetch=()=>{n++;return new Promise(()=>{})};
   try{await W.findRoute(true)}finally{fw.fetch=o}eq(n,0,'request sent');const R=W.routeCur();eq(R.pts.length,2);has(W.routeSrcTxt(R),'type your route');
   W.render();['c_arUser','c_arPass','fplVal','fplFile','fplStat','fplCan','connForget','o_crName','arAcNote'].forEach(id=>ok(!D.getElementById(id),id));ok(D.getElementById('fplCopy'),'copy button');
-  ok(!/autorouter/i.test(D.body.innerText),'autorouter still named on the page');eq(W.clean(Object.assign(W.DEF(),{ac:'ar:12',route_dec:{},fpl_ar:{}})).ac,'own');
+  ok(!/autorouter/i.test(D.body.innerText),'autorouter still named on the page');eq(W.clean(Object.assign(W.DEF(),{ac:'ar:12',route_dec:{},fpl_ar:{}})).ac,'delpa');
   const c=W.clean(Object.assign(W.DEF(),{ac:'ar:12',route_dec:{x:1},fpl_ar:{id:1}}));ok(!('route_dec' in c)&&!('fpl_ar' in c),'old autorouter state kept');W.S.rules='VFR'});
  test('VFR route without the data proxy is the direct line, said so',async()=>{W.CONN={proxy:''};await W.findRoute(true);const R=W.routeCur();eq(R.pts.length,2);ok(!R.pending);has(R.note,'data proxy')});
  test('Model by region: ICON-CH1 in the Alps, ICON-D2, AROME, ICON-2I, UKV, ICON-EU, GFS',()=>{eq(W.regionModel(47.45,8.55),'meteoswiss_icon_ch1');eq(W.regionModel(48.69,9.22),'icon_d2');eq(W.regionModel(48.85,2.35),'meteofrance_arome_france_hd');
@@ -1381,6 +1381,8 @@ describe('Logbook (EASA FCL.050)',()=>{
    W.lgSave(f('n','SELF'));eq(W.LOG.list[5].pic,'Jörg Pilot','saved flight follows the choice');
    M.self='';g.querySelector('[data-psf=""]').click();has(FD.getElementById('psfMsg').textContent,'No name');eq(W.LOG.list[0].pic,'Jörg Pilot','without a name nothing is lost')}
   finally{W.LOG.list=keep;M.self=k[0];M.picSelf=k[1];W.saveL&&W.saveL();W.psfShow();FD.getElementById('psfMsg').textContent=''}});
+ test('Briefing aircraft: only the aircraft with flight-manual data, no manual aircraft',()=>{const o=[...FD.getElementById('ac').options].map(x=>x.value);eq(o.join(','),'delpa,dekdm');ok(!/Other aircraft/.test(FD.getElementById('ac').textContent),'manual option still there');
+  eq(W.clean(Object.assign(W.DEF(),{ac:'own'})).ac,'delpa','a saved manual aircraft becomes D-ELPA');eq(W.clean(Object.assign(W.DEF(),{ac:'dekdm'})).ac,'dekdm')});
  test('Pilots: toggle between your account name and SELF for the PIC column of new flights',()=>{const M=W.LOG.meta,k=[M.self,M.picSelf],g=FD.getElementById('lm_picSelf');ok(g,'toggle missing');ok(!FD.querySelector('select#lm_picSelf'),'still a select');
   try{M.self='Tim Pilot';M.picSelf='';W.psfShow();const nb=FD.getElementById('psfName'),sb=g.querySelector('[data-psf="1"]');eq(nb.textContent,'Tim Pilot','stored name shown');ok(nb.classList.contains('on'),'name active');eq(W.selfPic(),'Tim Pilot');
    sb.click();eq(M.picSelf,'1');ok(sb.classList.contains('on')&&!nb.classList.contains('on'),'SELF active');eq(sb.getAttribute('aria-pressed'),'true');eq(W.selfPic(),'SELF');

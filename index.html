@@ -285,7 +285,7 @@ body.scr:not(.lgb):not(.set):not(.acc):not(.locked):not(.modal) .topfab{opacity:
   <div class="top"><h1>Flight Preparation</h1><nav><a href="#" id="navBrf">Briefing</a><a href="#logbook" id="navLog">Logbook</a><a href="#settings" id="navSet">Settings</a><button id="themeBtn" class="themeb" aria-label="Switch colour theme"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="5" fill="currentColor"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span id="themeTxt">Dark</span></button><a href="#account" id="navAcc" class="navic" aria-label="Sign in" title="Sign in"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></a></nav></div>
   <div class="flight">
    <div class="f"><span>Flight rules</span><div class="seg"><label><input type="radio" name="rules" value="VFR" data-k="rules" id="r_vfr"><span>VFR</span></label><label><input type="radio" name="rules" value="IFR" data-k="rules" id="r_ifr"><span>IFR</span></label></div></div>
-   <label class="f"><span>Aircraft</span><select id="ac" data-k="ac"><option value="delpa">D-ELPA · P28A</option><option value="dekdm">D-EKDM · C172</option><option value="own">Other aircraft (manual data)</option></select><small class="apn" id="acSrc"></small></label>
+   <label class="f"><span>Aircraft</span><select id="ac" data-k="ac"><option value="delpa">D-ELPA · P28A</option><option value="dekdm">D-EKDM · C172</option></select><small class="apn" id="acSrc"></small></label>
    <label class="f"><span>ETD (local time)</span><input id="etd" type="datetime-local" data-k="etd"><small class="apn" id="dayNight"></small></label>
    <div class="f ap"><label for="dep"><span>Departure (ICAO or name)</span></label><div class="acw"><input id="dep" data-k="dep" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="acl_dep" aria-autocomplete="list"><button type="button" class="acb" data-acb="dep" tabindex="-1" aria-label="Show departure list">▼</button><ul class="acl" id="acl_dep" role="listbox" hidden></ul></div><small class="apn" id="nm_dep"></small></div>
    <div class="f ap"><label for="dst"><span>Destination (ICAO or name)</span></label><div class="acw"><input id="dst" data-k="dst" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="acl_dst" aria-autocomplete="list"><button type="button" class="acb" data-acb="dst" tabindex="-1" aria-label="Show destination list">▼</button><ul class="acl" id="acl_dst" role="listbox" hidden></ul></div><small class="apn" id="nm_dst"></small></div>
@@ -1209,7 +1209,7 @@ function windFor(k,F){const d=etdD(),T=d?+d+(k=='dst'?F.tripMin*6e4:0):null,met=
  const W=rwxCur();if(W){const p=k=='dst'?W.pts[W.pts.length-1]:W.pts[0],s=p.sfc;if(s.ws!=null&&s.wd!=null)return{ws:Math.round(s.ws),wd:Math.round(s.wd/10)*10||360,gs:s.gust!=null&&s.gust>=s.ws+10?Math.round(s.gust):null,src:'model '+rwmName(p.m)+' '+utz(new Date(p.t))}}
  return hasM?Object.assign({},met,{src:'METAR (observed away from the '+(k=='dep'?'ETD':'ETA')+')'}):null}
 function acOpts(){const el=$('ac');if(!el)return;
- el.innerHTML=Object.keys(POHS).map(k=>'<option value="'+k+'">'+POHS[k].opt+'</option>').join('')+'<option value="own">Other aircraft (manual data)</option>';el.value=S.ac}
+ el.innerHTML=Object.keys(POHS).map(k=>'<option value="'+k+'">'+POHS[k].opt+'</option>').join('');el.value=S.ac}
 /* ---------- Aircraft Info Desk (AID): status and open defects of the chosen aircraft ---------- */
 let AID={at:0,res:[],fnd:[],err:'',stale:'',tried:0,busy:false};
 const aidCan=()=>!!proxyUrl();
@@ -2388,11 +2388,11 @@ function sheetText(){
 const SHARE_RE=/^#b-([a-z0-9]{6,16})$/;
 function route(){const L=locked(),s=!L&&location.hash=='#settings',a=L||location.hash=='#account',g=!L&&/^#logbook(\/[a-z]+)?$/.test(location.hash);document.body.classList.toggle('locked',L);if(g){const t=location.hash.split('/')[1]||'flights';LGTAB=LTABS.some(x=>x[0]==t)?t:'flights';afLoad()}document.body.classList.toggle('set',s);document.body.classList.toggle('acc',a);document.body.classList.toggle('lgb',g);$('navSet').classList.toggle('on',s);$('navAcc').classList.toggle('on',a);$('navLog').classList.toggle('on',g);$('navBrf').classList.toggle('on',!s&&!a&&!g);$('navBrf').toggleAttribute('aria-current',!s&&!a&&!g);if(!s&&!a&&!g)aidAuto();if(a||g)window.scrollTo(0,0);if(g)renderLog();if(g&&!s)lgTabsShow();if(s)window.scrollTo(0,0);const m=!L&&location.hash.match(SHARE_RE);if(m&&SHARED!==m[1])openShared(m[1])}
 function clean(s){
- if(!['VFR','IFR'].includes(s.rules))s.rules='VFR';if(!['delpa','dekdm','own'].includes(s.ac)&&!/^ar:\d+$/.test(String(s.ac||'')))s.ac='delpa';if(!['55','65','75'].includes(String(s.f_pwr)))s.f_pwr='65';
+ if(!['VFR','IFR'].includes(s.rules))s.rules='VFR';if(!POHS[s.ac])s.ac='delpa';if(!['55','65','75'].includes(String(s.f_pwr)))s.f_pwr='65';
  s.nhide=s.nhide&&typeof s.nhide=='object'?s.nhide:{};s.chk=s.chk&&typeof s.chk=='object'?s.chk:{};
  if(typeof s.acoa_auto!='boolean')s.acoa_auto=!(s.acoa||'').trim()||/^Weather below minima en route or at [\w-]+: divert to [\w-]+ or return to [\w-]+\.$/.test(s.acoa.trim());
  delete s.route_mode;if(String(s.fpl_route||'').trim().toUpperCase()=='DCT')s.fpl_route='';if(!RWM.some(m=>m[0]==s.rwx_model))s.rwx_model='auto';
- delete s.windy;delete s.route_dec;delete s.fpl_ar;if(/^ar:/.test(String(s.ac||'')))s.ac='own';['o_cruise','o_crName','o_arAt'].forEach(k=>{delete s[k]});['nsrc','aloft','wxsrc','atis','route','rwx','sig'].forEach(k=>{if(!s[k]||typeof s[k]!='object')s[k]=k=='nsrc'?{src:'sample'}:null});if(typeof s.nfir!='string')s.nfir='';
+ delete s.windy;delete s.route_dec;delete s.fpl_ar;['o_cruise','o_crName','o_arAt'].forEach(k=>{delete s[k]});['nsrc','aloft','wxsrc','atis','route','rwx','sig'].forEach(k=>{if(!s[k]||typeof s[k]!='object')s[k]=k=='nsrc'?{src:'sample'}:null});if(typeof s.nfir!='string')s.nfir='';
  if(s.nst&&typeof s.nst=='object'){Object.keys(s.nst).forEach(k=>{if(s.nst[k]=='n')s.nhide[k]=true});delete s.nst}
  return s;
 }
