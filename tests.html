@@ -1373,6 +1373,14 @@ describe('Logbook (EASA FCL.050)',()=>{
  test('Your name comes from the account only: no name field in the logbook',()=>{ok(!FD.getElementById('lm_self'),'logbook name field still there');const M=W.LOG.meta,k=M.self;
   try{const n=FD.getElementById('pf_name');n.value='Account Name';n.dispatchEvent(new Event('input',{bubbles:true}));eq(W.covData().name,'Account Name');
    n.value='';n.dispatchEvent(new Event('input',{bubbles:true}));W.lgCovShow();has(FD.getElementById('lgCovData').textContent,'enter your name in your account')}finally{M.self=k}});
+ test('Pilots: the name / SELF toggle rewrites your entry in all flights, other pilots stay',()=>{const M=W.LOG.meta,k=[M.self,M.picSelf],keep=W.LOG.list,g=FD.getElementById('lm_picSelf');
+  const f=(id,pic,crew,fn)=>({id,date:'2026-01-02',dep:'EDDS',arr:'EDNY',off:'08:00',on:'09:00',tot:60,mode:'SE',fn:fn||'PIC',pic,crew:crew||''}),col=c=>W.LOG.list.map(e=>e[c]).join('|');
+  try{M.self='Jörg Pilot';M.picSelf='';W.LOG.list=[f('a','SELF'),f('b','Pilot, Joerg'),f('c','Anna Other','self','DUAL'),f('d',''),f('e','Jörg Pilotson')];
+   g.querySelector('[data-psf="1"]').click();eq(col('pic'),'SELF|SELF|Anna Other||Jörg Pilotson');eq(col('crew'),'||SELF||');has(FD.getElementById('psfMsg').textContent,'2 flights changed');
+   g.querySelector('[data-psf=""]').click();eq(col('pic'),'Jörg Pilot|Jörg Pilot|Anna Other||Jörg Pilotson');eq(col('crew'),'||Jörg Pilot||');eq(W.selfApply(),0,'nothing left');
+   W.lgSave(f('n','SELF'));eq(W.LOG.list[5].pic,'Jörg Pilot','saved flight follows the choice');
+   M.self='';g.querySelector('[data-psf=""]').click();has(FD.getElementById('psfMsg').textContent,'No name');eq(W.LOG.list[0].pic,'Jörg Pilot','without a name nothing is lost')}
+  finally{W.LOG.list=keep;M.self=k[0];M.picSelf=k[1];W.saveL&&W.saveL();W.psfShow();FD.getElementById('psfMsg').textContent=''}});
  test('Briefing aircraft: only the aircraft with flight-manual data, no manual aircraft',()=>{const o=[...FD.getElementById('ac').options].map(x=>x.value);eq(o.join(','),'delpa,dekdm');ok(!/Other aircraft/.test(FD.getElementById('ac').textContent),'manual option still there');
   eq(W.clean(Object.assign(W.DEF(),{ac:'own'})).ac,'delpa','a saved manual aircraft becomes D-ELPA');eq(W.clean(Object.assign(W.DEF(),{ac:'dekdm'})).ac,'dekdm')});
  test('Pilots: toggle between your account name and SELF for the PIC column of new flights',()=>{const M=W.LOG.meta,k=[M.self,M.picSelf],g=FD.getElementById('lm_picSelf');ok(g,'toggle missing');ok(!FD.querySelector('select#lm_picSelf'),'still a select');
