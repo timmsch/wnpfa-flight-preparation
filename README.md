@@ -127,6 +127,7 @@ Everything lives in `index.html`: open it in a browser, no build step.
 - Significant weather chart (SWC): WAFC mid-level Europe chart FL100–FL450 or the high-level chart FL250–FL630 (aviationweather.gov).
 - Runway wind by arrival time: METAR near ETD/ETA, else the TAF group in force, else the model.
 - Runway choice: departure and destination runways are chosen by the wind for the time: paved before grass whenever a paved runway is within your crosswind and tailwind limits (gusts counted), then the most headwind, the least crosswind and the longest. A runway picked by hand is kept.
+- Gusts: limits (wind, crosswind, tailwind) are judged on the steady wind; gusts beyond them give a yellow hint for takeoff or landing.
 - Safety factors by operation: Part-NCO and Part-NCC (no factor in the rules) or Part-CAT with performance class A (turbojet 60 % / turboprop 70 % of the LDA), B (take-off × 1.25 within the TORA, landing within 70 % of the LDA) or C; the larger of the legal and your personal factor applies. Surface and slope factors are the EASA AMC values (grass dry 1.2 / 1.15, wet 1.3 / 1.32, wet paved 1.0 / 1.15, 5 % per 1 % slope).
 
 ## Live data

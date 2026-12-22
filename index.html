@@ -517,7 +517,7 @@ body.scr:not(.lgb):not(.set):not(.acc):not(.locked):not(.modal) .topfab{opacity:
    <label class="f"><span>Add to approach RVR/VIS m</span><input data-s="ifrAddV" id="s_ifrAddV" inputmode="numeric"></label></div><p class="sum">Personal margin on published minima for departure return and destination.</p></div>
   <div class="card"><h3>Wind</h3><div class="fr">
    <label class="f"><span>Maximum wind kt</span><input data-s="maxWind" id="s_maxWind" inputmode="numeric"></label>
-   <label class="f"><span>Maximum gust kt</span><input data-s="maxGust" id="s_maxGust" inputmode="numeric"></label>
+   <label class="f"><span>Gusts: hint above kt</span><input data-s="maxGust" id="s_maxGust" inputmode="numeric"></label>
    <label class="f"><span>Maximum crosswind kt</span><input data-s="maxXw" id="s_maxXw" inputmode="numeric"></label>
    <label class="f"><span>Maximum tailwind kt</span><input data-s="maxTw" id="s_maxTw" inputmode="numeric"></label></div></div>
   <div class="card"><h3>Fuel</h3><div class="fr">
@@ -808,7 +808,9 @@ function minima(k){
  return{c:num(S.iAltDH)+200,v:num(S.iAltV)+(S.iAltT=='3d'?800:1000),lab:'alternate planning minima'};
 }
 function below(o,mn){const r=[];if(o.vis!=null&&o.vis<mn.v)r.push('visibility '+fm(o.vis)+' m');if(o.ceil!=null&&o.ceil<mn.c)r.push('ceiling '+fm(o.ceil)+' ft');return r}
-function windX(o){const r=[];if(o.ws!=null&&o.ws>num(PS.maxWind))r.push('wind '+o.ws+' kt > '+PS.maxWind);if(o.gs&&o.gs>num(PS.maxGust))r.push('gusts '+o.gs+' kt > '+PS.maxGust);return r}
+function windX(o){const r=[];if(o.ws!=null&&o.ws>num(PS.maxWind))r.push('wind '+o.ws+' kt > '+PS.maxWind);return r}
+/* gusts never break a minimum: they are a yellow hint that the limit could be exceeded at takeoff or landing */
+const gustX=(o,k)=>o.gs&&o.gs>num(PS.maxGust)?'gusts '+o.gs+' kt could exceed your limit of '+PS.maxGust+' kt at '+(k=='dep'?'takeoff':'landing'):'';
 const etdD=()=>{const d=new Date(S.etd);return isNaN(d)?null:d};
 /* Approach category the conditions call for (ICAO Annex 6 / Doc 9365; EASA SPA.LVO): ceiling as proxy for DH, RVR or visibility */
 function apCat(o){
@@ -830,7 +832,7 @@ function evalWx(k,tripMin){
  else{const b=below(met,mn);
   if(b.length)add(mn.soft&&b.every(x=>x.startsWith('ceiling'))?1:2,'METAR below '+mn.lab+': '+b.join(', '));
   else add(0,'METAR above '+mn.lab+' ('+fm(mn.c)+' ft / '+fm(mn.v)+' m)');
-  if(k!='alt'){const w=windX(met);if(w.length)add(2,'METAR beyond personal wind limit: '+w.join(', '))}
+  if(k!='alt'){const w=windX(met);if(w.length)add(2,'METAR beyond personal wind limit: '+w.join(', '));const gx=gustX(met,k);if(gx)add(1,'METAR: '+gx)}
   hz(met).forEach(h=>add(1,'METAR: '+h));}
  if(!taf){if(k!='alt'||S.rules=='IFR')add(1,'No TAF pasted')}
  else{
@@ -840,7 +842,7 @@ function evalWx(k,tripMin){
   taf.g.forEach(g=>{g.inw=!w||(g.from<w[1]&&g.to>w[0]);g.lvl=0;if(!g.inw)return;
    const soft=/TEMPO|PROB/.test(g.type),b=below(g.o,mn);
    if(b.length){g.lvl=soft||mn.soft&&b.every(x=>x.startsWith('ceiling'))?1:2;add(g.lvl,'TAF '+g.type+': '+b.join(', ')+' below '+mn.lab)}
-   if(k!='alt'){const wx=windX(g.o);if(wx.length){const l=soft?1:2;g.lvl=Math.max(g.lvl,l);add(l,'TAF '+g.type+': '+wx.join(', '))}}
+   if(k!='alt'){const wx=windX(g.o);if(wx.length){const l=soft?1:2;g.lvl=Math.max(g.lvl,l);add(l,'TAF '+g.type+': '+wx.join(', '))}const gx=gustX(g.o,k);if(gx){g.lvl=Math.max(g.lvl,1);add(1,'TAF '+g.type+': '+gx)}}
    hz(g.o).forEach(h=>{g.lvl=Math.max(g.lvl,1);add(1,'TAF '+g.type+': '+h)});worst=Math.max(worst,g.lvl)});
   if(!worst)add(0,'TAF in time window above '+mn.lab);
   taf.g.forEach(g=>{if(!g.inw)return;const a=apCat(g.o);if(a&&(!R.tafAp||a.l>R.tafAp.l))R.tafAp=a});
@@ -2160,8 +2162,13 @@ function perf(k,wx,mass){
  if(req>av)ms.unshift([2,'Required '+fm(req)+' m exceeds available '+fm(av)+' m']);
  else if(use>num(PS.rwyUse))ms.unshift([1,'Uses '+fm(use)+' % of the runway (your limit '+PS.rwyUse+' %)']);
  else ms.unshift([0,'Margin '+fm(av-req)+' m, '+fm(use)+' % of the runway']);
- if(tw>num(PS.maxTw))ms.push([2,'Tailwind '+fm(tw)+' kt above your limit of '+PS.maxTw+' kt']);else if(tw>0)ms.push([1,'Tailwind '+fm(tw)+' kt']);
- if(xwg>num(PS.maxXw))ms.push([2,'Crosswind '+fm(xwg)+' kt above your limit of '+PS.maxXw+' kt']);
+ /* limits are judged on the steady wind; gusts only give a yellow hint (the distance above still uses the gusting tailwind) */
+ const tws=wd&&wd.gs&&!wd.vrb&&tw>0?tw*wd.ws/wd.gs:tw,at=' at '+(to?'takeoff':'landing');
+ if(tws>num(PS.maxTw))ms.push([2,'Tailwind '+fm(tws)+' kt above your limit of '+PS.maxTw+' kt']);
+ else if(tw>num(PS.maxTw))ms.push([1,'Tailwind '+fm(tws)+' kt; in gusts up to '+fm(tw)+' kt, could exceed your limit of '+PS.maxTw+' kt'+at]);
+ else if(tw>0)ms.push([1,'Tailwind '+fm(tw)+' kt']);
+ if(xw>num(PS.maxXw))ms.push([2,'Crosswind '+fm(xw)+' kt above your limit of '+PS.maxXw+' kt']);
+ else if(xwg>num(PS.maxXw))ms.push([1,'Crosswind '+fm(xw)+' kt; in gusts up to '+fm(xwg)+' kt, could exceed your limit of '+PS.maxXw+' kt'+at]);
  else if(xwg>A.xw)ms.push([1,'Crosswind '+fm(xwg)+' kt above demonstrated '+A.xw+' kt']);
  if(note)ms.push([1,note]);
  ms.forEach(x=>lvl=Math.max(lvl,x[0]));
@@ -2193,7 +2200,7 @@ function render(){{const c=(S.ops||'NCO')=='CAT';$('pclsW').hidden=!c;$('opsNote
  const B=wb(F);lastWB=B;
  const wx={dep:evalWx('dep',F.tripMin),dst:evalWx('dst',F.tripMin),alt:evalWx('alt',F.tripMin)};wx.dep.wind=windFor('dep',F);wx.dst.wind=windFor('dst',F);
  ['dep','dst','alt'].forEach(k=>{const R=wx[k];$('ic_'+k).textContent=R.ic;const c=$('cat_'+k);c.className='pill c-'+(R.met?R.cat:'none');c.textContent=R.met?R.cat+(R.ap?' · '+R.ap.c:''):'–';$('dec_'+k).innerHTML=wxCard(R);const m=(S['m_'+k]||'').trim(),t=(S['t_'+k]||'').trim();const lab=(x,w)=>/^(METAR|SPECI|TAF)\b/.test(x)?esc(x).replace(/^(\S+)/,'<b>$1</b>'):'<b>'+w+'</b> '+esc(x);$('mx_'+k).innerHTML=m?lab(m,'METAR'):'<span class="sum">No METAR'+(R.ic?' for '+esc(R.ic):'')+'.</span>';$('tx_'+k).innerHTML=t?lab(t,'TAF').replace(/\s+(BECMG|TEMPO|PROB\d\d(?: TEMPO)?|FM\d{6})\b/g,'<br>&nbsp;&nbsp;$1'):'<span class="sum">No TAF.</span>';const A=atisFor(k),ax=$('ax_'+k);ax.hidden=!A;ax.innerHTML=A?A.list.map(x=>'<b>'+esc(atisLab(x))+'</b> '+esc(x.txt)).join('<br>')+(atisOld(A)?'<br><span class="sum">Older than 90 minutes.</span>':''):''});
- const vm=minima('dep');$('vfrMinTxt').innerHTML='<b>'+fm(vm.c)+' ft</b> ceiling, <b>'+fm(vm.v)+' m</b> visibility'+(S.light=='night'?' (night)':'')+', wind up to '+fm(num(PS.maxWind))+' kt, gusts up to '+fm(num(PS.maxGust))+' kt.';
+ const vm=minima('dep');$('vfrMinTxt').innerHTML='<b>'+fm(vm.c)+' ft</b> ceiling, <b>'+fm(vm.v)+' m</b> visibility'+(S.light=='night'?' (night)':'')+', wind up to '+fm(num(PS.maxWind))+' kt. Gusts above '+fm(num(PS.maxGust))+' kt are a hint only.';
  const pm=minima('alt');$('planMin').textContent='Alternate planning minima: '+fm(pm.c)+' ft / '+fm(pm.v)+' m (DH/MDH + 200 ft, visibility + '+(S.iAltT=='3d'?'800':'1000')+' m). Personal add-on: +'+num(PS.ifrAddH)+' ft / +'+num(PS.ifrAddV)+' m.';
  ['W','N','A','B'].forEach(g=>$('chk'+g).innerHTML=ckHtml(g));
  let lW=Math.max(...['dep','dst','alt'].map(k=>wx[k].skip?0:wx[k].lvl));if(ckOpen('W').length)lW=Math.max(lW,1);
@@ -2597,7 +2604,7 @@ twoStep($('a_del'),'Delete account',accRun('pwMsg',async()=>{if(!$('a_pw0').valu
 /* Test hook for tests.html: read access to state and the calculation functions */
 window.__wnpfa={get S(){return S},set S(v){S=v},get PS(){return PS},set PS(v){PS=v},get AP(){return AP},
  DEF,SDEF,DELPA,CH,CR,chartFull,esc,num,fm,hm,hmz,fold,isPIC,isCOP,irValid,paHpa,hpaFt,yBefore,daysTo,ymd,tafTime,nTime,visTxt,windTxt,expTxt,lgTime,lgSorted,regStats,impDateFmt,impDurFmt,impYes,fplId,fplType,etdD,etaD,parseMetar,parseTaf,catOf,apCat,evalWx,minima,fuel,wb,inPoly,perf,sunEl,nightInfo,
- fplText,fplNeed,pilotCheck,acoaGen,splitN,catN,nGroups,firAuto,firList,qPos,nWhy,segNM,applyWx,applyNotams,loadNotams,loadWx,lvlFor,brg,aloftUrl,aloftParse,aloftWind,loadAloft,get CONN(){return CONN},set CONN(v){CONN=v},get ACCT(){return ACCT},set ACCT(v){ACCT=v;saveA()},get GATEOFF(){return GATEOFF},set GATEOFF(v){GATEOFF=v},route,locked,accHost,picName,profName,sigFor,genTime,sheetText,renderProf,get FLIGHTS(){return FLIGHTS},get LOG(){return LOG},set LOG(v){LOG=normLog(v)},pMin,blockMin,utcAt,nightCalc,lgTotals,recency,reval,expState,lgCsv,normLog,ftl,fiReval,typeReval,recMatch,afIndex,afGet,afSearch,afVisits,lgPeriod,lgFilter,lgAgg,lgGroup,lgTotalsData,lapl,limitsData,regRead,regSave,regDelete,regFill,regFromLog,lgRegFill,get LGF(){return LGF},set LGF(v){LGF=v},get LGTAB(){return LGTAB},csvRows,impParse,impReg,impSim,adIcao,afReplace,afVisitedHtml,lgAuto,t4,routeCountries,isFI,isFE,lgFnNorm,fnLabel,lgTimeErr,lgSwap,hhmmOk,fmtT,lgRegInfo,lgRegFill,lgAdCheck,lgVisited,regK,phSet,phEval,phAdd,phRender,ph:()=>PH,aidfDates,acOpts,routeMap,mapView,mapViewOf,mapViewZ,mapZoomAt,mapPan,mapKey,mapRender,MAPV,thinLL,asTxt,rMode,routeKey,routeCur,apPt,parseRoute,userRoute,navIndex,rtCoord,rtDest,userRouteTxt,routeLegs,AC,fplEq,acReg,POHS,isPoh,aidMsgs,aidFor,aidSet,aidReset,aidHtml,aidAuto,aidLvl,lgIfrFill,lgTypeLock,lgNightMin,lgCheck,lgCheckHtml,mfrOnly,normLog,atisParse,atisFor,atisLab,loadAtis,routeItem15,fplCoord,fplRoute,hull,thin,grow,cuts,pIn,asAvoid,asFt,vfrPath,findRoute,regionModel,rSamples,rwxUrl,rwxParse,rwxKey,rwxCur,rAt,rwxWind,rwxHints,rwxSvg,rwxHtml,cbEst,terrAt,sigHits,sigTxt,sigLvl,ptInPoly,metTime,windFor,routeSrcTxt,fWind,gcNM,distAuto,fDist,fAltd,wxKey,windAuto,aloftKey,autoRun,AUTO,get WMODELS(){return WMODELS},lgClose,lgSync,lgStep,pilotNames,pilotSug,sugShow,lgCopyLast,apGet,apFromAf,acFind,fplPlace,get LGSHOW(){return LGSHOW},set LGSHOW(v){LGSHOW=v},lgChartData,lgFnData,lgFnHtml,drawLgChart,niceStep,get LGCH(){return LGCH},set LGCH(v){LGCH=v},ckAuto,convCheck,mapWxLayer,wmsBox,swcUrl,rvSet:v=>{RVM=v},ckDone,picIsMe,notify,notifyClose,isLP,lpLevel,lpList,lpDate,lgMatch,lgFltHtml,lgShow,regMatch,get LGS(){return LGS},set LGS(v){LGS=v},RGQ,regTableHtml,lgTableHtml,lgStatHtml,openItems,openCount,brfTitle,printBrf,printDone,ckList,ckOpen,get LAST(){return LAST},lgIcaoFix,afSearch,impDate,impClock,impDur,impRow,impBuild,impApply,lgKey,lgBackup,lgRestore,impLoad,get IMP(){return IMP},legalF,safeF,SURFF,psFix,psfShow,selfApply,lvParse,lvTxt,cruiseFt,cruiseLow,itemLvl,selfPic,covData,covLic,lgPrintHtml,lgCoverHtml,lgCovShow,lgOpen,lgRead,lgSave,lgDelete,renderLog,pilotCheck,clearSync(){clearTimeout(SYNC.timer);SYNC.dirty={}},deriveKey,encConn,decConn,signIn,pull,flushSync,markLocal,signOut,syncPick,pend,saveFlightAs,openFlight,deleteFlight,changePw,deleteAccount,renderAcc,rwyEnds,autoRwy,bestRwy,clean,acFind,render,sheetText};
+ fplText,fplNeed,pilotCheck,acoaGen,splitN,catN,nGroups,firAuto,firList,qPos,nWhy,segNM,applyWx,applyNotams,loadNotams,loadWx,lvlFor,brg,aloftUrl,aloftParse,aloftWind,loadAloft,get CONN(){return CONN},set CONN(v){CONN=v},get ACCT(){return ACCT},set ACCT(v){ACCT=v;saveA()},get GATEOFF(){return GATEOFF},set GATEOFF(v){GATEOFF=v},route,locked,accHost,picName,profName,sigFor,genTime,sheetText,renderProf,get FLIGHTS(){return FLIGHTS},get LOG(){return LOG},set LOG(v){LOG=normLog(v)},pMin,blockMin,utcAt,nightCalc,lgTotals,recency,reval,expState,lgCsv,normLog,ftl,fiReval,typeReval,recMatch,afIndex,afGet,afSearch,afVisits,lgPeriod,lgFilter,lgAgg,lgGroup,lgTotalsData,lapl,limitsData,regRead,regSave,regDelete,regFill,regFromLog,lgRegFill,get LGF(){return LGF},set LGF(v){LGF=v},get LGTAB(){return LGTAB},csvRows,impParse,impReg,impSim,adIcao,afReplace,afVisitedHtml,lgAuto,t4,routeCountries,isFI,isFE,lgFnNorm,fnLabel,lgTimeErr,lgSwap,hhmmOk,fmtT,lgRegInfo,lgRegFill,lgAdCheck,lgVisited,regK,phSet,phEval,phAdd,phRender,ph:()=>PH,aidfDates,acOpts,routeMap,mapView,mapViewOf,mapViewZ,mapZoomAt,mapPan,mapKey,mapRender,MAPV,thinLL,asTxt,rMode,routeKey,routeCur,apPt,parseRoute,userRoute,navIndex,rtCoord,rtDest,userRouteTxt,routeLegs,AC,fplEq,acReg,POHS,isPoh,aidMsgs,aidFor,aidSet,aidReset,aidHtml,aidAuto,aidLvl,lgIfrFill,lgTypeLock,lgNightMin,lgCheck,lgCheckHtml,mfrOnly,normLog,atisParse,atisFor,atisLab,loadAtis,routeItem15,fplCoord,fplRoute,hull,thin,grow,cuts,pIn,asAvoid,asFt,vfrPath,findRoute,regionModel,rSamples,rwxUrl,rwxParse,rwxKey,rwxCur,rAt,rwxWind,rwxHints,rwxSvg,rwxHtml,cbEst,terrAt,sigHits,sigTxt,sigLvl,ptInPoly,metTime,windFor,routeSrcTxt,fWind,gcNM,distAuto,fDist,fAltd,wxKey,windAuto,aloftKey,autoRun,AUTO,get WMODELS(){return WMODELS},lgClose,lgSync,lgStep,pilotNames,pilotSug,sugShow,lgCopyLast,apGet,apFromAf,acFind,fplPlace,get LGSHOW(){return LGSHOW},set LGSHOW(v){LGSHOW=v},lgChartData,lgFnData,lgFnHtml,drawLgChart,niceStep,get LGCH(){return LGCH},set LGCH(v){LGCH=v},ckAuto,convCheck,mapWxLayer,wmsBox,swcUrl,rvSet:v=>{RVM=v},ckDone,picIsMe,notify,notifyClose,isLP,lpLevel,lpList,lpDate,lgMatch,lgFltHtml,lgShow,regMatch,get LGS(){return LGS},set LGS(v){LGS=v},RGQ,regTableHtml,lgTableHtml,lgStatHtml,openItems,openCount,brfTitle,printBrf,printDone,ckList,ckOpen,get LAST(){return LAST},lgIcaoFix,afSearch,impDate,impClock,impDur,impRow,impBuild,impApply,lgKey,lgBackup,lgRestore,impLoad,get IMP(){return IMP},legalF,safeF,SURFF,psFix,psfShow,selfApply,lvParse,lvTxt,cruiseFt,cruiseLow,itemLvl,gustX,selfPic,covData,covLic,lgPrintHtml,lgCoverHtml,lgCovShow,lgOpen,lgRead,lgSave,lgDelete,renderLog,pilotCheck,clearSync(){clearTimeout(SYNC.timer);SYNC.dirty={}},deriveKey,encConn,decConn,signIn,pull,flushSync,markLocal,signOut,syncPick,pend,saveFlightAs,openFlight,deleteFlight,changePw,deleteAccount,renderAcc,rwyEnds,autoRwy,bestRwy,clean,acFind,render,sheetText};
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
 }
 </script>
