@@ -114,7 +114,7 @@ Everything lives in `index.html`: open it in a browser, no build step.
   class A–D TMA/CTA below the cruise altitude (airspace from openAIP through the data proxy, which holds the key);
   IFR routes are typed into the route field (direct line until then). The route length goes into the
   fuel plan and the route into item 15.
-- Route definition at the top, below the aerodromes: cruise altitude, item 15 route (found automatically,
+- Route definition at the top, below the aerodromes: cruise altitude in feet or flight level (4500, FL065), item 15 route (found automatically,
   type to override) and an interactive route map (drag, wheel or pinch to zoom, fit button) on OpenStreetMap with the openAIP airspace layer (tiles through the data proxy), the
   airspace the VFR route goes around, SIGMETs and the alternate.
 - Weather along the route: Open-Meteo forecast at the time over each point, with the

@@ -1383,6 +1383,14 @@ describe('Logbook (EASA FCL.050)',()=>{
   finally{W.LOG.list=keep;M.self=k[0];M.picSelf=k[1];W.saveL&&W.saveL();W.psfShow();FD.getElementById('psfMsg').textContent=''}});
  test('Briefing aircraft: only the aircraft with flight-manual data, no manual aircraft',()=>{const o=[...FD.getElementById('ac').options].map(x=>x.value);eq(o.join(','),'delpa,dekdm');ok(!/Other aircraft/.test(FD.getElementById('ac').textContent),'manual option still there');
   eq(W.clean(Object.assign(W.DEF(),{ac:'own'})).ac,'delpa','a saved manual aircraft becomes D-ELPA');eq(W.clean(Object.assign(W.DEF(),{ac:'dekdm'})).ac,'dekdm')});
+ test('Cruise altitude: feet or flight level, used in cruise performance, flight plan and terrain check',()=>{const k={};['f_pa','fpl_lvl','rules','m_dep','m_dst'].forEach(x=>k[x]=W.S[x]);
+  [['FL065',65,6500],['fl75',75,7500],['F100',100,10000],['65',65,6500],['095',95,9500],['4500',null,4500],['4500 ft',null,4500],['A045',null,4500],['800',null,800],['4,500',null,4500],['',null,0],['abc',null,0]].forEach(([v,fl,ft])=>{const l=W.lvParse(v);eq(l.fl,fl,v+' fl');eq(l.ft,ft,v+' ft')});
+  try{const el=FD.getElementById('f_pa');W.S.f_pa='6500';const a=W.fuel();W.S.f_pa='FL065';const b=W.fuel();eq(b.tas,a.tas,'same TAS');eq(b.burn,a.burn);eq(W.lvTxt(),'FL065');
+   el.value='85';el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));eq(W.S.f_pa,'FL085');eq(el.value,'FL085');has(FD.getElementById('fCruise').textContent,'FL085');
+   W.S.fpl_lvl='VFR';W.S.rules='IFR';eq(W.itemLvl(),'F085');W.S.f_pa='5000';eq(W.itemLvl(),'A050');W.S.fpl_lvl='FL90';eq(W.itemLvl(),'F090');W.S.fpl_lvl='VFR';W.S.rules='VFR';eq(W.itemLvl(),'VFR');
+   W.S.f_pa='FL065';W.S.m_dep='METAR EDDS 090950Z 25010KT 9999 SCT040 05/00 Q0993';W.S.m_dst='METAR EDNY 090950Z 25010KT 9999 SCT040 05/00 Q1005';eq(W.cruiseLow(6500).ft,5960,'20 hPa below standard: 540 ft lower');
+   W.S.m_dep=W.S.m_dst='METAR EDDS 090950Z 25010KT 9999 SCT040 05/00 Q1030';eq(W.cruiseLow(6500).ft,6500,'high QNH gives no credit');W.S.f_pa='6500';W.S.m_dep='METAR EDDS 090950Z 25010KT 9999 SCT040 05/00 Q0993';eq(W.cruiseLow(6500).ft,6500,'altitude is on QNH already')}
+  finally{Object.assign(W.S,k);W.render()}});
  test('Pilots: toggle between your account name and SELF for the PIC column of new flights',()=>{const M=W.LOG.meta,k=[M.self,M.picSelf],g=FD.getElementById('lm_picSelf');ok(g,'toggle missing');ok(!FD.querySelector('select#lm_picSelf'),'still a select');
   try{M.self='Tim Pilot';M.picSelf='';W.psfShow();const nb=FD.getElementById('psfName'),sb=g.querySelector('[data-psf="1"]');eq(nb.textContent,'Tim Pilot','stored name shown');ok(nb.classList.contains('on'),'name active');eq(W.selfPic(),'Tim Pilot');
    sb.click();eq(M.picSelf,'1');ok(sb.classList.contains('on')&&!nb.classList.contains('on'),'SELF active');eq(sb.getAttribute('aria-pressed'),'true');eq(W.selfPic(),'SELF');
