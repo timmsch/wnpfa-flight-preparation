@@ -125,6 +125,7 @@ Everything lives in `index.html`: open it in a browser, no build step.
 - SIGMETs crossing the route at the planned time and altitude (aviationweather.gov).
 - Convection check: the weather item "Radar and satellite, convection along the route" ticks itself when the route forecast (CAPE, thunder codes), METAR/TAF (TS, CB, TCU in the time window) and SIGMETs show no sign of convection, and stays open with the reason otherwise.
 - Weather layers on the route map: radar (RainViewer, last 2 hours, Europe), satellite and lightning (Deutscher Wetterdienst, free map service).
+- Surface pressure and fronts: DWD analysis and ICON forecasts up to 108 h (CC BY 4.0), chosen by the ETD. The Met Office charts are only linked: its terms do not allow embedding its images.
 - Significant weather chart (SWC): WAFC mid-level Europe chart FL100–FL450 or the high-level chart FL250–FL630 (aviationweather.gov).
 - Runway wind by arrival time: METAR near ETD/ETA, else the TAF group in force, else the model.
 - Runway choice: departure and destination runways are chosen by the wind for the time: paved before grass whenever a paved runway is within your crosswind and tailwind limits (gusts counted), then the most headwind, the least crosswind and the longest. The choice follows the wind in use (new ETD, METAR, TAF or model). A runway picked by hand is kept until the ETD or the aerodrome changes; a button goes back to the best one.

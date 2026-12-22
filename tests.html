@@ -885,6 +885,13 @@ describe('Route finding and weather along the route',()=>{
  test('Significant weather chart: WAFC mid-level Europe chart by default, high-level on request',()=>{has(W.swcUrl('mid'),'aviationweather.gov/data/products/fax/F24_sigwx_mid_eur.gif');has(W.swcUrl('hi'),'F24_sigwx_hi_c.gif');
   W.S.swc_lvl='mid';W.render();const D=document.getElementById('app').contentDocument;has(D.getElementById('swcImg').dataset.src,'mid_eur');has(D.getElementById('swcNote').textContent,'FL100–FL450');
   W.S.swc_lvl='hi';W.render();has(D.getElementById('swcImg').dataset.src,'hi_c');has(D.getElementById('swcLink').href,'hi_c');W.S.swc_lvl='mid'});
+ test('Surface pressure charts: valid times, choice by ETD, analysis, source named',()=>{const u=(...x)=>Date.UTC(...x),k=[W.S.prs_ch,W.S.etd],g=id=>FD.getElementById(id);
+  const L=W.prsList(u(2026,11,22,20,0));eq(L.map(x=>new Date(x.t).toISOString().slice(5,13)).join(),'12-22T12,12-23T12,12-24T12,12-25T12,12-26T12','after the morning issue');
+  eq(W.prsList(u(2026,11,23,3,0)).map(x=>new Date(x.t).toISOString().slice(5,10)).join(),'12-23,12-23,12-24,12-25,12-26','before the issue the charts are from the day before');
+  const now=u(2026,11,22,20,0);eq(W.prsPick(now,u(2026,11,22,21,0)).k,'v36');eq(W.prsPick(now,u(2026,11,23,9,0)).k,'036');eq(W.prsPick(now,u(2026,11,25,8,0)).k,'084');eq(W.prsPick(now,u(2027,0,20,8,0)).k,'108');
+  try{W.S.prs_ch='auto';W.S.etd=localInput(Date.now()+30*864e5);W.render();has(g('prsImg').dataset.src,'ico_tkboden_na_108');has(g('prsNote').textContent,'more than 18 hours');has(g('prsNote').textContent,'Deutscher Wetterdienst');eq(g('prs_ch').options.length,7);
+   W.S.prs_ch='ana';W.render();has(g('prsImg').dataset.src,'bwk_bodendruck_na_ana');has(g('prsLink').href,'dwd.de');eq(g('prs_ch').value,'ana');W.S.prs_ch='bad';W.render();eq(g('prs_ch').value,'auto')}
+  finally{[W.S.prs_ch,W.S.etd]=k;W.render()}});
  test('Runway wind for the time: METAR near ETD, TAF at the ETA with TEMPO gusts, else the model',()=>{W.S.etd=localInput(Date.UTC(2026,11,9,10,0));const F={tripMin:60};
   W.S.m_dep='METAR EDDS 090950Z 24012KT 9999 FEW030 06/01 Q1015';W.S.t_dep='';eq(W.windFor('dep',F).src,'METAR');
   W.S.m_dst='METAR EDNY 090650Z 18005KT 9999 FEW030 06/01 Q1015';W.S.t_dst='TAF EDNY 090500Z 0906/0918 18005KT 9999 FEW030 FM091030 25015KT 9999 SCT040 TEMPO 0910/0914 25018G30KT';
