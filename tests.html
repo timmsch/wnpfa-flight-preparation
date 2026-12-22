@@ -470,6 +470,13 @@ describe('Pilot profile and sign-off',()=>{
   W.LOG.meta.self='Tim Pilot';W.LOG.meta.sig=SIG;W.S.pic='tim pilot';W.render();ok(FD.querySelector('#sheet .sign img'),'same name, other case');
   W.S.pic='Anna Other';W.render();const sg=FD.querySelector('#sheet .sign');ok(!sg.querySelector('img'),'no signature for another pilot');has(sg.textContent,'Anna Other');
   W.S.pic='';W.LOG.meta.self='SELF';W.LOG.meta.sig='';eq([W.picName(),W.profName()],['','']);W.render();has(W.pilotCheck().ms.map(m=>m[1]).join(),'pilot in command missing')});
+ test('An uploaded signature cannot be drawn over; a drawn one takes more strokes; clearing unlocks the pad',()=>{
+  const c=FD.getElementById('pf_sig'),PE=FD.defaultView.PointerEvent,k=[W.LOG.meta.sig,W.LOG.meta.sigBy],lk=()=>c.parentNode.classList.contains('lock');
+  const stroke=()=>{const r=c.getBoundingClientRect();[['pointerdown',20],['pointermove',60],['pointerup',60]].forEach(([t,x])=>c.dispatchEvent(new PE(t,{clientX:r.left+x,clientY:r.top+20,pointerId:1,bubbles:true})))};
+  try{for(const by of['upload','']){W.LOG.meta.sig=SIG;W.LOG.meta.sigBy=by;W.drawSig();ok(lk(),'locked '+by);ok(!FD.getElementById('pf_lock').hidden,'note shown');stroke();eq(W.LOG.meta.sig,SIG,'unchanged '+by)}
+   FD.getElementById('pf_clear').click();eq(W.LOG.meta.sig,'');ok(!lk()&&!W.sigLocked(),'free after clearing');
+   stroke();const a=W.LOG.meta.sig;ok(a.startsWith('data:image/png'),'drawn');eq(W.LOG.meta.sigBy,'draw');ok(!lk(),'still open for more strokes')}
+  finally{[W.LOG.meta.sig,W.LOG.meta.sigBy]=k;W.drawSig()}});
  test('Profile card: name field writes the logbook name; shown when signed in',()=>{
   W.LOG.meta.self='SELF';W.ACCT={email:'a@b.de',token:'T',key:'k'};W.renderAcc();const n=FD.getElementById('pf_name');ok(!FD.getElementById('accProf').hidden,'visible');
   n.value='Tim Pilot';n.dispatchEvent(new FD.defaultView.Event('input',{bubbles:true}));eq(W.LOG.meta.self,'Tim Pilot');
