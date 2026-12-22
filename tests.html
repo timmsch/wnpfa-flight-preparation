@@ -349,6 +349,16 @@ describe('Accounts',()=>{
  test('A change is sent once, only the changed part',async()=>{setup();const m=server({'PUT /data':()=>({ok:true})});
   try{W.ACCT={email:'a@b.de',token:'T',key:await W.deriveKey('correct horse','a@b.de')};W.markLocal('settings');W.markLocal('settings');await W.flushSync();
    const puts=m.calls.filter(c=>c.k=='PUT /data');eq(puts.length,1);eq(Object.keys(puts[0].b),['settings']);has(FD.getElementById('syncTxt').textContent,'Synced')}finally{m.done()}});
+ test('Save briefing: the sheet is stored with the flight and shown again unchanged; opening loads the flight without it',async()=>{setup();let store=null,list=[];
+  const m=server({'PUT /data/flights/*':c=>{const id=c.k.split('/').pop();store={id,name:c.b.name,flight:JSON.parse(JSON.stringify(c.b.flight))};list=[{id,name:c.b.name,route:'EDDS–EDNY',at:Date.now()}];return{ok:true,flights:list}},'GET /data/flights/*':()=>JSON.parse(JSON.stringify(store)),'PUT /data':()=>({ok:true})});
+  const wait=async f=>{for(let i=0;i<60&&!f();i++)await new Promise(r=>setTimeout(r,25));ok(f(),'timed out')},g=id=>FD.getElementById(id);
+  try{W.ACCT={email:'a@b.de',token:'T',key:await W.deriveKey('correct horse','a@b.de')};W.renderAcc();ok(!g('bs_save').disabled,'button active');g('bs_name').value='Bodensee';g('bs_save').click();await wait(()=>/Bodensee/.test(g('bsList').textContent)&&!g('ntf').hidden);
+   eq(g('ntfT').textContent,'Briefing saved');const b=store.flight.brief;ok(b.html.length>500,'sheet stored');has(b.title,'Briefing EDDS');ok(!W.S.brief,'current flight stays clean');
+   W.S.dep='EDMA';W.render();g('bsList').querySelector('[data-fv]').click();await wait(()=>!g('brfView').hidden);has(g('bvS').textContent,'EDDS');has(g('bvT').textContent,'Bodensee');g('bvX').click();ok(g('brfView').hidden,'closed');
+   await W.openFlight(store.id);eq(W.S.dep,'EDDS');ok(!W.S.brief,'sheet not in the opened flight');
+   delete store.flight.brief;let e='';try{await W.viewBrief(store.id)}catch(x){e=x.message}has(e,'without a briefing sheet');
+   const x=W.safeHtml('<p onclick="a()" id="ac" class="k">T<script>1<\/script><a href="javascript:a()">l</a><img src="data:image/png;base64,AA" onerror="a()"></p>');eq(x,'<p class="k">T<a>l</a><img src="data:image/png;base64,AA"></p>');
+   W.ACCT=null;W.renderAcc();ok(g('bs_save').disabled,'needs sign-in')}finally{m.done();FD.defaultView.location.hash='';g('ntf').hidden=true}});
  test('Saved flights: save under a name, open, delete',async()=>{setup();let list=[];
   const m=server({'PUT /data/flights/*':c=>{const id=c.k.split('/').pop();list=[{id,name:c.b.name,route:'EDDS–EDNY',at:Date.now()}];return{ok:true,flights:list}},
    'GET /data/flights/*':()=>({id:'x',name:'Bodensee',flight:Object.assign(W.DEF(),{dep:'EDMA'})}),'DELETE /data/flights/*':()=>({ok:true,flights:[]}),'PUT /data':()=>({ok:true})});
