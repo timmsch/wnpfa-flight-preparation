@@ -106,7 +106,8 @@ Everything lives in `index.html`: open it in a browser, no build step.
   without an account and keep the data in the browser.
 - Pilot profile in the account: name and a signature (drawn on the screen or uploaded as an
   image). Both go at the end of the briefing with the UTC date and time it was generated; the
-  signature only when the PIC is the profile pilot.
+  signature only when the PIC is the profile pilot. An uploaded signature is locked:
+  it cannot be drawn over until it is cleared.
 - Save briefing (Briefing section): stores the sheet as it is together with the flight in the account; View shows and prints the saved sheet unchanged, Open loads the flight for editing.
 - User accounts (invite-only) that sync settings, the current flight, saved flights,
   the logbook and the live-data connection across devices; see [worker/README.md](worker/README.md).
