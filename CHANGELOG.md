@@ -5,6 +5,10 @@ MAJOR for changes that need action from the user (for example saved data that mu
 Versions before 1.0.0 are pre-releases; 1.0.0 follows once NOTAMs load from a live source.
 The newest version stands first and matches `VERSION` in `index.html`.
 
+## 0.19.0 – 2026-12-23
+
+- Passenger safety cards for D-ELPA and D-EKDM (PDF, front and back, English and German), as download at the passenger briefing item (NCO.OP.130). The card follows the selected aircraft. The places of fire extinguisher, first-aid kit, ELT and life jackets are lines to fill in.
+
 ## 0.18.0 – 2026-12-23
 
 - NOTAMs: purely military ones (US DoD procedures, military sites, charts and frequencies) and the US domestic and FDC NOTAMs are no longer loaded. Obstacles, drone areas, parachute jumping and airspace restrictions stay, also where the FAA files them as military.
