@@ -44,9 +44,12 @@ jobs:
             git archive origin/gh-pages | tar -x -C "$SITE"
             find "$SITE" -mindepth 1 -maxdepth 1 ! -name 'pr-*' -exec rm -rf {} +
           fi
+          # write branch, commit and date into the app (const BUILD in index.html)
+          stamp() { sed -i "s/const VERSION='\([^']*\)',BUILD='';/const VERSION='\1',BUILD='$2 $(git rev-parse --short=7 "$3"), $(git log -1 --format=%cs "$3")';/" "$1/index.html"; }
           # main at the root
           git archive origin/main | tar -x -C "$SITE"
           rm -rf "$SITE/.github"
+          stamp "$SITE" main origin/main
           # this pull request
           if [ "$EVENT" = "pull_request" ]; then
             rm -rf "$SITE/pr-$PR"
@@ -54,7 +57,15 @@ jobs:
               mkdir -p "$SITE/pr-$PR"
               git archive "$HEAD_SHA" | tar -x -C "$SITE/pr-$PR"
               rm -rf "$SITE/pr-$PR/.github"
+              stamp "$SITE/pr-$PR" "PR $PR" "$HEAD_SHA"
               echo "Preview: https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/pr-$PR/" >> "$GITHUB_STEP_SUMMARY"
+            fi
+          fi
+          # tag a new version on main (v1.2.3)
+          if [ "$EVENT" = "push" ]; then
+            V="v$(git show origin/main:index.html | sed -n "s/^const VERSION='\([0-9.]*\)'.*/\1/p")"
+            if [ "$V" != "v" ] && ! git ls-remote --exit-code --tags origin "refs/tags/$V" >/dev/null; then
+              git tag "$V" origin/main && git push -q origin "refs/tags/$V"
             fi
           fi
           touch "$SITE/.nojekyll"
