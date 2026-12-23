@@ -25,6 +25,11 @@ await T('Requests from other origins are refused', async () => {
   const r = await worker.fetch(new Request('https://proxy.example/wx?ids=EDDS', { headers: { origin: 'https://evil.example' } }), {});
   assert.equal(r.status, 403);
 });
+await T('The published page at tsc-aviation.de may use the proxy, only over https', async () => {
+  const st = o => worker.fetch(new Request('https://proxy.example/', { headers: { origin: o } }), {}).then(r => r.status);
+  assert.equal(await st('https://tsc-aviation.de'), 200); assert.equal(await st('https://www.tsc-aviation.de'), 200);
+  assert.equal(await st('http://tsc-aviation.de'), 403); assert.equal(await st('https://shop.tsc-aviation.de'), 403);
+});
 await T('CORS preflight answers for the app origin', async () => {
   const r = await call('/notams', { method: 'OPTIONS' }); assert.equal(r.status, 204); assert.equal(r.headers.get('access-control-allow-origin'), ORIGIN);
 });

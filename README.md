@@ -203,3 +203,11 @@ Planned functions and open checks are in [TODO.md](TODO.md).
 
 Planning aid, not an approved flight-planning system. The aircraft flight manual, the AIP
 and official weather and NOTAM sources prevail.
+
+## Published versions (tsc-aviation.de/briefing)
+
+GitHub Pages always shows `main`. Selected versions also go to https://tsc-aviation.de/briefing/ on the STRATO webspace
+(`.github/workflows/strato.yml`): mark the newest version in `CHANGELOG.md` as `## 1.0.0 – 2027-01-15 · stable`, or start
+Actions → "Publish to tsc-aviation.de" by hand with a version number, also an older one to go back. A manual start is a dry run
+unless you untick it. Needs the repository secrets `STRATO_SFTP_HOST`, `STRATO_SFTP_USER`, `STRATO_SFTP_PASSWORD` and
+(recommended) `STRATO_KNOWN_HOSTS`, the same values as in dto-learning-center.

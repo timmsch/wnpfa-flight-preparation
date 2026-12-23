@@ -5,7 +5,7 @@
  *
  * Settings (Workers → your worker → Settings → Variables and Secrets):
  *   FAA_CLIENT_ID, FAA_CLIENT_SECRET  secrets for the FAA NOTAM Management Service, used for every account
- *   ALLOWED_ORIGINS                   optional, comma-separated; default https://timmsch.github.io
+ *   ALLOWED_ORIGINS                   optional, comma-separated; default: ORIGINS below
  *   OPENAIP_KEY                       secret: openAIP API key for airspace data and map tiles (used for every user)
  *   ACCOUNTS                          KV namespace binding for user accounts (optional)
  *   NOTAMS                            Durable Object binding (class NotamStore, SQLite): the NOTAM store
@@ -478,9 +478,11 @@ export async function accounts(req, env, path) {
   throw new HttpError(404, 'Not found');
 }
 
+/* pages that may use this proxy (no path) */
+const ORIGINS = 'https://timmsch.github.io,https://tsc-aviation.de,https://www.tsc-aviation.de';
 /* openAIP map tiles through the proxy, so the key stays on the server; images send no Origin, so the Referer must be an allowed page */
 async function tile(req, env, m) {
-  const allowed = String(env.ALLOWED_ORIGINS || 'https://timmsch.github.io').split(',').map(s => s.trim()).filter(Boolean);
+  const allowed = String(env.ALLOWED_ORIGINS || ORIGINS).split(',').map(s => s.trim()).filter(Boolean);
   let ref = ''; try { ref = new URL(req.headers.get('referer') || '').origin; } catch (e) {}
   if (!allowed.includes(ref)) return new Response('Forbidden', { status: 403 });
   const [z, x, y] = m.slice(1).map(Number);
@@ -490,7 +492,7 @@ async function tile(req, env, m) {
   return new Response(r.body, { status: 200, headers: { 'content-type': r.headers.get('content-type') || 'image/png', 'cache-control': 'public, max-age=86400' } });
 }
 function cors(req, env) {
-  const allowed = String(env.ALLOWED_ORIGINS || 'https://timmsch.github.io').split(',').map(s => s.trim()).filter(Boolean);
+  const allowed = String(env.ALLOWED_ORIGINS || ORIGINS).split(',').map(s => s.trim()).filter(Boolean);
   const o = req.headers.get('origin') || '';
   return { ok: allowed.includes(o), h: { 'access-control-allow-origin': o, 'access-control-allow-methods': 'GET, POST, PUT, DELETE, OPTIONS', 'access-control-allow-headers': 'content-type, authorization', 'access-control-max-age': '86400', vary: 'origin' } };
 }

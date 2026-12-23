@@ -1,0 +1,123 @@
+# Uploads selected versions of the app by SFTP to the STRATO webspace: https://tsc-aviation.de/briefing/
+#
+# When does a version go there?
+#   - on its own: when the newest version in CHANGELOG.md is marked "stable" in its heading, e.g. "## 1.0.0 – 2027-01-15 · stable"
+#   - by hand: Actions → "Publish to tsc-aviation.de" → Run workflow, with a version number (also an older one, to go back).
+#     A manual start is a dry run unless you untick it.
+# GitHub Pages is not affected: it always shows main and the pull request previews.
+#
+# Repository secrets (Settings → Secrets and variables → Actions), the same values as in dto-learning-center:
+#   STRATO_SFTP_HOST, STRATO_SFTP_USER, STRATO_SFTP_PASSWORD
+#   STRATO_KNOWN_HOSTS   (recommended) host key of the server; without it the key is fetched on each run
+#
+# Only the files of the app are uploaded. Nothing is deleted on the webspace.
+name: Publish to tsc-aviation.de
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to publish, e.g. 0.20.0 (empty: the newest on main)"
+        type: string
+        default: ""
+      dry_run:
+        description: "Dry run: only show what would be uploaded"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: strato-deploy
+  cancel-in-progress: false
+
+env:
+  # folder on the webspace, relative to the start folder of the SFTP access (tsc-aviation.de → DE)
+  TARGET: DE/briefing
+  PAGE: https://tsc-aviation.de/briefing/
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Choose the version
+        id: pick
+        env:
+          EVENT: ${{ github.event_name }}
+          WANT: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" = push ] && ! bash tools/is-stable.sh; then
+            echo "The newest version is not marked stable: nothing to publish."; echo "go=no" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          if [ -n "$WANT" ]; then
+            [[ "$WANT" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Version must look like 1.2.3"; exit 1; }
+            git checkout -q "refs/tags/v$WANT" || { echo "::error::There is no release v$WANT"; exit 1; }
+          fi
+          grep -q "tsc-aviation" index.html || { echo "::error::This version cannot run at tsc-aviation.de (needs 0.20.0 or later)"; exit 1; }
+          echo "go=yes" >> "$GITHUB_OUTPUT"
+
+      - name: Collect the files
+        if: steps.pick.outputs.go == 'yes'
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/site"
+          cp -r index.html airfields.json navaids.json safety-cards "$RUNNER_TEMP/site/"
+          sed -i "s/const VERSION='\([^']*\)',BUILD='';/const VERSION='\1',BUILD='stable $(git rev-parse --short=7 HEAD), $(git log -1 --format=%cs)';/" "$RUNNER_TEMP/site/index.html"
+          grep -o "const VERSION='[^;]*;" "$RUNNER_TEMP/site/index.html"
+          find "$RUNNER_TEMP/site" -type f -printf '%P %s\n'
+
+      - name: Check the secrets
+        if: steps.pick.outputs.go == 'yes'
+        env:
+          STRATO_SFTP_HOST: ${{ secrets.STRATO_SFTP_HOST }}
+          STRATO_SFTP_USER: ${{ secrets.STRATO_SFTP_USER }}
+          STRATO_SFTP_PASSWORD: ${{ secrets.STRATO_SFTP_PASSWORD }}
+        run: |
+          missing=0
+          for v in STRATO_SFTP_HOST STRATO_SFTP_USER STRATO_SFTP_PASSWORD; do
+            [ -n "${!v}" ] || { echo "::error::Secret $v is missing"; missing=1; }
+          done
+          exit $missing
+
+      - name: Upload by SFTP
+        if: steps.pick.outputs.go == 'yes'
+        env:
+          HOST: ${{ secrets.STRATO_SFTP_HOST }}
+          SFTP_USER: ${{ secrets.STRATO_SFTP_USER }}
+          LFTP_PASSWORD: ${{ secrets.STRATO_SFTP_PASSWORD }}
+          KNOWN_HOSTS: ${{ secrets.STRATO_KNOWN_HOSTS }}
+          DRY: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && '--dry-run' || '' }}
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq && sudo apt-get install -y -qq lftp >/dev/null
+          mkdir -p ~/.ssh
+          if [ -n "$KNOWN_HOSTS" ]; then printf '%s\n' "$KNOWN_HOSTS" >> ~/.ssh/known_hosts
+          else echo "::warning::STRATO_KNOWN_HOSTS is missing, the host key is taken unchecked"; ssh-keyscan -p 22 -H "$HOST" >> ~/.ssh/known_hosts; fi
+          if [ -n "$DRY" ]; then MK=""; else MK="mkdir -p -f $TARGET;"; fi
+          lftp --env-password -u "$SFTP_USER" "sftp://$HOST" -e "
+            set cmd:fail-exit yes;
+            set net:max-retries 2;
+            set net:timeout 20;
+            $MK
+            mirror --reverse --verbose --no-perms $DRY $RUNNER_TEMP/site/ $TARGET/;
+            bye"
+
+      - name: Check the page
+        if: steps.pick.outputs.go == 'yes' && !(github.event_name == 'workflow_dispatch' && inputs.dry_run)
+        run: |
+          set -euo pipefail
+          sleep 5; bad=0
+          for f in index.html airfields.json navaids.json safety-cards/d-elpa.pdf safety-cards/d-ekdm.pdf; do
+            curl -s -f --compressed --max-time 60 -o "$RUNNER_TEMP/got" "$PAGE$f" || { echo "::error::$PAGE$f does not answer"; bad=1; continue; }
+            cmp -s "$RUNNER_TEMP/got" "$RUNNER_TEMP/site/$f" && echo "ok $f" || { echo "::error::$PAGE$f differs from the uploaded file"; bad=1; }
+          done
+          exit $bad
