@@ -41,7 +41,7 @@ header .f label span{display:block;font-size:13px}
 header input,header select{background-color:#272d35;border-color:#3b444f;color:#fff}
 .flight{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;align-items:start}
 .flight>*{grid-column:span 2}.flight .ap{grid-column:span 3}
-.flight .xadd{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px 18px;align-items:center;font-size:14px}.flight .xadd .lnk,.flight .ap .xrm{color:inherit;min-height:32px}.flight .xadd .xplus{width:44px;height:44px;padding:0;font-size:24px;line-height:1;background:transparent;color:inherit;border:1px solid currentColor;border-radius:8px;cursor:pointer}#xmenu{display:flex;flex-wrap:wrap;gap:4px 18px}.flight .ap[id]{position:relative}.flight .ap .xrm{position:absolute;right:0;top:-6px;font-size:13px;min-height:28px}
+.flight input[aria-invalid="true"]{border-color:#ff6b5e;box-shadow:0 0 0 1px #ff6b5e}.flight .xadd{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px 18px;align-items:center;font-size:14px}.flight .xadd .lnk,.flight .ap .xrm{color:inherit;min-height:32px}.flight .xadd .xplus{width:44px;height:44px;padding:0;font-size:24px;line-height:1;background:transparent;color:inherit;border:1px solid currentColor;border-radius:8px;cursor:pointer}#xmenu{display:flex;flex-wrap:wrap;gap:4px 18px}.flight .ap[id]{position:relative}.flight .ap .xrm{position:absolute;right:0;top:-6px;font-size:13px;min-height:28px}
 .rtdef{margin-top:12px}.rtdef .rtalt{grid-column:span 1}.rtdef .rtr{grid-column:span 4}.rtdef .rtb{grid-column:span 1}.rtdef .rtb button{width:100%}.rtdef .rts{grid-column:1/-1;margin-top:-6px}
 .rmap{display:block;width:100%;height:auto;border-radius:6px;border:1px solid var(--line)}#rtMap{position:relative;overflow:hidden;border-radius:6px;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}#rtMap.drag{cursor:grabbing}#rtMap .rmap{will-change:transform}.rmwrap{position:relative}.swcimg{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:6px;background:#fff;margin-top:8px}
 .rmwx{opacity:.75;pointer-events:none}.rmwx.sat{opacity:.6}
@@ -292,7 +292,7 @@ body.scr:not(.lgb):not(.set):not(.acc):not(.locked):not(.modal) .topfab{opacity:
    <label class="f"><span>ETD (local time)</span><input id="etd" type="datetime-local" data-k="etd"><small class="apn" id="dayNight"></small></label>
    <div class="f ap"><label for="dep"><span>Departure (ICAO or name)</span></label><div class="acw"><input id="dep" data-k="dep" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="acl_dep" aria-autocomplete="list"><button type="button" class="acb" data-acb="dep" tabindex="-1" aria-label="Show departure list">▼</button><ul class="acl" id="acl_dep" role="listbox" hidden></ul></div><small class="apn" id="nm_dep"></small></div>
    <div class="f ap"><label for="dst"><span>Destination (ICAO or name)</span></label><div class="acw"><input id="dst" data-k="dst" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="acl_dst" aria-autocomplete="list"><button type="button" class="acb" data-acb="dst" tabindex="-1" aria-label="Show destination list">▼</button><ul class="acl" id="acl_dst" role="listbox" hidden></ul></div><small class="apn" id="nm_dst"></small></div>
-   <div class="f ap"><label for="alt"><span>Alternate (ICAO or name)</span></label><div class="acw"><input id="alt" data-k="alt" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="acl_alt" aria-autocomplete="list"><button type="button" class="acb" data-acb="alt" tabindex="-1" aria-label="Show alternate list">▼</button><ul class="acl" id="acl_alt" role="listbox" hidden></ul></div><small class="apn" id="nm_alt"></small></div>
+   <div class="f ap"><label for="alt"><span id="altLab">Alternate (ICAO or name)</span></label><div class="acw"><input id="alt" data-k="alt" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="acl_alt" aria-autocomplete="list"><button type="button" class="acb" data-acb="alt" tabindex="-1" aria-label="Show alternate list">▼</button><ul class="acl" id="acl_alt" role="listbox" hidden></ul></div><small class="apn" id="nm_alt"></small></div>
    <div class="xadd" id="xadd"></div>
   </div>
   <div class="flight rtdef">
@@ -868,10 +868,13 @@ function apCat(o){
  return{c:'CAT IIIC',l:2,t:'CAT IIIC conditions (no RVR limit)'};
 }
 const catPill=a=>a?'<span class="pill k-'+a.l+'">'+a.c+'</span>':'';
+/* NCO.OP.140: a destination alternate has to be specified for IFR flights only; for VFR it is optional */
+const altMiss=()=>S.rules=='IFR'&&!String(S.alt||'').trim()&&!S.al2;
 function evalWx(k,tripMin){
  const ic=(S[k]||'').toUpperCase(),ref=etdD()||new Date();const met=parseMetar(S['m_'+k]);const taf=parseTaf(S['t_'+k],ref);
  const R={k,ic,met,taf,msgs:[],lvl:0,cat:met?catOf(met.ceil,met.vis):'none',ap:apCat(met)};
- const isAlt=k!='dep'&&k!='dst';if(isAlt&&!ic&&(k!='alt'||S.rules=='VFR')){R.skip=true;return R}
+ const isAlt=k!='dep'&&k!='dst';if(isAlt&&!ic&&(k!='alt'||!altMiss())){R.skip=true;return R}
+ if(isAlt&&!ic){R.lvl=2;R.msgs=[[2,'No alternate entered: an IFR flight needs a destination alternate (NCO.OP.140)']];return R}
  const mn=minima(k);R.mn=mn;const add=(l,t)=>{R.msgs.push([l,t]);R.lvl=Math.max(R.lvl,l)};
  if(!met)add(1,'No valid METAR');
  else{const b=below(met,mn);
@@ -900,7 +903,7 @@ const windTxt=m=>m.ws==null?'–':m.ws==0?'calm':(m.vrb?'VRB':String(m.wd).padSt
 const visTxt=m=>m.cavok?'CAVOK':m.vis==null?'–':m.vis>=10000?'≥ 10 km':fm(m.vis)+' m';
 function wxCard(R){
  const m=R.met;let h='';
- if(R.skip)return '<p class="sum">Optional for VFR. Enter an ICAO code at the top to check it.</p>';
+ if(R.skip)return '<p class="sum">'+(S.rules=='IFR'?'No first alternate entered.':'Optional for VFR.')+' Enter an ICAO code at the top to check it.</p>';
  if(m)h+='<dl class="dl"><dt>Wind</dt><dd class="nu">'+esc(windTxt(m))+'</dd><dt>Visibility</dt><dd class="nu">'+visTxt(m)+'</dd><dt>Clouds</dt><dd>'+(m.clouds.length?esc(m.clouds.map(c=>c.c+' '+fm(c.h)+' ft'+(c.t?' '+c.t:'')).join(', ')):'none significant')+'</dd><dt>Ceiling</dt><dd class="nu">'+(m.ceil==null?'none':fm(m.ceil)+' ft')+'</dd>'+(m.rvr!=null?'<dt>RVR</dt><dd class="nu">'+fm(m.rvr)+' m</dd>':'')+(m.wx.length?'<dt>Weather</dt><dd>'+esc(m.wx.join(' '))+'</dd>':'')+'<dt>Temp / dew</dt><dd class="nu">'+(m.t==null?'–':m.t+' °C / '+(m.td??'–')+' °C')+'</dd><dt>QNH</dt><dd class="nu">'+(m.qnh||'–')+' hPa</dd></dl>';
  h+='<ul class="msgs">'+R.msgs.map(([l,t])=>'<li class="m'+l+'">'+esc(t)+'</li>').join('')+'</ul>';
  if(R.taf){h+='<table class="taf"><tbody>'+R.taf.g.map(g=>{const o=g.o;const bits=[o.ws!=null?(o.vrb?'VRB':String(o.wd).padStart(3,'0'))+'/'+o.ws+(o.gs?'G'+o.gs:''):'',o.cavok?'CAVOK':o.vis!=null?(o.vis>=10000?'≥10 km':fm(o.vis)+' m'):'',o.wx.join(' '),o.clouds.map(c=>c.c+String(c.h/100).padStart(3,'0')+c.t).join(' ')].filter(Boolean).join(' · ');
@@ -2308,7 +2311,7 @@ let LAST={};
 function render(){{const c=(S.ops||'NCO')=='CAT';$('pclsW').hidden=!c;$('opsNote').textContent=legalF(true).t.replace(/^Part-CAT /,'Part-CAT ')+'. Applied: the larger of this and your personal factors from Settings ('+PS.sfTo+' takeoff / '+PS.sfLdg+' landing).'}
  document.body.dataset.rules=S.rules;document.body.dataset.ac=isPoh()?S.ac:'own';
  $('pic_dep').textContent=S.dep||'';$('pic_dst').textContent=S.dst||'';
- XK.forEach(k=>{const o=xOpen(k);$('xf_'+k).hidden=!o;$('wc_'+k).hidden=$('xm_'+k).hidden=!S[k];$('xadd').querySelector('[data-xadd="'+k+'"]').hidden=o});$('xadd').hidden=XK.every(xOpen);
+ XK.forEach(k=>{const o=xOpen(k);$('xf_'+k).hidden=!o;$('wc_'+k).hidden=$('xm_'+k).hidden=!S[k];$('xadd').querySelector('[data-xadd="'+k+'"]').hidden=o});$('xadd').hidden=XK.every(xOpen);{const m=altMiss(),i=S.rules=='IFR';$('altLab').textContent='Alternate, '+(i?'required for IFR':'optional')+' (ICAO or name)';$('alt').setAttribute('aria-required',String(i));$('alt').setAttribute('aria-invalid',String(m))}
  ['dep','dst','alt',...XK].forEach(k=>{const a=apOf(k);if(S[k]&&!AP[String(S[k]).toUpperCase()])afLoad();$('nm_'+k).textContent=a?a[1]+(a[4]!=null?' · '+fm(a[4])+' ft':'')+(XK.includes(k)&&S[k]?(o=>{const d=k=='era'?null:distAuto(o,k);return d==null?'':' · '+fm(d)+' NM from '+S[o].toUpperCase()})(k=='toa'?'dep':'dst'):'')+(a[7]&&(k=='dep'||k=='dst')?' · no runway data, enter it by hand':''):(S[k]&&Object.keys(AP).length?(AFST=='loading'?'looking up …':'not in database'):'')});
  S.light='day';let F=fuel();const NI=nightInfo(F.tripMin);S.light=NI.night?'night':'day';F=fuel();$('dayNight').textContent=NI.txt;
  rwyFollow(F);rwyFix();
