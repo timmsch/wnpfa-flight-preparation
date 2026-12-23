@@ -5,6 +5,10 @@ MAJOR for changes that need action from the user (for example saved data that mu
 Versions before 1.0.0 are pre-releases; 1.0.0 follows once NOTAMs load from a live source.
 The newest version stands first and matches `VERSION` in `index.html`.
 
+## 0.16.2 – 2026-12-23
+
+- NOTAMs: the source line and the briefing say that the FAA is not the official source outside the USA, as the FAA recommends. Flights with a UK aerodrome or FIR get a warning that the N series is missing.
+
 ## 0.16.1 – 2026-12-23
 
 - NOTAMs: the full load now includes the military classes of the FAA. Without them NOTAMs that single queries had returned were missing in Germany, for example military procedures. NOTAMs the FAA sends twice are shown once.
