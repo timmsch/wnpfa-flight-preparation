@@ -128,7 +128,7 @@ describe('Performance',()=>{
 
 describe('Fuel (Part-NCO and personal reserve)',()=>{
  test('POH cruise 65 % at 4500 ft: 116.4 KTAS, 9.5 gal/h',()=>{const F=W.fuel();near(F.tas,116.445,0.01);near(F.burn,9.5*3.785,0.001)});
- test('Trip time and minimum fuel for the sample flight (each item rounded up to whole litres: 28.9 → 29, 1.4 → 2, 27.0 → 27)',()=>{const k=[W.S.dep,W.S.f_altd_man];W.S.dep='XXXX';W.S.f_altd_man=true;try{const F=W.fuel();near(F.tripMin,62/106.445*60,0.01);eq(F.rows.map(r=>r[2]),[4,29,2,0,27,0]);eq(F.req,4+29+2+27)}finally{[W.S.dep,W.S.f_altd_man]=k}});
+ test('Trip time and minimum fuel for the sample flight (each item rounded up to whole litres: 28.9 → 29, 1.4 → 2, 27.0 → 27)',()=>{const k=[W.S.dep,W.S.alt];W.S.dep='XXXX';W.S.alt='';try{const F=W.fuel();near(F.tripMin,62/106.445*60,0.01);eq(F.rows.map(r=>r[2]),[4,29,2,0,27,0]);eq(F.req,4+29+2+27)}finally{[W.S.dep,W.S.alt]=k}});
  test('The trip distance comes from the route at the top and cannot be typed; only an unknown aerodrome position opens the field',()=>{const k=[W.S.dep,W.S.dst,W.S.f_dist,W.S.f_dist_man,W.S.route],el=FD.getElementById('f_dist');
   try{W.S.dep='EDDS';W.S.dst='EDNY';W.S.route=null;W.S.f_dist='500';W.S.f_dist_man=true;W.render();const d=W.fDist();ok(d>40&&d<80,'great circle '+d);ok(el.readOnly,'locked');eq(el.value,String(d));ok(!/Your value/.test(FD.getElementById('fDistSrc').textContent),'old typed value ignored');
    W.S.dep='XXXX';W.S.f_dist='77';W.render();ok(!el.readOnly,'open without a position');eq(W.fDist(),77);has(FD.getElementById('fDistSrc').textContent,'enter the distance')}
@@ -137,7 +137,7 @@ describe('Fuel (Part-NCO and personal reserve)',()=>{
   try{near(W.gcNM({lat:48.6899,lon:9.2219},{lat:47.6713,lon:9.5115}),62,1.5,'EDDS–EDNY');const d=W.distAuto('dep','dst'),a=W.distAuto('dst','alt');ok(Number.isInteger(d)&&d>55&&d<70,'route '+d);ok(a>0,'alternate '+a);
    eq(W.fDist(),d);eq(W.fAltd(),a);const F=W.fuel();ok(F.alt>0,'alternate fuel '+F.alt);near(F.altMin,a/Math.max(30,F.tas)*60,1e-9);
    W.S.alt='';eq(W.fAltd(),0,'no alternate');ok(W.fuel().alt==0);W.S.alt=k.alt;
-   W.S.f_altd_man=true;W.S.f_altd='40';eq(W.fAltd(),40,'by hand');W.render();has(FD.getElementById('fAltdSrc').textContent,'Your value');FD.querySelector('[data-dauto=f_altd]').click();eq(W.S.f_altd_man,false);eq(W.fAltd(),a)}
+   W.S.f_altd_man=true;W.S.f_altd='40';eq(W.fAltd(),a,'an old typed value is ignored');W.render();const el=FD.getElementById('f_altd');ok(el.readOnly,'locked');eq(el.value,String(a));W.S.alt='XXXX';W.render();ok(!el.readOnly,'unknown position: typed');eq(W.fAltd(),40)}
   finally{W.S.f_dist_man=k.dist;W.S.f_altd_man=k.altd;W.S.alt=k.alt;W.S.f_altd=k.v;W.render()}});
  test('METAR and TAF are shown as plain text, without input boxes',()=>{const mx=FD.getElementById('mx_dep'),tx=FD.getElementById('tx_dep');ok(mx&&tx,'text');
   if(W.S.m_dep)has(mx.textContent,W.S.m_dep.trim().split(/\s+/)[1]||'');ok(FD.getElementById('m_dep').closest('details').hidden,'no input boxes');ok(!mx.querySelector('textarea'),'no box')});
@@ -259,6 +259,21 @@ describe('Alternative course of action',()=>{
   pick('r_vfr');eq(W.S.alt,'');ok(hid()&&el('wc_alt').hidden,'field and weather gone');eq(W.fuel().alt,0,'no hidden alternate fuel');pick('r_ifr');eq(W.S.alt,'EDTY','comes back');ok(!hid());
   pick('r_vfr');FD.querySelector('[data-xadd="alt"]').click();ok(!hid(),'added by hand');const i=el('alt');i.value='EDFE';i.dispatchEvent(new Event('input',{bubbles:true}));ok(W.fuel().alt>0);pick('r_ifr');pick('r_vfr');eq(W.S.alt,'EDFE','a chosen one stays');
   FD.querySelector('[data-xrm="alt"]').click();ok(hid());eq(W.S.alt,'');pick('r_ifr');eq(W.S.alt,'','a removed one does not come back')}));
+ test('Route to the alternate: typed points and the found route set the distance, the fuel, the map and the briefing',()=>xa(()=>{const el=i=>FD.getElementById(i),type=(i,v)=>{const e=el(i);e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}))};
+  W.S.rules='IFR';W.S.dep='EDDS';W.S.dst='EDNY';W.S.alt='EDTY';W.S.al2='';W.S.rt_alt=null;W.S.r_alt='';W.render();ok(!el('ar_alt').hidden&&el('ar_al2').hidden);has(el('arl_alt').textContent,'EDNY to alternate EDTY');
+  const d0=W.fAltd(),f0=W.fuel(),r0=W.routeCur().dist;type('r_alt','DCT 4830N01100E DCT');const d1=W.fAltd(),f1=W.fuel(),R=W.routeCur('alt');eq(R.pts.map(p=>p.n),['EDNY','4830N01100E','EDTY']);ok(d1>d0+20,d0+' → '+d1);eq(d1,Math.ceil(R.dist-1e-6));ok(f1.alt>f0.alt&&f1.req>f0.req);eq(f1.altNM,d1);eq(f1.trip,f0.trip,'trip unchanged');eq(W.routeCur().dist,r0);
+  eq(el('f_altd').value,String(d1));ok(el('f_altd').readOnly);has(el('rtBody').textContent,'To alternate EDTY');const p=el('rtMap').querySelector('.rmalt').getAttribute('d');eq((p.match(/L/g)||[]).length,2,'map follows the points');
+  has(W.sheetText(),'Route to EDTY: EDNY – 4830N01100E – EDTY');has(el('sheet').textContent,'Route to EDTY');ok(!W.fplText(W.fuel()).includes('4830N01100E'),'not in item 15');
+  W.S.f_altd_man=true;W.S.f_altd='5';eq(W.fAltd(),d1);
+  type('alt','EDTZ');eq(W.S.r_alt,'','another alternate: the typed route is dropped');eq(el('r_alt').value,'');
+  W.S.rules='VFR';W.S.xa={alt:1};const mk=k=>({key:W.routeKey(k),mode:'vfr',note:'',dist:123.4,pts:[{n:'EDNY',lat:47.67,lon:9.51},{n:'WP1',lat:48,lon:10.5},{n:'X',lat:47.7,lon:9.1}]});W.S.rt_alt=mk('alt');eq(W.fAltd(),124,'found VFR route');W.S.f_pa='7500';ok(W.fAltd()<124,'other altitude: found again, direct until then')}));
+ test('Two alternates: each has its own route, the longer route sets the fuel',()=>xa(()=>{W.S.rules='IFR';W.S.dst='EDNY';W.S.alt='EDTY';W.S.al2='EDMA';W.S.r_alt=W.S.r_al2='';W.render();const a=W.fAltd(),b=W.fAl2d();ok(!FD.getElementById('ar_al2').hidden);
+  const near=a<b?'alt':'al2';W.S['r_'+near]='DCT 5100N01300E DCT';eq(W.fuel().altK,near);eq(W.fuel().altNM,W.rtNM(near))}));
+ test('Find route to the alternate asks for the airspace between destination and alternate only',async()=>{const k=JSON.parse(JSON.stringify(W.S)),c=W.CONN,fw=document.getElementById('app').contentWindow,o=fw.fetch;let body=null;
+  try{Object.assign(W.S,{rules:'VFR',xa:{alt:1},dep:'EDDS',dst:'EDNY',alt:'EDTY',r_alt:'',rt_alt:null,route:null});W.CONN={proxy:'https://p.example'};fw.fetch=async(u,x)=>{if(!/airspace/.test(u))throw new Error('no net');body=JSON.parse(x.body);return new fw.Response(JSON.stringify({airspaces:[{name:'BOX',type:1,cls:8,lo:{v:0,u:1,d:0},hi:{v:200,u:6,d:2},poly:[[48.3,9.2],[48.3,10],[48.6,10],[48.6,9.2]]}]}),{status:200,headers:{'content-type':'application/json'}})};
+   const d=W.fAltd();await W.findRoute(true,'alt');ok(body.bbox[3]>49&&body.bbox[1]<47.7,'area');ok(W.S.route==null,'main route untouched');eq(W.S.rt_alt.key,W.routeKey('alt'));ok(W.S.rt_alt.pts.length>2,'around the area');ok(W.fAltd()>d,d+' → '+W.fAltd());
+   ok(W.routeCountries({lat:48.7,lon:9.2},{lat:50.1,lon:14.3}).includes('CZ'),'countries along the way')}
+  finally{fw.fetch=o;W.CONN=c;Object.keys(W.S).forEach(x=>delete W.S[x]);Object.assign(W.S,k);W.render()}});
  test('Two destination alternates: the farther one sets the fuel',()=>xa(()=>{W.S.f_altd_man=false;W.S.alt='EDTY';const a=W.fuel(),d=W.fAltd();W.S.al2='EDDH';let b=W.fuel();eq(b.altK,'al2');eq(b.altNM,W.fAl2d());ok(b.alt>a.alt&&b.req>a.req,a.req+' → '+b.req);has(b.rows[3][0],'EDDH');
   W.S.alt='EDDH';W.S.al2='EDTY';b=W.fuel();eq(b.altK,'alt');eq(b.altNM,W.fAltd());W.S.alt='';W.S.al2='EDTY';eq(W.fuel().altNM,d,'only the second one entered');
   W.S.al2='XXXX';ok(W.fuel().ms.some(m=>m[0]==1&&/XXXX: position unknown/.test(m[1])),'unknown position is said');W.S.al2='';W.S.alt='EDTY';W.S.toa='EDDH';W.S.era='EDDH';eq(W.fuel().req,a.req,'takeoff and en-route alternate do not change the fuel')}));

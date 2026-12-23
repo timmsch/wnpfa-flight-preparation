@@ -5,6 +5,14 @@ MAJOR for changes that need action from the user (for example saved data that mu
 Versions before 1.0.0 are pre-releases; 1.0.0 follows once NOTAMs load from a live source.
 The newest version stands first and matches `VERSION` in `index.html`.
 
+## 0.23.0 – 2026-12-23
+
+- Route to the alternate: under the route there is now a field for each destination alternate. On VFR the way around controlled and restricted airspace is found automatically; you can also type your own route (navaids, waypoints, coordinates).
+- Fuel: the alternate distance is the length of that route and can no longer be typed, unless an aerodrome position is unknown.
+- The route to the alternate is shown on the map, as a leg table and in the briefing.
+- Fixed: the VFR route stopped with an error and fell back to the direct line as soon as an airspace had to be avoided. The trip distance and fuel were then those of the direct line.
+- VFR route: the airspace of every country along the way is now loaded, not only of the countries of departure, destination and alternates.
+
 ## 0.22.3 – 2026-12-23
 
 - Runway choice: a paved runway is always chosen first, grass only where there is none; then the most headwind. Until now grass could win when the crosswind on the paved runway was above your limit.
