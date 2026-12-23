@@ -5,6 +5,11 @@ MAJOR for changes that need action from the user (for example saved data that mu
 Versions before 1.0.0 are pre-releases; 1.0.0 follows once NOTAMs load from a live source.
 The newest version stands first and matches `VERSION` in `index.html`.
 
+## 0.17.0 – 2026-12-23
+
+- NOTAMs for the whole world instead of Europe only, including the US domestic and FDC NOTAMs. The FIRs along the route are found from the aerodromes on the way.
+- The route corridor for NOTAMs and airspace follows the great circle, so long legs and legs across the date line are right.
+
 ## 0.16.2 – 2026-12-23
 
 - NOTAMs: the source line and the briefing say that the FAA is not the official source outside the USA, as the FAA recommends. Flights with a UK aerodrome or FIR get a warning that the N series is missing.
