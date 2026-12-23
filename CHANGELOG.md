@@ -5,6 +5,11 @@ MAJOR for changes that need action from the user (for example saved data that mu
 Versions before 1.0.0 are pre-releases; 1.0.0 follows once NOTAMs load from a live source.
 The newest version stands first and matches `VERSION` in `index.html`.
 
+## 0.10.0 – 2026-12-23
+
+- Performance: elevation, runway heading, runway length and paved or grass come from the database and can no longer be changed by hand. Runway, dry or wet, and slope are still chosen by the pilot.
+- Aerodromes without runway data in the database: the runway is still entered by hand, and no values of the aerodrome chosen before stay in the fields.
+
 ## 0.9.0 – 2026-12-23
 
 First numbered version. It contains everything up to pull request #86.
