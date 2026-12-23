@@ -20,7 +20,8 @@ Everything lives in `index.html`: open it in a browser, no build step.
   FAA NOTAM Management Service (NMS) with your own free client ID and secret from Settings (or the
   proxy's FAA key). NOTAMs from the FAA test system are marked as test data in the list and the briefing. Sorted into
   departure, destination, alternate and en route by field A); NOTAMs not valid at flight time
-  or outside the route corridor are set aside; others can be hidden as not relevant.
+  or outside the route corridor are set aside, as are IFR-only NOTAMs on a VFR flight, VFR-only NOTAMs on
+  an IFR flight (traffic field of the Q line; closures always stay) and checklists; others can be hidden as not relevant.
 - Live data load by themselves, with no button: METAR/TAF and NOTAMs through the proxy, and the
   model forecast for departure, midpoint and destination at the times of the flight; again when
   the aerodromes, ETD or cruise altitude change or the data are old.

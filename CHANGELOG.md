@@ -5,6 +5,11 @@ MAJOR for changes that need action from the user (for example saved data that mu
 Versions before 1.0.0 are pre-releases; 1.0.0 follows once NOTAMs load from a live source.
 The newest version stands first and matches `VERSION` in `index.html`.
 
+## 0.13.0 – 2026-12-23
+
+- NOTAMs: a VFR flight shows no NOTAMs that are for IFR traffic only, an IFR flight none that are for VFR traffic only. They stay readable under "Set aside". Closures of an aerodrome, runway or taxiway always stay in the list.
+- NOTAMs: checklists of NOTAMs in force are set aside.
+
 ## 0.12.1 – 2026-12-23
 
 - NOTAMs: aerodromes and FIRs are requested one after the other, because the FAA allows about one request per second. Loading takes about ten seconds for a flight.
