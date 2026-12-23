@@ -675,12 +675,13 @@ function fillRwy(k){
  if(!ends.some(e=>e.id==cur))h+='<option value="'+esc(cur||'')+'">'+(cur?esc(cur)+' (manual)':'Manual')+'</option>';
  sel.innerHTML=h;sel.value=cur||'';
 }
-/* great-circle distance in NM; route and alternate distances follow the aerodromes unless typed by hand (then the field says so) */
+/* great-circle distance in NM. The trip distance always comes from the route at the top and cannot be typed, unless an aerodrome position is unknown;
+   the alternate distance follows the aerodromes unless typed by hand (then the field says so) */
 const gcNM=(a,b)=>{const r=Math.PI/180,h=Math.sin((b.lat-a.lat)*r/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin((b.lon-a.lon)*r/2)**2;return 2*3440.065*Math.asin(Math.min(1,Math.sqrt(h)))};
 function distAuto(x,y){if(!S[x]||!S[y])return null;const a=apPt(x),b=apPt(y);return a&&b?Math.ceil(gcNM(a,b)):null}
 /* wind component: the forecast unless you typed your own value */
 const fWind=()=>{const WA=windAuto();return WA&&!S.f_wind_man?Math.round(WA.comp):num(S.f_wind)};
-const fDist=()=>{const R=routeCur(),d=R?Math.ceil(R.dist-1e-6):distAuto('dep','dst');return!S.f_dist_man&&d!=null?d:num(S.f_dist)};
+const fDist=()=>{const R=routeCur(),d=R?Math.ceil(R.dist-1e-6):distAuto('dep','dst');return d!=null?d:num(S.f_dist)};
 const fAltd=()=>{if(!S.alt)return 0;const d=distAuto('dst','alt');return!S.f_altd_man&&d!=null?d:num(S.f_altd)};
 function newAirport(k){const ap=apOf(k);if(!ap)return;if(k=='dep'||k=='dst'){S['p_'+k+'_man']=false;if(ap[4]!=null)S['p_'+k+'_elev']=ap[4];if(!rwyEnds(ap).length){['rwy','hdg','len'].forEach(x=>S['p_'+k+'_'+x]='')}autoRwy(k)}}
 function loadAirports(){
@@ -1096,7 +1097,7 @@ function vfrPath(a,b,as,ft,gnd,buf){buf=buf||1.5;const lat0=(a.lat+b.lat)/2,lon0
 const RT={busy:'',stop:false};
 async function findRoute(force){const key=routeKey(),m=rMode(),a=apPt('dep'),b=apPt('dst');if(!a||!b||RT.busy===key)return;
  if(!force&&S.route&&S.route.key===key)return;const dep=String(S.dep).toUpperCase(),dst=String(S.dst).toUpperCase(),end=[{n:dep,lat:a.lat,lon:a.lon},{n:dst,lat:b.lat,lon:b.lon}];
- const done=R=>{if(routeKey()!==key)return;R.key=key;R.at=Date.now();R.mode=m;R.dist=legDist(R.pts);S.route=R;S.f_dist_man=false;save();render()};
+ const done=R=>{if(routeKey()!==key)return;R.key=key;R.at=Date.now();R.mode=m;R.dist=legDist(R.pts);S.route=R;save();render()};
  if(m=='direct'){done({pts:end,note:''});return}
  if(m=='ifr'){done({pts:end,note:'IFR: type your route into the route field (item 15), e.g. from your IFR planning tool; until then the direct line is used'});return}
  RT.busy=key;$('rtSrc').textContent='Finding a VFR route…';
@@ -1376,7 +1377,7 @@ const asTxt=a=>{const f=(l,g)=>!l?'?':l.d==0&&l.v==0?'GND':l.u==6?'FL'+l.v:fm(l.
 /* tests.html loads the app with ?test: no automatic sync, so test data never reaches a real account */
 const TESTMODE=/[?&]test\b/.test(location.search);
 /* version: raise VERSION and add a CHANGELOG.md entry in every pull request; the deploy workflow writes BUILD (branch, commit, date) */
-const VERSION='0.10.0',BUILD='';
+const VERSION='0.11.0',BUILD='';
 const verTxt=()=>'Flight Preparation v'+VERSION+(BUILD?' · '+BUILD:'');
 $('appVer').textContent=verTxt();
 const AKEY='wnpfa-acct',ATKEY='wnpfa-at',PKEY='wnpfa-pend';let ACCT=null,FLIGHTS=[],SYNC={dirty:{},timer:0,txt:''};
@@ -2271,8 +2272,8 @@ function render(){{const c=(S.ops||'NCO')=='CAT';$('pclsW').hidden=!c;$('opsNote
  // live weather status and winds aloft
  $('wxSrc').textContent=S.wxsrc&&S.wxsrc.at?'aviationweather.gov · loaded '+utz(new Date(S.wxsrc.at))+(S.wxsrc.miss&&S.wxsrc.miss.length?' · no METAR for '+S.wxsrc.miss.join(', '):''):'Sample METAR and TAF.';
  $('aloft').innerHTML=aloftHtml(S.aloft);$('alSrc').textContent='';
- [['f_dist','fDistSrc','dep','dst',fDist()],['f_altd','fAltdSrc','dst','alt',fAltd()]].forEach(([f,id,x,y,v])=>{const d=distAuto(x,y),el=$(f),man=!!S[f+'_man'];if(document.activeElement!==el)el.value=v||(f=='f_altd'&&!S.alt?'':v);
-  $(id).innerHTML=f=='f_altd'&&!S.alt?'No alternate entered':d==null?'Aerodrome position unknown: enter the distance':man?'Your value · '+(f=='f_dist'&&RT0&&!RT0.direct?'route '+fm(Math.ceil(RT0.dist-1e-6)):'great circle '+fm(d))+' NM <button type="button" class="lnk" data-dauto="'+f+'">use it</button>':(f=='f_dist'&&RT0&&!RT0.direct?RLAB[RT0.mode]+', '+(RT0.pts.length-1)+' legs':'Great circle '+String(S[x]).toUpperCase()+'–'+String(S[y]).toUpperCase())+', rounded up · overwrite to use your own value'});
+ [['f_dist','fDistSrc','dep','dst',fDist()],['f_altd','fAltdSrc','dst','alt',fAltd()]].forEach(([f,id,x,y,v])=>{const d=distAuto(x,y),el=$(f),fix=f=='f_dist'&&d!=null,man=!fix&&!!S[f+'_man'];if(f=='f_dist'){el.readOnly=fix;el.title=fix?'From the route at the top of the page':''}if(fix||document.activeElement!==el)el.value=v||(f=='f_altd'&&!S.alt?'':v);
+  $(id).innerHTML=f=='f_altd'&&!S.alt?'No alternate entered':d==null?'Aerodrome position unknown: enter the distance':man?'Your value · great circle '+fm(d)+' NM <button type="button" class="lnk" data-dauto="'+f+'">use it</button>':(f=='f_dist'&&RT0&&!RT0.direct?RLAB[RT0.mode]+', '+(RT0.pts.length-1)+' legs':'Great circle '+String(S[x]).toUpperCase()+'–'+String(S[y]).toUpperCase())+', rounded up · overwrite to use your own value'});
  {const WA=windAuto(),fw=$('f_wind');if(document.activeElement!==fw)fw.value=fWind();$('fWindSrc').innerHTML=!WA?'No model forecast for this flight yet':S.f_wind_man?'Your value · forecast '+(WA.comp<0?'':'+')+Math.round(WA.comp)+' kt <button type="button" class="lnk" data-dauto="f_wind">use it</button>':'Forecast ('+esc(WA.models.join(', '))+') · overwrite to use your own value'}
  const lN=ckOpen('N').length?1:0;
  // Performance
@@ -2534,7 +2535,7 @@ document.addEventListener('input',e=>{
  if(el.dataset.c){const c=el.dataset.c;CONN[c]=el.value.trim();saveC();render();return}
  if(el.dataset.ck)S.chk[el.dataset.ck]=el.checked;
  else if(el.dataset.s){PS[el.dataset.s]=el.value;saveS();render();return}
- else if(el.dataset.k){const k=el.dataset.k;if(k=='f_dist'||k=='f_altd'||k=='f_wind')S[k+'_man']=true;if(k=='dep'||k=='dst')S.f_dist_man=S.f_altd_man=S.f_wind_man=false;if(k=='alt')S.f_altd_man=false;if(k=='etd')S.p_dep_man=S.p_dst_man=false;if(k=='acoa')S.acoa_auto=false;if(el.type=='radio'&&!el.checked)return;S[k]=['dep','dst','alt'].includes(k)?el.value.toUpperCase().trim().slice(0,10):el.value;
+ else if(el.dataset.k){const k=el.dataset.k;if(k=='f_altd'||k=='f_wind')S[k+'_man']=true;if(k=='dep'||k=='dst')S.f_altd_man=S.f_wind_man=false;if(k=='alt')S.f_altd_man=false;if(k=='etd')S.p_dep_man=S.p_dst_man=false;if(k=='acoa')S.acoa_auto=false;if(el.type=='radio'&&!el.checked)return;S[k]=['dep','dst','alt'].includes(k)?el.value.toUpperCase().trim().slice(0,10):el.value;
   if(k=='dep'||k=='dst'){if(apOf(k)){newAirport(k);sync()}}
   else if(k=='m_dep'||k=='m_dst'){const kk=k.slice(2);if(!S['p_'+kk+'_man']){autoRwy(kk);sync()}}
   else if(k=='p_dep_rwy'||k=='p_dst_rwy'){const kk=k.slice(2,5),e2=rwyEnds(apOf(kk)).find(x=>x.id==el.value);S['p_'+kk+'_man']=true;if(e2){setEnd(kk,e2);sync()}}}
