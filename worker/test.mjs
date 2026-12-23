@@ -65,12 +65,11 @@ await T('NMS: requests go one by one with a pause; a 429 is retried, then named'
   mock(u => u.endsWith('/token') ? J(TOKEN) : J({}, 429));
   const r = await post({ locations: ['EDDS'] }, { FAA_CLIENT_ID: 'id6', FAA_CLIENT_SECRET: 's' }); assert.equal(r.status, 503); assert.match((await r.json()).error, /busy/); assert.equal(calls.length, 5);
 });
-await T('NMS: own client ID and secret from Settings; a refused sign-in names them', async () => {
-  mock((u, init) => { if (u.endsWith('/token')) { assert.equal(init.headers.authorization, 'Basic ' + btoa('mine:pw2')); return J(TOKEN); } return GJ(); });
-  assert.equal((await post({ locations: ['EDDS'], faa: { id: ' mine ', secret: 'pw2' } })).status, 200);
+await T('NMS: credentials sent by a page are ignored; a refused sign-in names the worker secrets', async () => {
   mock(() => J({}, 401));
-  const r = await post({ locations: ['EDDS'], faa: { id: 'x', secret: 'y' } });
-  assert.equal(r.status, 502); assert.match((await r.json()).error, /in Settings/);
+  assert.equal((await post({ locations: ['EDDS'], faa: { id: 'x', secret: 'y' } })).status, 400); assert.equal(calls.length, 0);
+  const r = await post({ locations: ['EDDS'] }, { FAA_CLIENT_ID: 'id7', FAA_CLIENT_SECRET: 's' });
+  assert.equal(r.status, 502); assert.match((await r.json()).error, /in the worker/);
 });
 await T('NMS: an error or an answer without a list is never shown as "no NOTAMs"', async () => {
   const env = { FAA_CLIENT_ID: 'id4', FAA_CLIENT_SECRET: 's' };
@@ -89,7 +88,7 @@ await T('NMS item without ICAO text keeps Q line, schedule, limits and EST', () 
 });
 await T('No source configured gives a clear error', async () => {
   const r = await call('/notams', { method: 'POST', body: JSON.stringify({ locations: ['EDDS'] }) });
-  assert.equal(r.status, 400); assert.match((await r.json()).error, /your FAA NOTAM API client ID and secret in Settings/);
+  assert.equal(r.status, 400); assert.match((await r.json()).error, /set FAA_CLIENT_ID and FAA_CLIENT_SECRET in the worker/);
 });
 
 /* ---------- accounts ---------- */
