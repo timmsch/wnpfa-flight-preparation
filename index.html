@@ -975,7 +975,7 @@ async function loadNotams(){$('nSrc').textContent='Loading NOTAMs…';if(proxyUr
  catch(e){$('nSrc').textContent='NOTAMs not loaded: '+String(e.message).replace(/\.+$/,'')+'.'}}
 /* what must stand out about the NOTAM source: the FAA test system, and places without a single NOTAM (coverage outside the USA is not guaranteed) */
 function nWarn(){const n=S.nsrc||{},r=[];if(!n.at)return r;if(n.test)r.push([2,'TEST DATA from the FAA test system: not for flight. Get the NOTAMs from the official briefing.']);
- if(n.warn)r.push([1,n.warn]);if(/^FAA/.test(n.src)&&(n.locs||[]).some(l=>/^EG/.test(l)))r.push([1,'United Kingdom: the FAA does not receive the N series NOTAMs. Get them from the UK AIS (NATS).']);if(n.none&&n.none.length)r.push([1,'No NOTAM received for '+n.none.join(', ')+'. This does not prove that there are none: check the official source.']);return r}
+ if(n.warn)r.push([1,n.warn]);if(/^FAA/.test(n.src)&&(n.locs||[]).some(l=>/^EG/.test(l)))r.push([1,'United Kingdom: the FAA does not receive the N series NOTAMs. Get them from the UK AIS (NATS).']);if(/^FAA/.test(n.src)&&(n.locs||[]).some(l=>/^(K[A-Z]{3}|P[AFGHKMW][A-Z]{2}|TJ[A-Z]{2})$/.test(l)))r.push([1,'USA: US domestic NOTAMs and flight restrictions (TFR) are not included. Get them from the FAA NOTAM Search.']);if(n.none&&n.none.length)r.push([1,'No NOTAM received for '+n.none.join(', ')+'. This does not prove that there are none: check the official source.']);return r}
 function nSrcTxt(){const n=S.nsrc||{};if(n.src=='sample'||!n.at)return'Sample NOTAMs. '+(proxyUrl()?'The NOTAMs for this flight load by themselves once departure and destination have ICAO codes.':'Enter your data proxy under Settings → Live data: the NOTAMs for this flight then load by themselves.');
  const now=[S.dep,S.dst,S.alt].map(x=>(x||'').toUpperCase()).filter(Boolean),stale=now.some(x=>!(n.locs||[]).includes(x));
  return n.src+' · '+n.n+' NOTAMs for '+(n.locs||[]).join(' ')+' · loaded '+utz(new Date(n.at))+(n.asOf?' · FAA data as of '+utz(new Date(n.asOf)):'')+(stale?' · Aerodromes changed: loading again…':'')+(/^FAA/.test(n.src)?' · The FAA is not the official source for NOTAMs outside the USA: check them against the national briefing (Germany: DFS).':'')}
@@ -1402,7 +1402,7 @@ const asTxt=a=>{const f=(l,g)=>!l?'?':l.d==0&&l.v==0?'GND':l.u==6?'FL'+l.v:fm(l.
 /* tests.html loads the app with ?test: no automatic sync, so test data never reaches a real account */
 const TESTMODE=/[?&]test\b/.test(location.search);
 /* version: raise VERSION and add a CHANGELOG.md entry in every pull request; the deploy workflow writes BUILD (branch, commit, date) */
-const VERSION='0.17.0',BUILD='';
+const VERSION='0.18.0',BUILD='';
 const verTxt=()=>'Flight Preparation v'+VERSION+(BUILD?' · '+BUILD:'');
 $('appVer').textContent=verTxt();
 const AKEY='wnpfa-acct',ATKEY='wnpfa-at',PKEY='wnpfa-pend';let ACCT=null,FLIGHTS=[],SYNC={dirty:{},timer:0,txt:''};
