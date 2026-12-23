@@ -15,3 +15,7 @@ What is still to be built into the web app. Finished items are removed here and 
 ## Checks
 
 - [ ] Test the app on a real iPad and iPhone (Safari); so far the automatic tests run in Chrome only.
+
+- [ ] **Safety cards** (D-ELPA and D-EKDM): enter the places of fire extinguisher, first-aid kit, ELT/PLB and life jackets; they are blank lines today. Text in `tools/safety-cards.js`, then rebuild the PDFs.
+
+- [ ] **Safety cards**: compare door handles, belts and exits with the aircraft before passengers get the cards. D-EKDM: door handle (LOCK, CLOSE, OPEN) and belts come from the Cessna 172P handbook. D-ELPA: side handle and exit over the right wing come from the general PA-28 type.
