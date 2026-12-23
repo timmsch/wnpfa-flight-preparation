@@ -192,6 +192,10 @@ date of the build. Raise it and add an entry to `CHANGELOG.md` in every pull req
 the deploy workflow then publishes a GitHub release `v<version>` with that entry as release notes.
 Versions stay below 1.0.0 (pre-releases) until NOTAMs load from a live source.
 
+## To-do
+
+Planned functions and open checks are in [TODO.md](TODO.md).
+
 ## Disclaimer
 
 Planning aid, not an approved flight-planning system. The aircraft flight manual, the AIP
