@@ -198,6 +198,16 @@ describe('Aerodromes and runways',()=>{
    W.afIndex([['DE-0280','Bad Marienberg Airfield',50.6611,8.0276,1792,'DE','s','Oberroßbach']],'');W.S.dep='DE-0280';W.newAirport('dep');eq([W.S.p_dep_rwy,W.S.p_dep_hdg,W.S.p_dep_len],['','',''],'nothing left of the runway before');W.render();ok(g('p_dep_elev').readOnly,'elevation known');['hdg','len'].forEach(x=>ok(!g('p_dep_'+x).readOnly,x+' open without runway data'));
    eq([o('asph'),o('gdry')],[false,false]);W.S.p_dep_len='600';W.render();eq(W.S.p_dep_len,'600','typed length stays')}
   finally{W.afIndex([],'');Object.assign(W.S,keep);W.render()}});
+ test('Shortened runway: only takes metres off, stays when the runway turns, goes with a new aerodrome',()=>{
+  const K=Object.keys(W.S).filter(k=>/^p_d|^dep$|^dst$|^[mt]_d/.test(k)),keep={};K.forEach(k=>keep[k]=W.S[k]);const P=()=>W.perf('dep',{met:W.parseMetar('METAR EDDS 091020Z 25000KT 9999 FEW030 15/05 Q1013')},1100),tx=p=>p.ms.map(m=>m[1]).join('|');
+  try{W.S.dep='EDDS';W.newAirport('dep');W.S.p_dep_man=true;W.S.p_dep_rwy='25';W.render();eq(P().av,3345);const u=P().use;
+   W.S.p_dep_red='800';W.render();let p=P();eq([p.av,W.S.p_dep_len],[2545,3345]);ok(p.use>u,'uses more of the runway');has(tx(p),'shortened by 800 m');has(FD.getElementById('pr_dep').textContent,'2,545 m');
+   W.S.p_dep_red='3000';p=P();eq(p.av,345);ok(p.ms.some(m=>m[0]==2&&/exceeds available 345 m/.test(m[1])),'too short is a no-go');
+   W.S.p_dep_red='9999';eq(P().av,0);ok(P().ms.some(m=>m[0]==2),'nothing left');
+   for(const v of['-500','abc']){W.S.p_dep_red=v;p=P();eq(p.av,3345,'never longer: '+v);ok(p.ms.some(m=>m[0]==2&&/not a number/.test(m[1])),v)}
+   W.S.p_dep_red='';eq(P().av,3345);ok(!/horten/.test(tx(P())),'no note when empty');
+   W.S.p_dep_red='800';W.S.p_dep_rwy='07';W.render();eq(P().av,2545,'kept for the other direction');W.S.dep='EDNY';W.newAirport('dep');eq(W.S.p_dep_red,'','new aerodrome')}
+  finally{Object.assign(W.S,keep);W.render()}});
  test('A runway picked by hand is kept',()=>{W.S.p_dep_man=true;W.S.p_dep_rwy='07';W.S.m_dep='METAR EDDS 091020Z 25010KT 9999 FEW030 05/01 Q1018';W.autoRwy('dep');eq(W.S.p_dep_rwy,'07')});
  test('Search by ICAO code',()=>eq(W.acFind('EDDS')[0][0],'EDDS'));
  test('Search by name',()=>ok(W.acFind('fried').some(a=>a[0]=='EDNY'),'EDNY not found'));

@@ -5,6 +5,10 @@ MAJOR for changes that need action from the user (for example saved data that mu
 Versions before 1.0.0 are pre-releases; 1.0.0 follows once NOTAMs load from a live source.
 The newest version stands first and matches `VERSION` in `index.html`.
 
+## 0.12.0 – 2026-12-23
+
+- Performance: new field "Shortened by m" for takeoff and landing, for runways shortened by NOTAM and intersection takeoffs. It can only take metres off the length from the database.
+
 ## 0.11.2 – 2026-12-23
 
 - Release notes are published for every version, also when several pull requests are merged in a row. No change in the app itself.
