@@ -5,6 +5,10 @@ MAJOR for changes that need action from the user (for example saved data that mu
 Versions before 1.0.0 are pre-releases; 1.0.0 follows once NOTAMs load from a live source.
 The newest version stands first and matches `VERSION` in `index.html`.
 
+## 0.22.0 – 2026-12-23
+
+- Logbook, new flight: the aircraft field searches anywhere in the registration, the type and the manufacturer. CHH suggests CS-CHH; a tap fills registration, type and class.
+
 ## 0.21.0 – 2026-12-23
 
 - Further alternates: takeoff alternate, en-route alternate and a second destination alternate can be added with the + button under the airports. Each gets its METAR and TAF, its own time window and minima, NOTAMs, a mark on the map and a place in the briefing, the plan B and the flight plan draft (item 16, RALT/ and TALT/).
