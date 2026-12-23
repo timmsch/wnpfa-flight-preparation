@@ -7,7 +7,7 @@ The newest version stands first and matches `VERSION` in `index.html`.
 
 ## 0.21.0 – 2026-12-23
 
-- Further alternates: takeoff alternate, en-route alternate and a second destination alternate can be added under the airports. Each gets its METAR and TAF, its own time window and minima, NOTAMs, a mark on the map and a place in the briefing, the plan B and the flight plan draft (item 16, RALT/ and TALT/).
+- Further alternates: takeoff alternate, en-route alternate and a second destination alternate can be added with the + button under the airports. Each gets its METAR and TAF, its own time window and minima, NOTAMs, a mark on the map and a place in the briefing, the plan B and the flight plan draft (item 16, RALT/ and TALT/).
 - Fuel: with two destination alternates the farther one sets the alternate fuel.
 
 ## 0.20.1 – 2026-12-23 · stable
