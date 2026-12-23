@@ -810,6 +810,10 @@ describe('NOTAM sources and flight plan copy',()=>{
    W.applyNotams({source:'FAA',asOf:'2026-12-23T10:00:00Z',warning:'The FAA has sent no update since 10:00Z.',none:[],notams:[]},['EDDS']);for(const id of['nList','sheet'])ok([...FD.getElementById(id).querySelectorAll('li.m1')].some(x=>/no update since/.test(x.textContent)),'stale data yellow in '+id);has(FD.getElementById('nSrc').textContent,'FAA data as of');
    W.applyNotams({source:'FAA',test:false,none:[],notams:[]},['EDDS']);ok(!/TEST DATA|No NOTAM received/.test(FD.getElementById('nList').textContent),'mark stays');eq(W.nWarn(),[])}
   finally{[W.S.notams,W.S.nsrc,W.S.nhide]=keep;W.save&&W.save();W.render()}});
+ test('The FAA is named as not official outside the USA; UK flights hear about the missing N series',()=>{const keep=[W.S.notams,W.S.nsrc];
+  try{W.applyNotams({source:'FAA',none:[],notams:[]},['EDDS','EDNY']);for(const id of['nSrc','sheet'])has(FD.getElementById(id).textContent,'not the official source for NOTAMs outside the USA');eq(W.nWarn(),[]);
+   W.applyNotams({source:'FAA',none:[],notams:[]},['EDDS','EGLL']);eq(W.nWarn().length,1);ok(/N series/.test(W.nWarn()[0][1]))}
+  finally{[W.S.notams,W.S.nsrc]=keep;W.save&&W.save();W.render()}});
  test('NOTAM text with US domestic numbers is split and numbered per aerodrome',()=>{const r=W.splitN('A0001/26 NOTAMN\nA) EDDS B) 2612090000 C) PERM\nE) ONE\n\n01/123 NOTAMN\nA) KCLT B) 2612090000 C) 2612100000EST\nE) TWO\n\n01/123 NOTAMN\nA) KJFK B) 2612090000 C) PERM\nE) RWY 01/123 M');
   eq(r.map(n=>n.id),['A0001/26','01/123 KCLT','01/123 KJFK']);eq(r[0].e,'ONE');eq(r[1].c,'2612100000')});
  test('Flight plan card: copy button copies the ICAO flight plan text',async()=>{const fw=fwin(),b=FD.getElementById('fplCopy');ok(b,'button');let got=null;const nav=fw.navigator,old=nav.clipboard;
