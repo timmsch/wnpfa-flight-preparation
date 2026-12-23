@@ -1252,7 +1252,11 @@ describe('Aircraft picker labels',()=>{
  test('Picker shows registration and ICAO type only',()=>{const o=[...FD.getElementById('ac').options].map(x=>x.textContent);eq(o.slice(0,2).join('|'),'D-ELPA · P28A|D-EKDM · C172');ok(!o.some(x=>/POH|180 hp/.test(x)),'no POH or hp');});
 });
 describe('Account gate',()=>{
- test('The sign-in is required only where the account server accepts the page',()=>{eq(['timmsch.github.io','localhost','127.0.0.1','abc.claudeusercontent.com','claude.ai',''].map(W.accHost),[true,true,true,false,false,false])});
+ test('The sign-in is required only where the account server accepts the page',()=>{eq(['timmsch.github.io','localhost','127.0.0.1','abc.claudeusercontent.com','claude.ai',''].map(W.accHost),[true,true,true,false,false,false]);
+  eq(['tsc-aviation.de','www.tsc-aviation.de','eviltsc-aviation.de','tsc-aviation.de.evil.example'].map(W.accHost),[true,true,false,false])});
+ test('The account server is filled in where accounts work, a typed one is kept',()=>{const p=(c,h,t)=>W.withProxy({proxy:c},h,t).proxy;
+  ok(/^https:\/\/wnpfa-proxy\./.test(p('','tsc-aviation.de',false)),'not filled in');eq(p('https://own.example','tsc-aviation.de',false),'https://own.example');
+  eq(p('','claude.ai',false),'');eq(p('','localhost',true),'')});
  test('Without an account only the sign-in page is open; the navigation shows just the account icon',()=>{
   const B=FD.body,vis=id=>FD.defaultView.getComputedStyle(FD.getElementById(id)).display!='none',h0=FD.defaultView.location.hash;
   try{W.GATEOFF=false;W.ACCT=null;W.renderAcc();

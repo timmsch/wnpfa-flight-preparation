@@ -35,7 +35,7 @@ those three services. Winds aloft come from Open-Meteo directly and need no prox
    from console.anthropic.com as Secret `ANTHROPIC_KEY`, which then takes over. `/photolog` (signed-in users only) sends the photos to the Claude API
    and returns the flights it reads; at most 4 photos per request and 60 per user and day.
    `PHOTO_MODEL` (plain text) changes the model, default `claude-opus-5-5`.
-5. **App address**: the worker answers only `https://timmsch.github.io`. For another
+5. **App address**: the worker answers only `https://timmsch.github.io` and `https://tsc-aviation.de`. For another
    address, add a variable `ALLOWED_ORIGINS` (comma-separated, without a path).
 6. **In the app**: Settings → Live data → Data proxy URL = the address from step 3.
    Test proxy should say "Proxy OK".

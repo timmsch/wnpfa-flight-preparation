@@ -5,6 +5,11 @@ MAJOR for changes that need action from the user (for example saved data that mu
 Versions before 1.0.0 are pre-releases; 1.0.0 follows once NOTAMs load from a live source.
 The newest version stands first and matches `VERSION` in `index.html`.
 
+## 0.20.0 – 2026-12-23
+
+- Selected versions can be published at https://tsc-aviation.de/briefing/. A version goes there when its heading in this file ends with "· stable", or by hand from GitHub Actions (also an older one). GitHub Pages keeps showing the newest state.
+- Sign-in: the account server is filled in, new users no longer have to type it.
+
 ## 0.19.0 – 2026-12-23
 
 - Passenger safety cards for D-ELPA and D-EKDM (PDF, front and back, English and German), as download at the passenger briefing item (NCO.OP.130). The card follows the selected aircraft. The places of fire extinguisher, first-aid kit, ELT and life jackets are lines to fill in.
