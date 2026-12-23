@@ -7,7 +7,7 @@ The newest version stands first and matches `VERSION` in `index.html`.
 
 ## 0.23.1 – 2026-12-23
 
-- Removed the explanatory text at the end of the briefing page.
+- Removed the explanatory text and the button "Clear flight data" at the end of the briefing page.
 
 ## 0.23.0 – 2026-12-23
 
