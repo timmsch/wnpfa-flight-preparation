@@ -1257,6 +1257,9 @@ describe('Account gate',()=>{
  test('The account server is filled in where accounts work, a typed one is kept',()=>{const p=(c,h,t)=>W.withProxy({proxy:c},h,t).proxy;
   ok(/^https:\/\/wnpfa-proxy\./.test(p('','tsc-aviation.de',false)),'not filled in');eq(p('https://own.example','tsc-aviation.de',false),'https://own.example');
   eq(p('','claude.ai',false),'');eq(p('','localhost',true),'')});
+ test('The sign-in form has no server field and always uses the standard server',()=>{const A=FD.getElementById('accOut');eq(A.querySelectorAll('[data-c]').length,0);
+  ok(!/server \(|proxy/i.test([...A.querySelectorAll('label')].map(x=>x.textContent).join('|')),'server still asked');ok(FD.getElementById('c_proxy'),'setting is gone');
+  const p=(c,h,t)=>W.loginProxy({proxy:c},h,t).proxy;ok(/^https:\/\/wnpfa-proxy\./.test(p('https://typo.example','tsc-aviation.de',false)),'old address kept');eq(p('https://p.example','localhost',true),'https://p.example')});
  test('Without an account only the sign-in page is open; the navigation shows just the account icon',()=>{
   const B=FD.body,vis=id=>FD.defaultView.getComputedStyle(FD.getElementById(id)).display!='none',h0=FD.defaultView.location.hash;
   try{W.GATEOFF=false;W.ACCT=null;W.renderAcc();
