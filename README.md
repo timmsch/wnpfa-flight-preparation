@@ -17,7 +17,7 @@ Everything lives in `index.html`: open it in a browser, no build step.
 - D-ATIS where the airport publishes one: read directly from the free FAA D-ATIS mirror atis.info
   (US airports only, separate arrival and departure ATIS kept). Airports without D-ATIS show nothing.
 - NOTAMs loaded by themselves for departure, destination, alternate and the en-route FIRs from the
-  FAA NOTAM Management Service (NMS) through the data proxy, which holds the access for every account. The proxy keeps its own copy of the European NOTAMs (one full load a day, changes every 5 minutes, as the FAA requires); the age of the data is shown. NOTAMs from the FAA test system are marked as test data in the list and the briefing. Sorted into
+  FAA NOTAM Management Service (NMS) through the data proxy, which holds the access for every account. The proxy keeps its own copy of the European NOTAMs (civil and military, one full load a day, changes every 5 minutes, as the FAA requires); the age of the data is shown. NOTAMs from the FAA test system are marked as test data in the list and the briefing. Sorted into
   departure, destination, alternate and en route by field A), then by subject from the Q code
   (aerodrome, runways, navaids, ATC, airspace, warnings, procedures, obstacles); NOTAMs not valid in the chosen period (at flight time, ETD + 6 h to 7 days, or all)
   are not shown, only counted; those outside the route corridor are set aside, as are IFR-only NOTAMs on a VFR flight, VFR-only NOTAMs on
