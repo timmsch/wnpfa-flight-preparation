@@ -4,7 +4,7 @@
  * so the app talks to this worker instead.
  *
  * Settings (Workers → your worker → Settings → Variables and Secrets):
- *   FAA_CLIENT_ID, FAA_CLIENT_SECRET  secrets from api.faa.gov, used when the user sends no own FAA key
+ *   FAA_CLIENT_ID, FAA_CLIENT_SECRET  secrets for the FAA NOTAM Management Service, used for every account
  *   ALLOWED_ORIGINS                   optional, comma-separated; default https://timmsch.github.io
  *   OPENAIP_KEY                       secret: openAIP API key for airspace data and map tiles (used for every user)
  *   ACCOUNTS                          KV namespace binding for user accounts (optional)
@@ -12,7 +12,7 @@
  *
  * Routes:
  *   GET  /wx?ids=EDDS,EDNY      → {metar:{EDDS:'METAR …'}, taf:{EDDS:'TAF …'}}
- *   POST /notams                 body {locations:['EDDS','EDGG'], faa?:{id,secret}}
+ *   POST /notams                 body {locations:['EDDS','EDGG']}
  *                                → {source, notams:[{id, ad, txt}]}
  *   POST /airspace               body {bbox:[minLon,minLat,maxLon,maxLat], countries:['DE',…]} → {airspaces:[{name, type, cls, lo, hi, poly:[[lat,lon]]}]}  (openAIP, key OPENAIP_KEY)
  *   GET  /tiles/z/x/y.png        openAIP map tile (airspace, airports, navaids) with OPENAIP_KEY; only for pages from ALLOWED_ORIGINS (Referer)
@@ -32,7 +32,7 @@ const AWC = 'https://aviationweather.gov/api/data/';
 const NMS = { test: 'https://api-staging.cgifederal-aim.com', production: 'https://api-nms.aim.faa.gov' };
 export const nmsEnv = env => /^prod(uction)?$/i.test(String(env.FAA_ENV || '').trim()) ? 'production' : 'test';
 const ID = /^[A-Z0-9]{4}$/;
-const MAX_LOC = 16;
+const MAX_LOC = 16, MAX_NLOC = 24;
 
 class HttpError extends Error { constructor(status, msg) { super(msg); this.status = status; } }
 
@@ -92,9 +92,9 @@ async function slot(k, gap) {
   if (SLOT.size > 50) SLOT.clear();
   SLOT.set(k, at + gap); if (at > now) await sleep(at - now);
 }
-export async function fromFaa(locs, env, own) {
-  const id = own ? own.id : String(env.FAA_CLIENT_ID).trim(), sec = own ? own.secret : String(env.FAA_CLIENT_SECRET).trim();
-  const where = own ? 'your FAA client ID and secret in Settings' : 'FAA_CLIENT_ID and FAA_CLIENT_SECRET in the worker';
+export async function fromFaa(locs, env) {
+  const id = String(env.FAA_CLIENT_ID).trim(), sec = String(env.FAA_CLIENT_SECRET).trim();
+  const where = 'FAA_CLIENT_ID and FAA_CLIENT_SECRET in the worker';
   const sys = nmsEnv(env), host = NMS[sys];
   let tok = await nmsToken(host, id, sec, where);
   const gap = env.FAA_PACE_MS != null ? +env.FAA_PACE_MS || 0 : 1200;
@@ -165,13 +165,11 @@ export async function sigmets() {
     base: x.base ?? null, top: x.top ?? null, coords: x.coords.map(c => [+c.lat, +c.lon]), raw: String(x.rawSigmet || '').slice(0, 1200) })) };
 }
 export async function notams(body, env) {
-  const locs = [...new Set((body.locations || []).map(x => String(x).toUpperCase().trim()))].filter(x => ID.test(x)).slice(0, MAX_LOC);
+  const locs = [...new Set((body.locations || []).map(x => String(x).toUpperCase().trim()))].filter(x => ID.test(x)).slice(0, MAX_NLOC);
   if (!locs.length) throw new HttpError(400, 'No valid ICAO locations.');
-  const f = body.faa || {};
-  const own = f.id && f.secret ? { id: String(f.id).trim().slice(0, 200), secret: String(f.secret).trim().slice(0, 200) } : null;
-  const faaOk = !!(own || (env.FAA_CLIENT_ID && env.FAA_CLIENT_SECRET));
-  if (!faaOk) throw new HttpError(400, 'No NOTAM source: enter your FAA NOTAM API client ID and secret in Settings, or set FAA_CLIENT_ID and FAA_CLIENT_SECRET in the worker.');
-  const res = await fromFaa(locs, env, own);
+  const faaOk = !!(env.FAA_CLIENT_ID && env.FAA_CLIENT_SECRET);
+  if (!faaOk) throw new HttpError(400, 'No NOTAM source: set FAA_CLIENT_ID and FAA_CLIENT_SECRET in the worker.');
+  const res = await fromFaa(locs, env);
   res.notams = dedupe(res.notams);
   return res;
 }

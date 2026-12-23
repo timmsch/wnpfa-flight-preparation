@@ -5,6 +5,12 @@ MAJOR for changes that need action from the user (for example saved data that mu
 Versions before 1.0.0 are pre-releases; 1.0.0 follows once NOTAMs load from a live source.
 The newest version stands first and matches `VERSION` in `index.html`.
 
+## 0.14.0 – 2026-12-23
+
+- NOTAMs: within departure, destination, alternate and en route they are sorted by subject (aerodrome, runways, navaids, ATC, airspace, warnings, procedures, obstacles, other), in the list, the briefing sheet and the text.
+- NOTAMs: the "NOTAM source" card is gone. The source is named above the list, and the FIRs now include every country the route crosses or comes close to.
+- Settings: the FAA client ID and secret are gone; the data proxy holds the access for every account. Values saved earlier are deleted.
+
 ## 0.13.0 – 2026-12-23
 
 - NOTAMs: a VFR flight shows no NOTAMs that are for IFR traffic only, an IFR flight none that are for VFR traffic only. They stay readable under "Set aside". Closures of an aerodrome, runway or taxiway always stay in the list.
