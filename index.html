@@ -41,7 +41,7 @@ header .f label span{display:block;font-size:13px}
 header input,header select{background-color:#272d35;border-color:#3b444f;color:#fff}
 .flight{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;align-items:start}
 .flight>*{grid-column:span 2}.flight .ap{grid-column:span 3}
-.flight input[aria-invalid="true"]{border-color:#ff6b5e;box-shadow:0 0 0 1px #ff6b5e}.flight .xadd{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px 18px;align-items:center;font-size:14px}.flight .xadd .lnk,.flight .ap .xrm{color:inherit;min-height:32px}.flight .xadd .xplus{width:44px;height:44px;padding:0;font-size:24px;line-height:1;background:transparent;color:inherit;border:1px solid currentColor;border-radius:8px;cursor:pointer}#xmenu{display:flex;flex-wrap:wrap;gap:4px 18px}.flight .ap[id]{position:relative}.flight .ap .xrm{position:absolute;right:0;top:-6px;font-size:13px;min-height:28px}
+.flight .xadd{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px 18px;align-items:center;font-size:14px}.flight .xadd .lnk,.flight .ap .xrm{color:inherit;min-height:32px}.flight .xadd .xplus{width:44px;height:44px;padding:0;font-size:24px;line-height:1;background:transparent;color:inherit;border:1px solid currentColor;border-radius:8px;cursor:pointer}#xmenu{display:flex;flex-wrap:wrap;gap:4px 18px}.flight .ap[id]{position:relative}.flight .ap .xrm{position:absolute;right:0;top:-6px;font-size:13px;min-height:28px}
 .rtdef{margin-top:12px}.rtdef .rtalt{grid-column:span 1}.rtdef .rtr{grid-column:span 4}.rtdef .rtb{grid-column:span 1}.rtdef .rtb button{width:100%}.rtdef .rts{grid-column:1/-1;margin-top:-6px}
 .rmap{display:block;width:100%;height:auto;border-radius:6px;border:1px solid var(--line)}#rtMap{position:relative;overflow:hidden;border-radius:6px;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}#rtMap.drag{cursor:grabbing}#rtMap .rmap{will-change:transform}.rmwrap{position:relative}.swcimg{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:6px;background:#fff;margin-top:8px}
 .rmwx{opacity:.75;pointer-events:none}.rmwx.sat{opacity:.6}
@@ -871,13 +871,14 @@ function apCat(o){
  return{c:'CAT IIIC',l:2,t:'CAT IIIC conditions (no RVR limit)'};
 }
 const catPill=a=>a?'<span class="pill k-'+a.l+'">'+a.c+'</span>':'';
-/* NCO.OP.140: a destination alternate has to be specified for IFR flights only; for VFR it is optional */
+/* NCO.OP.140: a destination alternate has to be specified for IFR flights only, with exceptions the pilot has to judge: a hint, never a stop */
+const ALTHINT='IFR needs a destination alternate unless an exception of NCO.OP.140 applies (e.g. VMC at the destination from 1 h before to 1 h after ETA)';
 const altMiss=()=>S.rules=='IFR'&&!String(S.alt||'').trim()&&!S.al2;
 function evalWx(k,tripMin){
  const ic=(S[k]||'').toUpperCase(),ref=etdD()||new Date();const met=parseMetar(S['m_'+k]);const taf=parseTaf(S['t_'+k],ref);
  const R={k,ic,met,taf,msgs:[],lvl:0,cat:met?catOf(met.ceil,met.vis):'none',ap:apCat(met)};
  const isAlt=k!='dep'&&k!='dst';if(isAlt&&!ic&&(k!='alt'||!altMiss())){R.skip=true;return R}
- if(isAlt&&!ic){R.lvl=2;R.msgs=[[2,'No alternate entered: an IFR flight needs a destination alternate (NCO.OP.140)']];return R}
+ if(isAlt&&!ic){R.lvl=1;R.msgs=[[1,'No alternate entered. '+ALTHINT]];return R}
  const mn=minima(k);R.mn=mn;const add=(l,t)=>{R.msgs.push([l,t]);R.lvl=Math.max(R.lvl,l)};
  if(!met)add(1,'No valid METAR');
  else{const b=below(met,mn);
@@ -1433,7 +1434,7 @@ const asTxt=a=>{const f=(l,g)=>!l?'?':l.d==0&&l.v==0?'GND':l.u==6?'FL'+l.v:fm(l.
 /* tests.html loads the app with ?test: no automatic sync, so test data never reaches a real account */
 const TESTMODE=/[?&]test\b/.test(location.search);
 /* version: raise VERSION and add a CHANGELOG.md entry in every pull request; the deploy workflow writes BUILD (branch, commit, date) */
-const VERSION='0.22.1',BUILD='';
+const VERSION='0.22.2',BUILD='';
 const verTxt=()=>'Flight Preparation v'+VERSION+(BUILD?' · '+BUILD:'');
 $('appVer').textContent=verTxt();
 const AKEY='wnpfa-acct',ATKEY='wnpfa-at',PKEY='wnpfa-pend';let ACCT=null,FLIGHTS=[],SYNC={dirty:{},timer:0,txt:''};
@@ -2323,8 +2324,8 @@ let LAST={};
 function render(){{const c=(S.ops||'NCO')=='CAT';$('pclsW').hidden=!c;$('opsNote').textContent=legalF(true).t.replace(/^Part-CAT /,'Part-CAT ')+'. Applied: the larger of this and your personal factors from Settings ('+PS.sfTo+' takeoff / '+PS.sfLdg+' landing).'}
  document.body.dataset.rules=S.rules;document.body.dataset.ac=isPoh()?S.ac:'own';
  $('pic_dep').textContent=S.dep||'';$('pic_dst').textContent=S.dst||'';
- ['alt',...XK].forEach(k=>{const o=xOpen(k);$('xf_'+k).hidden=!o;$('wc_'+k).hidden=!S[k]&&!(k=='alt'&&altMiss());if(k!='alt')$('xm_'+k).hidden=!S[k];$('xadd').querySelector('[data-xadd="'+k+'"]').hidden=o});$('xadd').hidden=['alt',...XK].every(xOpen);{const m=altMiss(),i=S.rules=='IFR';$('altLab').textContent='Alternate'+(i?', required for IFR':'')+' (ICAO or name)';$('xf_alt').querySelector('.xrm').hidden=i;$('alt').setAttribute('aria-required',String(i));$('alt').setAttribute('aria-invalid',String(m))}
- ['dep','dst','alt',...XK].forEach(k=>{const a=apOf(k);if(S[k]&&!AP[String(S[k]).toUpperCase()])afLoad();$('nm_'+k).textContent=a?a[1]+(a[4]!=null?' · '+fm(a[4])+' ft':'')+(XK.includes(k)&&S[k]?(o=>{const d=k=='era'?null:distAuto(o,k);return d==null?'':' · '+fm(d)+' NM from '+S[o].toUpperCase()})(k=='toa'?'dep':'dst'):'')+(a[7]&&(k=='dep'||k=='dst')?' · no runway data, enter it by hand':''):(S[k]&&Object.keys(AP).length?(AFST=='loading'?'looking up …':'not in database'):'')});
+ ['alt',...XK].forEach(k=>{const o=xOpen(k);$('xf_'+k).hidden=!o;$('wc_'+k).hidden=!S[k]&&!(k=='alt'&&altMiss());if(k!='alt')$('xm_'+k).hidden=!S[k];$('xadd').querySelector('[data-xadd="'+k+'"]').hidden=o});$('xadd').hidden=['alt',...XK].every(xOpen);{const i=S.rules=='IFR';$('altLab').textContent='Alternate'+(i?', optional':'')+' (ICAO or name)';$('xf_alt').querySelector('.xrm').hidden=i}
+ ['dep','dst','alt',...XK].forEach(k=>{const a=apOf(k);if(S[k]&&!AP[String(S[k]).toUpperCase()])afLoad();$('nm_'+k).textContent=a?a[1]+(a[4]!=null?' · '+fm(a[4])+' ft':'')+(XK.includes(k)&&S[k]?(o=>{const d=k=='era'?null:distAuto(o,k);return d==null?'':' · '+fm(d)+' NM from '+S[o].toUpperCase()})(k=='toa'?'dep':'dst'):'')+(a[7]&&(k=='dep'||k=='dst')?' · no runway data, enter it by hand':''):(S[k]&&Object.keys(AP).length?(AFST=='loading'?'looking up …':'not in database'):'')});if(altMiss())$('nm_alt').textContent=ALTHINT+'.';
  S.light='day';let F=fuel();const NI=nightInfo(F.tripMin);S.light=NI.night?'night':'day';F=fuel();$('dayNight').textContent=NI.txt;
  rwyFollow(F);rwyFix();
  ['dep','dst'].forEach(k=>{fillRwy(k);const a=apOf(k),e=rwyEnds(a).find(x=>x.id==S['p_'+k+'_rwy']);$('rsrc_'+k).innerHTML=e?'Database: '+(e.tr?'true heading':'heading from runway number (magnetic)')+(S['p_'+k+'_man']?', picked by you'+((b=>b&&b.id!=e.id?' · <button type="button" class="lnk" data-dauto="p_'+k+'">Use '+esc(b.id)+', best into wind</button>':'')(rwyBestNow(k,F))):', chosen into wind'):'Manual runway data'});
