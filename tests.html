@@ -178,12 +178,22 @@ describe('Aerodromes and runways',()=>{
   eq(W.bestRwy(G,{ws:14,wd:360,gs:24}).id,'36G');W.PS.maxXw=o});
  test('The runway turns with the wind in use: new ETD, new TAF, route weather; never a tailwind when the other end is free',()=>{const K=['dep','dst','etd','m_dep','t_dep','m_dst','t_dst','rwx','p_dep_man','p_dst_man','p_dep_rwy','p_dep_hdg','p_dep_len','p_dep_surf','p_dst_rwy','p_dst_hdg','p_dst_len','p_dst_surf'],keep={};K.forEach(k=>keep[k]=W.S[k]);
   try{W.S.dep='EDDS';W.S.dst='EDNY';W.S.rwx=null;W.S.p_dep_man=W.S.p_dst_man=false;W.S.m_dst=W.S.t_dst='';W.S.etd=localInput(Date.UTC(2026,11,9,10,0));W.S.m_dep='METAR EDDS 090950Z 25010KT 9999 FEW030 05/01 Q1018';W.S.t_dep='TAF EDDS 090500Z 0906/1006 25010KT 9999 FEW030 FM091400 07012KT 9999 FEW030';
-   W.render();eq(W.S.p_dep_rwy,'25');W.S.p_dep_surf='pwet';W.S.p_dep_len='2000';W.render();eq(W.S.p_dep_len,'2000','typed length stays');
+   W.render();eq(W.S.p_dep_rwy,'25');W.S.p_dep_surf='pwet';W.render();
    const el=FD.getElementById('etd');el.value=localInput(Date.UTC(2026,11,9,16,0));el.dispatchEvent(new Event('input',{bubbles:true}));eq(W.S.p_dep_rwy,'07','ETD after the wind shift');eq(W.S.p_dep_surf,'pwet','still wet');eq(String(FD.getElementById('p_dep_hdg').value),String(W.S.p_dep_hdg));eq(FD.getElementById('p_dep_rwy').value,'07');
    W.S.p_dep_man=true;W.S.p_dep_rwy='25';W.render();eq(W.S.p_dep_rwy,'25','own choice stays');const b=FD.querySelector('#rsrc_dep [data-dauto=p_dep]');ok(b,'way back offered');b.click();eq(W.S.p_dep_rwy,'07');
    W.S.p_dep_man=true;el.value=localInput(Date.UTC(2026,11,9,10,0));el.dispatchEvent(new Event('input',{bubbles:true}));eq(W.S.p_dep_man,false,'new ETD: automatic again');eq(W.S.p_dep_rwy,'25');
    const E=[70,250,150,330].map((h,i)=>({id:'r'+i,hdg:h,tora:2000-i*300,sfc:i<2?'p':'g'}));for(let wd=10;wd<=360;wd+=10)for(const ws of [4,12,25]){const r=W.bestRwy(E,{ws,wd,gs:ws+8}),opp=E.find(x=>Math.abs(Math.abs(x.hdg-r.hdg)-180)<1),hw=h=>Math.cos((wd-h)*Math.PI/180);ok(hw(r.hdg)>=hw(opp.hdg)-1e-9,wd+'/'+ws+' '+r.id)}}
   finally{Object.assign(W.S,keep);W.render()}});
+ test('Runway data from the database are fixed: elevation, heading, length, paved or grass; dry or wet, slope and unknown data stay open',()=>{
+  const K=Object.keys(W.S).filter(k=>/^p_d|^dep$|^dst$|^[mt]_d/.test(k)),keep={};K.forEach(k=>keep[k]=W.S[k]);const g=id=>FD.getElementById(id);
+  try{W.S.dep='EDDS';W.S.dst='EDNY';W.newAirport('dep');W.newAirport('dst');W.S.p_dep_man=true;W.S.p_dep_rwy='25';W.render();
+   Object.assign(W.S,{p_dep_elev:0,p_dep_hdg:10,p_dep_len:9999,p_dep_surf:'gwet',p_dep_slope:1});W.render();
+   eq([W.S.p_dep_elev,W.S.p_dep_hdg,W.S.p_dep_len,W.S.p_dep_surf,W.S.p_dep_slope],[W.apGet('EDDS')[4],252,3345,'pwet',1]);
+   ['elev','hdg','len'].forEach(x=>ok(g('p_dep_'+x).readOnly,x+' locked'));eq(g('p_dep_len').value,'3345');ok(!g('p_dep_slope').readOnly&&!g('p_dep_qnh').readOnly,'slope and QNH open');
+   const o=v=>g('p_dep_surf').querySelector('[value='+v+']').disabled;eq([o('asph'),o('pwet'),o('gdry'),o('gwet')],[false,false,true,true]);
+   W.afIndex([['DE-0280','Bad Marienberg Airfield',50.6611,8.0276,1792,'DE','s','Oberroßbach']],'');W.S.dep='DE-0280';W.newAirport('dep');eq([W.S.p_dep_rwy,W.S.p_dep_hdg,W.S.p_dep_len],['','',''],'nothing left of the runway before');W.render();ok(g('p_dep_elev').readOnly,'elevation known');['hdg','len'].forEach(x=>ok(!g('p_dep_'+x).readOnly,x+' open without runway data'));
+   eq([o('asph'),o('gdry')],[false,false]);W.S.p_dep_len='600';W.render();eq(W.S.p_dep_len,'600','typed length stays')}
+  finally{W.afIndex([],'');Object.assign(W.S,keep);W.render()}});
  test('A runway picked by hand is kept',()=>{W.S.p_dep_man=true;W.S.p_dep_rwy='07';W.S.m_dep='METAR EDDS 091020Z 25010KT 9999 FEW030 05/01 Q1018';W.autoRwy('dep');eq(W.S.p_dep_rwy,'07')});
  test('Search by ICAO code',()=>eq(W.acFind('EDDS')[0][0],'EDDS'));
  test('Search by name',()=>ok(W.acFind('fried').some(a=>a[0]=='EDNY'),'EDNY not found'));
@@ -591,10 +601,10 @@ describe('Invariants',()=>{
 
 describe('Runway drawing',()=>{
  test('Length label sits at the runway end with threshold marks after it; the centreline stops before the label',()=>{
-  W.S.p_dep_len=12345;W.render();const r=FD.querySelector('#pr_dep .rwy');ok(r,'runway missing');
+  const d0=W.S.dep;W.S.dep='XXXX';W.S.p_dep_len=12345;W.render();const r=FD.querySelector('#pr_dep .rwy');ok(r,'runway missing');
   const kids=[...r.children].map(e=>e.className);eq(kids.slice(-2),['rl','keys end']);eq([...r.querySelector('.rl').children].map(e=>e.className),['cl','lab nu']);
   has(r.querySelector('.lab').textContent,'12,345 m');const c=r.querySelector('.cl').getBoundingClientRect(),l=r.querySelector('.lab').getBoundingClientRect();
-  if(c.width)ok(c.right<=l.left,'centreline runs into the label: '+c.right+' > '+l.left);W.S.p_dep_len=1000;W.render()});
+  if(c.width)ok(c.right<=l.left,'centreline runs into the label: '+c.right+' > '+l.left);W.S.dep=d0;W.S.p_dep_len=1000;W.render()});
 });
 describe('Briefing as PDF',()=>{
  test('Print button prints the briefing sheet alone in A4 portrait, named after the route; afterwards everything is restored',()=>{
