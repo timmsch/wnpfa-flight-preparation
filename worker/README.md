@@ -50,7 +50,7 @@ on all your devices. They live in this worker; new accounts need an invite code.
    `ACCOUNTS`, namespace `wnpfa-accounts`. Deploy.
 3. **Invite code**: Settings → Variables and Secrets → Add, type Secret, name `INVITE_CODE`,
    any phrase. Give it to the people you invite; change it to stop new sign-ups.
-4. **In the app**: Sign in (top right) → server URL, e-mail, password, invite code →
+4. **In the app**: Sign in (top right) → e-mail, password, invite code →
    Create account. On other devices just sign in.
 
 Security:

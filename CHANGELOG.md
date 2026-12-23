@@ -5,6 +5,10 @@ MAJOR for changes that need action from the user (for example saved data that mu
 Versions before 1.0.0 are pre-releases; 1.0.0 follows once NOTAMs load from a live source.
 The newest version stands first and matches `VERSION` in `index.html`.
 
+## 0.20.1 – 2026-12-23 · stable
+
+- Sign-in: the server field is gone from the form; the app always signs in at its own server.
+
 ## 0.20.0 – 2026-12-23 · stable
 
 - Selected versions can be published at https://tsc-aviation.de/briefing/. A version goes there when its heading in this file ends with "· stable", or by hand from GitHub Actions (also an older one). GitHub Pages keeps showing the newest state.
