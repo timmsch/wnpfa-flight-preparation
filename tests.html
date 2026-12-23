@@ -1175,7 +1175,7 @@ describe('D-EKDM (Cessna F172N 180 hp)',()=>{
    eq(W.isPoh(),true);eq(W.acReg(),'D-EKDM');eq(W.fplType(),'C172');eq(W.fplEq(),'SDFGY/EB1');const A=W.AC();eq([A.mtow,A.cap,A.xw,A.maxBag],[1156,151,15,54]);
    eq(FD.body.dataset.ac,'dekdm');const fl=FD.getElementById('p_dep_flaps');ok(!fl||FD.defaultView.getComputedStyle(fl.closest('label')).display=='none','no 25° flaps for the Cessna');
    const F=W.fuel(),pa=Number(W.S.f_pa),c=P().cr[W.S.f_pwr];near(F.tas,c.tas[0]+(c.tas[1]-c.tas[0])*(pa-c.pa[0])/(c.pa[1]-c.pa[0])-(W.S.f_fair=='off'?3:0),1e-6);eq(F.rpm,null);
-   const R=W.wb(F);eq([R.A.bew,R.A.bewArm],[728,1.108]);ok(!R.ms.join(' ').includes('Empty mass'),'weighing report 23.08.2024 built in');
+   const R=W.wb(F);eq([R.A.bew,R.A.bewArm],[728,1.108]);ok(!R.ms.join(' ').includes('Empty mass'),'weighing report 23.08.2024 built in');const sec=[...FD.querySelectorAll('#aircraft .only-dekdm')].map(x=>x.textContent).join(' ');has(sec,'728 kg at 1.108 m');ok(!/Enter the empty mass/.test(sec),'old request to enter the empty mass');
    eq(W.clean(Object.assign({},W.S)).ac,'dekdm','kept by clean');
   }finally{Object.assign(W.S,{ac:k.ac,fpl_type:k.t,fpl_eq:k.e});W.render()}});
  test('CG envelope from the STC: forward limit 0.889 m up to 884 kg, 1.041 m at 1156 kg, aft 1.201 m',()=>{const e=P().A().env;eq(e[1],[0.889,884]);eq(e[2],[1.041,1156]);eq(e[3],[1.201,1156])});
