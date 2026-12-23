@@ -5,6 +5,11 @@ MAJOR for changes that need action from the user (for example saved data that mu
 Versions before 1.0.0 are pre-releases; 1.0.0 follows once NOTAMs load from a live source.
 The newest version stands first and matches `VERSION` in `index.html`.
 
+## 0.15.0 – 2026-12-23
+
+- NOTAMs: they come from the data proxy's own copy, as the FAA requires: one full load a day, then only the changes every 5 minutes. A flight no longer causes requests to the FAA and loads faster.
+- NOTAMs: the line above the list says how old the FAA data are, and warns when the FAA has sent no update for more than 20 minutes. Only NOTAMs for Europe are kept.
+
 ## 0.14.0 – 2026-12-23
 
 - NOTAMs: within departure, destination, alternate and en route they are sorted by subject (aerodrome, runways, navaids, ATC, airspace, warnings, procedures, obstacles, other), in the list, the briefing sheet and the text.

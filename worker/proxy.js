@@ -8,12 +8,14 @@
  *   ALLOWED_ORIGINS                   optional, comma-separated; default https://timmsch.github.io
  *   OPENAIP_KEY                       secret: openAIP API key for airspace data and map tiles (used for every user)
  *   ACCOUNTS                          KV namespace binding for user accounts (optional)
+ *   NOTAMS                            Durable Object binding (class NotamStore, SQLite): the NOTAM store
  *   INVITE_CODE                       secret; needed to create an account (invite-only)
  *
  * Routes:
  *   GET  /wx?ids=EDDS,EDNY      → {metar:{EDDS:'METAR …'}, taf:{EDDS:'TAF …'}}
  *   POST /notams                 body {locations:['EDDS','EDGG']}
- *                                → {source, notams:[{id, ad, txt}]}
+ *                                → {source, test, asOf, warning, none, notams:[{id, ad, txt}]} from the NOTAM store
+ *   GET  /notams/status          → how full and how fresh the NOTAM store is
  *   POST /airspace               body {bbox:[minLon,minLat,maxLon,maxLat], countries:['DE',…]} → {airspaces:[{name, type, cls, lo, hi, poly:[[lat,lon]]}]}  (openAIP, key OPENAIP_KEY)
  *   GET  /tiles/z/x/y.png        openAIP map tile (airspace, airports, navaids) with OPENAIP_KEY; only for pages from ALLOWED_ORIGINS (Referer)
  *   GET  /sigmet                 → {sigmets:[{fir, hazard, qual, from, to, base, top, coords:[[lat,lon]], raw}]}  (Aviation Weather Center)
@@ -84,51 +86,167 @@ async function nmsToken(host, id, sec, where, fresh) {
   TOK.set(k, { v: j.access_token, until: Date.now() + Math.max(0, (+j.expires_in || 0) - 60) * 1000 });
   return j.access_token;
 }
-/* the FAA allows about one NOTAM request per second for a client (HTTP 429 above that): every request takes the next free slot */
-const NCACHE = new Map(), SLOT = new Map();
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-async function slot(k, gap) {
-  const now = Date.now(), at = Math.max(now, SLOT.get(k) || 0);
-  if (SLOT.size > 50) SLOT.clear();
-  SLOT.set(k, at + gap); if (at > now) await sleep(at - now);
+
+/* ---------- NOTAM store ----------
+   The FAA allows one pull of changes every 3 minutes and one full load every 24 hours. So the worker keeps its own copy of the NOTAMs of Europe in
+   the SQLite database of one Durable Object: a full load once a day, the changes every 5 minutes. Flights are answered from the copy and never
+   cause a request to the FAA. Test and production system have separate copies. */
+const MIN = 6e4, DAY = 24 * 60 * MIN, TICK = 5 * MIN, MINGAP = 3 * MIN;
+const KEEP = /^(E|L|B[GIK]|GC)/;
+const isoZ = ms => new Date(ms).toISOString().slice(0, 19) + 'Z';
+const tms = s => { const t = Date.parse(s || ''); return isNaN(t) ? null : t; };
+/* all aerodromes and FIRs of field A), else the location of the item */
+export function notamLocs(txt, loc) {
+  const m = String(txt).match(/\bA\)\s*([A-Z]{4}(?:[\s,]+[A-Z]{4}(?![A-Z0-9)]))*)/), l = m ? m[1].split(/[\s,]+/) : [];
+  if (/^[A-Z]{4}$/.test(loc || '')) l.push(loc);
+  return [...new Set(l)];
 }
-export async function fromFaa(locs, env) {
-  const id = String(env.FAA_CLIENT_ID).trim(), sec = String(env.FAA_CLIENT_SECRET).trim();
-  const where = 'FAA_CLIENT_ID and FAA_CLIENT_SECRET in the worker';
-  const sys = nmsEnv(env), host = NMS[sys];
-  let tok = await nmsToken(host, id, sec, where);
-  const gap = env.FAA_PACE_MS != null ? +env.FAA_PACE_MS || 0 : 1200;
-  const ask = async l => {
-    for (let n = 1; ; n++) {
-      await slot(sys + '|' + id, gap);
-      const r = await fetch(host + '/nmsapi/v1/notams?location=' + l, { headers: { authorization: 'Bearer ' + tok, nmsResponseFormat: 'GEOJSON', accept: 'application/json' } });
-      if (r.status != 429 || n == 4) return r;
-      await sleep(Math.min(5000, Math.max(gap * n, (+r.headers.get('retry-after') || 0) * 1000)));
+/* one NMS item → what the store needs; full = from a full load, which holds active NOTAMs only */
+export function notamRec(item, now, full) {
+  const n = (item?.properties?.coreNOTAMData || item?.coreNOTAMData || {}).notam;
+  if (!n) return null;
+  const t = faaToNotam(item), est = /^true$/i.test(String(n.estimated)) || /EST/i.test(n.effectiveEnd || ''), end = est ? null : tms(n.effectiveEnd), cnl = tms(n.cancelationDate);
+  const kind = (t.txt.match(/^\S+\s+NOTAM([NRC])\b/) || [])[1] || String(n.type || 'N').toUpperCase(), ref = (t.txt.match(/^\S+\s+NOTAM[RC]\s+([A-Z]\d{4}\/\d{2})/) || [])[1] || '';
+  /* for an estimated end the FAA repeats that end as the cancellation date: such a NOTAM stays in force until it is replaced or cancelled */
+  const gone = kind == 'C' || (end != null && end <= now) || (!full && cnl != null && cnl <= now && !(est && n.cancelationDate == n.effectiveEnd));
+  return { k: String(n.id || t.id + '|' + t.ad), num: t.id, ad: t.ad, txt: t.txt, locs: notamLocs(t.txt, t.ad), cls: String(n.classification || ''), upd: tms(n.lastUpdated) || 0, end, ref, gone };
+}
+/* reads a JSON text of any size piece by piece and hands over every object that stands directly in the outermost array */
+export class JsonItems {
+  constructor(cb) { this.cb = cb; this.st = []; this.str = false; this.esc = false; this.cap = ''; this.lvl = 0; this.done = false; this.n = 0; }
+  push(s) {
+    let from = this.lvl ? 0 : -1;
+    for (let i = 0; i < s.length; i++) {
+      const c = s.charCodeAt(i);
+      if (this.str) { if (this.esc) this.esc = false; else if (c == 92) this.esc = true; else if (c == 34) this.str = false; continue; }
+      if (c == 34) this.str = true;
+      else if (c == 123 || c == 91) {
+        if (c == 123 && !this.lvl && this.st[this.st.length - 1] == 91) { this.lvl = this.st.length; from = i; }
+        this.st.push(c);
+      } else if (c == 125 || c == 93) {
+        if (this.st.pop() != c - 2) throw new Error('damaged JSON');
+        if (this.lvl && this.st.length == this.lvl) { const t = this.cap + s.slice(from, i + 1); this.cap = ''; this.lvl = 0; from = -1; this.n++; this.cb(JSON.parse(t)); }
+        if (!this.st.length) this.done = true;
+      }
     }
-  };
-  const one = async l => {
-    let r = await ask(l);
-    if (r.status == 401) { tok = await nmsToken(host, id, sec, where, true); r = await ask(l); }
-    if (r.status == 401 || r.status == 403) throw new HttpError(502, 'The FAA NOTAM service refused the request (HTTP ' + r.status + '). Check ' + where + '.');
-    if (r.status == 429) throw new HttpError(503, 'The FAA NOTAM service is busy (too many requests). Try again in a minute.');
-    if (!r.ok) throw new HttpError(502, 'The FAA NOTAM service failed for ' + l + ': HTTP ' + r.status);
-    const j = await r.json().catch(() => null), g = j && j.data && j.data.geojson;
-    /* an answer without a NOTAM list is an error, never "no NOTAMs" */
-    if (!Array.isArray(g) || /fail/i.test(j.status || '')) throw new HttpError(502, 'The FAA NOTAM service gave no NOTAM list for ' + l + ((j && j.errors && j.errors[0] && j.errors[0].message) ? ': ' + String(j.errors[0].message).slice(0, 200) : '') + '.');
-    return g.map(faaToNotam);
-  };
-  /* one after the other at the pace the FAA allows; an answer is kept for 10 minutes */
-  const res = [];
-  for (const l of locs) {
-    const k = sys + '|' + id + '|' + sec + '|' + l, hit = NCACHE.get(k);
-    if (hit && hit.until > Date.now()) { res.push(hit.v); continue; }
-    const v = await one(l);
-    if (NCACHE.size > 60) NCACHE.clear();
-    NCACHE.set(k, { v, until: Date.now() + 6e5 }); res.push(v);
+    if (this.lvl) this.cap += s.slice(from);
   }
-  return { source: sys == 'test' ? 'FAA test system' : 'FAA', test: sys == 'test', none: locs.filter((l, i) => !res[i].length), notams: res.flat() };
 }
-const dedupe = ns => { const s = new Set(); return ns.filter(n => { const k = n.id + '|' + n.ad; if (s.has(k)) return false; s.add(k); return true; }); };
+/* bytes of a response, unpacked if they are gzip or zip (the FAA only says "compressed") */
+async function* unpacked(head, rd) {
+  const src = new ReadableStream({ start(c) { if (head.length) c.enqueue(head); }, async pull(c) { const r = await rd.read(); if (r.done) c.close(); else c.enqueue(r.value); }, cancel() { return rd.cancel(); } });
+  let out = src;
+  if (head[0] == 0x1f && head[1] == 0x8b) out = src.pipeThrough(new DecompressionStream('gzip'));
+  else if (head[0] == 0x50 && head[1] == 0x4b && head[2] == 3) {
+    const u = o => head[o] | head[o + 1] << 8, skip = 30 + u(26) + u(28), m = u(8);
+    if (m != 8) throw new Error('zip method ' + m + ' not supported');
+    let cut = skip;
+    out = src.pipeThrough(new TransformStream({ transform(b, c) { if (cut >= b.length) { cut -= b.length; return; } c.enqueue(cut ? b.subarray(cut) : b); cut = 0; } })).pipeThrough(new DecompressionStream('deflate-raw'));
+  }
+  const r = out.getReader();
+  try { for (;;) { const x = await r.read(); if (x.done) return; yield x.value; } } finally { r.cancel().catch(() => {}); }
+}
+async function readHead(rd, max) {
+  const parts = []; let n = 0, end = false;
+  while (n < max) { const x = await rd.read(); if (x.done) { end = true; break; } parts.push(x.value); n += x.value.length; }
+  const h = new Uint8Array(n); let o = 0; parts.forEach(p => { h.set(p, o); o += p.length; });
+  return { h, end };
+}
+export class NotamStore {
+  constructor(ctx, env) {
+    this.ctx = ctx; this.env = env; this.sql = ctx.storage.sql;
+    this.sql.exec('CREATE TABLE IF NOT EXISTS n(k TEXT PRIMARY KEY, num TEXT, ad TEXT, locs TEXT, cls TEXT, upd INTEGER, fin INTEGER, txt TEXT) WITHOUT ROWID');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS loc(loc TEXT, k TEXT, PRIMARY KEY(loc, k)) WITHOUT ROWID');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v TEXT) WITHOUT ROWID');
+  }
+  rows(q, ...a) { return this.sql.exec(q, ...a).toArray(); }
+  get(k) { const r = this.rows('SELECT v FROM meta WHERE k=?', k)[0]; return r ? JSON.parse(r.v) : null; }
+  set(k, v) { this.sql.exec('INSERT OR REPLACE INTO meta(k,v) VALUES(?,?)', k, JSON.stringify(v)); }
+  del(k) { const r = this.rows('SELECT locs FROM n WHERE k=?', k)[0]; if (!r) return; r.locs.split(' ').forEach(l => this.sql.exec('DELETE FROM loc WHERE loc=? AND k=?', l, k)); this.sql.exec('DELETE FROM n WHERE k=?', k); }
+  put(r) {
+    const o = this.rows('SELECT upd FROM n WHERE k=?', r.k)[0];
+    if (o && r.upd && o.upd >= r.upd) return false;
+    this.del(r.k);
+    this.sql.exec('INSERT INTO n(k,num,ad,locs,cls,upd,fin,txt) VALUES(?,?,?,?,?,?,?,?)', r.k, r.num, r.ad, r.locs.join(' '), r.cls, r.upd, r.end, r.txt);
+    r.locs.forEach(l => this.sql.exec('INSERT OR REPLACE INTO loc(loc,k) VALUES(?,?)', l, r.k));
+    return true;
+  }
+  /* a change: new or updated NOTAMs come in, cancelled, replaced and expired ones go */
+  change(r) {
+    if (r.ref) r.locs.forEach(l => this.rows('SELECT n.k FROM loc JOIN n ON n.k=loc.k WHERE loc.loc=? AND n.num=?', l, r.ref).forEach(x => { if (x.k != r.k) this.del(x.k); }));
+    if (r.gone) this.del(r.k); else this.put(r);
+  }
+  async ask(path, extra) {
+    const env = this.env, host = NMS[nmsEnv(env)], id = String(env.FAA_CLIENT_ID).trim(), sec = String(env.FAA_CLIENT_SECRET).trim(), where = 'FAA_CLIENT_ID and FAA_CLIENT_SECRET in the worker';
+    const go = tok => fetch(/^https:/.test(path) ? path : host + '/nmsapi' + path, { redirect: 'manual', headers: { ...(/^https:/.test(path) && !path.startsWith(host + '/') ? {} : { authorization: 'Bearer ' + tok, nmsResponseFormat: 'GEOJSON' }), ...extra } });
+    let r = await go(await nmsToken(host, id, sec, where));
+    if (r.status == 401) r = await go(await nmsToken(host, id, sec, where, true));
+    if (r.status >= 400) throw new HttpError(502, 'The FAA NOTAM service answered HTTP ' + r.status + (r.status == 429 ? ' (too many requests)' : '') + '.');
+    return r;
+  }
+  async delta(now) {
+    const since = this.get('since'), from = Math.max(since - 2 * MIN, now - DAY + 5 * MIN);
+    if (since < now - DAY + 5 * MIN) this.set('gap', true);
+    const r = await this.ask('/v1/notams?lastUpdatedDate=' + isoZ(from), { accept: 'application/json' });
+    const j = await r.json().catch(() => null), g = j && j.data && j.data.geojson;
+    if (!Array.isArray(g) || /fail/i.test(j.status || '')) throw new HttpError(502, 'The FAA NOTAM service gave no list of changes' + (j && j.errors && j.errors[0] && j.errors[0].message ? ': ' + String(j.errors[0].message).slice(0, 200) : '') + '.');
+    /* oldest first, so that a replacement of a replacement ends right */
+    const L = g.map(x => notamRec(x, now)).filter(x => x && x.locs.some(l => KEEP.test(l))).sort((a, b) => a.upd - b.upd);
+    this.ctx.storage.transactionSync(() => { L.forEach(x => this.change(x)); this.set('since', now); });
+    this.set('delta', { at: now, all: g.length, kept: L.length });
+  }
+  async bulk(now) {
+    /* one attempt a day counts once the download starts; a refused request is tried again after half an hour */
+    this.set('bulkTry', now - this.every() + 30 * MIN);
+    let r = await this.ask('/v1/notams?classification=INTERNATIONAL&allowRedirect=false', { accept: 'application/json' }), rd, hd, loc = r.status >= 300 ? r.headers.get('location') : '';
+    if (!loc) {
+      rd = r.body.getReader(); hd = await readHead(rd, 65536);
+      if (hd.end) { let j = null; try { j = JSON.parse(new TextDecoder().decode(hd.h)); } catch (e) {} loc = j && j.data && j.data.url; if (!loc && j && /fail/i.test(j.status || '')) throw new HttpError(502, 'The FAA NOTAM service refused the full load.'); }
+    }
+    this.set('bulkTry', now);
+    if (loc) { r = await this.ask(String(loc).replace(/^\/nmsapi(?=\/)/, ''), { accept: 'application/octet-stream' }); rd = r.body.getReader(); hd = await readHead(rd, 1024); }
+    const seen = new Set(), cls = new Set(), was = this.rows('SELECT COUNT(*) c FROM n')[0].c, dec = new TextDecoder(); let all = 0, wrote = 0, bytes = 0;
+    const js = new JsonItems(it => { const x = notamRec(it, now, true); if (!x) return; all++; if (x.gone || !x.locs.some(l => KEEP.test(l))) return; seen.add(x.k); cls.add(x.cls); if (this.put(x)) wrote++; });
+    try { for await (const b of unpacked(hd.h, rd)) { bytes += b.length; js.push(dec.decode(b, { stream: true })); } }
+    catch (e) { if (!js.done) throw e; }
+    const info = { at: now, all, kept: seen.size, wrote, mb: +(bytes / 1e6).toFixed(1), s: Math.round((Date.now() - now) / 1000) };
+    this.set('bulk', info);
+    if (!js.done || !seen.size || seen.size < was * 0.5) throw new HttpError(502, 'The full load from the FAA was incomplete (' + all + ' NOTAMs, ' + seen.size + ' for Europe).');
+    /* what the full load no longer has is not in force any more. Only here all rows are read (free plan: 5 million rows a day); queries skip expired NOTAMs */
+    let old = 0; this.rows('SELECT k, cls, upd, fin FROM n').forEach(x => { if ((x.fin != null && x.fin <= now) || (!seen.has(x.k) && cls.has(x.cls) && x.upd < now)) { this.del(x.k); old++; } });
+    this.set('bulk', { ...info, old }); this.set('bulkOk', now); this.set('since', now); this.set('gap', false);
+  }
+  every() { const h = nmsEnv(this.env) == 'test' ? +this.env.FAA_BULK_HOURS || 24 : 24; return h * 60 * MIN; }
+  async alarm() {
+    const now = Date.now(), last = this.get('lastPull') || 0;
+    if (now - last < MINGAP) { await this.ctx.storage.setAlarm(last + MINGAP + 5000); return; }
+    await this.ctx.storage.setAlarm(now + TICK);
+    if (!this.env.FAA_CLIENT_ID || !this.env.FAA_CLIENT_SECRET) return;
+    const ok = this.get('bulkOk'), due = !ok || this.get('gap') || now - ok >= this.every(), may = now - (this.get('bulkTry') || 0) >= this.every();
+    if (!(due && may) && !ok) return;
+    this.set('lastPull', now);
+    try { if (due && may) await this.bulk(now); else await this.delta(now); this.set('err', null); }
+    catch (e) { const m = String(e && e.message || e).slice(0, 300); this.set('err', { at: now, m }); console.log(JSON.stringify({ notams: 'pull failed', m })); }
+  }
+  async fetch(req) {
+    if (await this.ctx.storage.getAlarm() == null) await this.ctx.storage.setAlarm(Date.now());
+    const H = { 'content-type': 'application/json; charset=utf-8' }, now = Date.now(), J = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: H });
+    const sys = nmsEnv(this.env), since = this.get('since'), err = this.get('err');
+    if (req.method == 'GET') return J({ system: sys, asOf: since ? isoZ(since) : null, bulk: this.get('bulk'), delta: this.get('delta'), gap: !!this.get('gap'), error: err });
+    if (!this.get('bulkOk')) return J({ error: 'The NOTAM store is being filled from the FAA. Try again in a few minutes.' + (err ? ' Last error: ' + err.m : '') }, 503);
+    const locs = (await req.json()).locations, by = new Map(), none = [];
+    for (const l of locs) {
+      const r = this.rows('SELECT n.k, n.num, n.ad, n.txt FROM loc JOIN n ON n.k=loc.k WHERE loc.loc=? AND (n.fin IS NULL OR n.fin>?)', l, now);
+      if (!r.length) none.push(l); r.forEach(x => by.set(x.k, { id: x.num, ad: x.ad, txt: x.txt }));
+    }
+    const out = locs.filter(l => !KEEP.test(l)), warn = [];
+    if (now - since > 20 * MIN) warn.push('The FAA has sent no update since ' + isoZ(since).slice(0, 16).replace('T', ' ') + 'Z: newer NOTAMs are missing.');
+    if (this.get('gap')) warn.push('Changes from an interruption may be missing until the next full load.');
+    if (out.length) warn.push('Only NOTAMs for Europe are kept, none for ' + out.join(', ') + '.');
+    return J({ source: sys == 'test' ? 'FAA test system' : 'FAA', test: sys == 'test', asOf: isoZ(since), warning: warn.join(' '), none, notams: [...by.values()] });
+  }
+}
+const store = env => { if (!env.NOTAMS) throw new HttpError(503, 'The data proxy has no NOTAM store (Durable Object binding NOTAMS).'); return env.NOTAMS.get(env.NOTAMS.idFromName(nmsEnv(env))); };
 
 const OAIP = 'https://api.core.openaip.net/api/airspaces';
 const lim = l => l ? { v: +l.value || 0, u: +l.unit || 0, d: +l.referenceDatum || 0 } : null;
@@ -169,9 +287,7 @@ export async function notams(body, env) {
   if (!locs.length) throw new HttpError(400, 'No valid ICAO locations.');
   const faaOk = !!(env.FAA_CLIENT_ID && env.FAA_CLIENT_SECRET);
   if (!faaOk) throw new HttpError(400, 'No NOTAM source: set FAA_CLIENT_ID and FAA_CLIENT_SECRET in the worker.');
-  const res = await fromFaa(locs, env);
-  res.notams = dedupe(res.notams);
-  return res;
+  return store(env).fetch('https://store/notams', { method: 'POST', body: JSON.stringify({ locations: locs }) });
 }
 
 export async function wx(ids) {
@@ -551,7 +667,12 @@ export default {
       if (url.pathname == '/wx' && req.method == 'GET') return json(await wx(url.searchParams.get('ids')), 200, c.h);
       if (url.pathname == '/notams' && req.method == 'POST') {
         const body = await req.json().catch(() => { throw new HttpError(400, 'Body must be JSON.'); });
-        return json(await notams(body, env), 200, c.h);
+        const r = await notams(body, env);
+        return new Response(r.body, { status: r.status, headers: { ...c.h, 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
+      }
+      if (url.pathname == '/notams/status' && req.method == 'GET') {
+        const r = await store(env).fetch('https://store/status');
+        return new Response(r.body, { status: r.status, headers: { ...c.h, 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
       }
       if (url.pathname == '/airspace' && req.method == 'POST') return json(await airspace(await req.json().catch(() => ({})), env), 200, c.h);
       if (url.pathname == '/sigmet' && req.method == 'GET') return json(await sigmets(), 200, c.h);
