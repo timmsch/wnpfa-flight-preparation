@@ -34,7 +34,7 @@ await T('/wx returns the latest METAR and TAF per station from aviationweather.g
 });
 const TOKEN = { access_token: 'tok1', expires_in: '1799', token_type: 'BearerToken' };
 const GJ = (...n) => J({ status: 'Success', data: { geojson: n.map(notam => ({ properties: { coreNOTAMData: { notam } } })) } });
-const post = (b, env) => call('/notams', { method: 'POST', body: JSON.stringify(b) }, env);
+const post = (b, env) => call('/notams', { method: 'POST', body: JSON.stringify(b) }, { FAA_PACE_MS: '0', ...env });
 await T('NMS: signs in once, asks per location with the bearer token, marks test data and empty locations', async () => {
   const env = { FAA_CLIENT_ID: 'id1', FAA_CLIENT_SECRET: 's' };
   mock((u, init) => {
@@ -45,7 +45,8 @@ await T('NMS: signs in once, asks per location with the bearer token, marks test
   const j = await (await post({ locations: ['EDDS', 'EDNY'] }, env)).json();
   assert.equal(calls[0].u, 'https://api-staging.cgifederal-aim.com/v1/auth/token'); assert.equal(calls[1].u, 'https://api-staging.cgifederal-aim.com/nmsapi/v1/notams?location=EDDS');
   assert.deepEqual([j.source, j.test, j.none, j.notams.map(n => n.id), calls.length], ['FAA test system', true, ['EDNY'], ['A0487/26'], 3]);
-  await post({ locations: ['EDDS'] }, env); assert.equal(calls.length, 4, 'token reused');
+  await post({ locations: ['EDDF'] }, env); assert.equal(calls.length, 4, 'token reused');
+  const again = await (await post({ locations: ['EDDS', 'EDNY'] }, env)).json(); assert.equal(calls.length, 4, 'answers kept'); assert.deepEqual([again.none, again.notams.length], [['EDNY'], 1]);
 });
 await T('NMS: FAA_ENV=production uses the operational system without the test mark', async () => {
   mock(u => u.endsWith('/token') ? J(TOKEN) : GJ());
@@ -55,6 +56,14 @@ await T('NMS: FAA_ENV=production uses the operational system without the test ma
 await T('NMS: an expired token is renewed once', async () => {
   let n = 0; mock((u, i) => u.endsWith('/token') ? J({ access_token: 't' + (++n), expires_in: '1799' }) : i.headers.authorization == 'Bearer t1' ? J({}, 401) : GJ());
   const r = await post({ locations: ['EDDS', 'EDNY'] }, { FAA_CLIENT_ID: 'id3', FAA_CLIENT_SECRET: 's' }); assert.equal(r.status, 200); assert.equal(n, 2);
+});
+await T('NMS: requests go one by one with a pause; a 429 is retried, then named', async () => {
+  let at = [], open = 0, max = 0;
+  mock(async u => { if (u.endsWith('/token')) return J(TOKEN); at.push(Date.now()); max = Math.max(max, ++open); await new Promise(r => setTimeout(r, 5)); open--; return at.length == 2 ? J({}, 429) : GJ(); });
+  assert.equal((await post({ locations: ['EDDS', 'EDNY', 'EDGG'] }, { FAA_CLIENT_ID: 'id5', FAA_CLIENT_SECRET: 's', FAA_PACE_MS: '40' })).status, 200);
+  assert.equal(at.length, 4); assert.equal(max, 1); assert.ok(at.every((t, i) => !i || t - at[i - 1] >= 38), 'pause ' + at.map((t, i) => i ? t - at[i - 1] : 0));
+  mock(u => u.endsWith('/token') ? J(TOKEN) : J({}, 429));
+  const r = await post({ locations: ['EDDS'] }, { FAA_CLIENT_ID: 'id6', FAA_CLIENT_SECRET: 's' }); assert.equal(r.status, 503); assert.match((await r.json()).error, /busy/); assert.equal(calls.length, 5);
 });
 await T('NMS: own client ID and secret from Settings; a refused sign-in names them', async () => {
   mock((u, init) => { if (u.endsWith('/token')) { assert.equal(init.headers.authorization, 'Basic ' + btoa('mine:pw2')); return J(TOKEN); } return GJ(); });
