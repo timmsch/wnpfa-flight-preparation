@@ -5,6 +5,10 @@ MAJOR for changes that need action from the user (for example saved data that mu
 Versions before 1.0.0 are pre-releases; 1.0.0 follows once NOTAMs load from a live source.
 The newest version stands first and matches `VERSION` in `index.html`.
 
+## 0.16.0 – 2026-12-23
+
+- NOTAMs: choose the period they are shown for: at flight time (as before), up to ETD + 6, 12, 24 or 48 hours, 7 days, or all. NOTAMs that start after the flight are marked "after the flight". The choice also applies to the briefing and is kept with the flight.
+
 ## 0.15.0 – 2026-12-23
 
 - NOTAMs: they come from the data proxy's own copy, as the FAA requires: one full load a day, then only the changes every 5 minutes. A flight no longer causes requests to the FAA and loads faster.
