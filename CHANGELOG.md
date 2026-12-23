@@ -5,6 +5,10 @@ MAJOR for changes that need action from the user (for example saved data that mu
 Versions before 1.0.0 are pre-releases; 1.0.0 follows once NOTAMs load from a live source.
 The newest version stands first and matches `VERSION` in `index.html`.
 
+## 0.11.1 – 2026-12-23
+
+- Aircraft: the D-EKDM text names the empty mass from the weighing report of 23.08.2024 instead of asking to enter it.
+
 ## 0.11.0 – 2026-12-23
 
 - Fuel: the distance always comes from the route at the top of the page and can no longer be changed by hand. Only when the position of an aerodrome is unknown is it still entered.

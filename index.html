@@ -379,7 +379,7 @@ body.scr:not(.lgb):not(.set):not(.acc):not(.locked):not(.modal) .topfab{opacity:
 </div></section>
 
 <section id="aircraft" class="band sec"><div class="wrap">
- <div class="sh"><span class="big" id="bA">A</span><div><h2>Aircraft</h2><p class="poh only-dekdm">D-EKDM, Reims Cessna F172N, S/N F172-01879, Lycoming O-360-A4M 180 hp (Penn Yan STC SA703GL): MTOM 1156 kg (2550 lb), CG 0.889–1.201 m at 884 kg and 1.041–1.201 m at 1156 kg, 151 L usable (standard tanks), loading arms from POH Section 6. Enter the empty mass from the current weighing report below.</p><p class="poh only-delpa">D-ELPA, Piper PA-28-181, S/N 28-43590. Empty mass 774 kg at 2.20 m (weighing report 27.01.2016), loading arms from POH Fig. 6-9.</p><p class="own">Manual aircraft: enter the data from your weighing report and flight manual below.</p></div></div>
+ <div class="sh"><span class="big" id="bA">A</span><div><h2>Aircraft</h2><p class="poh only-dekdm">D-EKDM, Reims Cessna F172N, S/N F172-01879, Lycoming O-360-A4M 180 hp (Penn Yan STC SA703GL): MTOM 1156 kg (2550 lb), CG 0.889–1.201 m at 884 kg and 1.041–1.201 m at 1156 kg, 151 L usable (standard tanks), loading arms from POH Section 6. Empty mass 728 kg at 1.108 m (weighing report 23.08.2024).</p><p class="poh only-delpa">D-ELPA, Piper PA-28-181, S/N 28-43590. Empty mass 774 kg at 2.20 m (weighing report 27.01.2016), loading arms from POH Fig. 6-9.</p><p class="own">Manual aircraft: enter the data from your weighing report and flight manual below.</p></div></div>
  <div class="g2">
   <div class="card"><h3>CG envelope</h3><div class="fig" id="envFig"><svg id="env" role="img" aria-label="CG envelope with takeoff and landing points"></svg></div><p class="sum" id="envNote"></p></div>
   <div class="card"><h3>Loading</h3><div class="scroll"><table class="t" id="wb"></table></div></div>
@@ -569,7 +569,7 @@ const CH={
 const CR={75:{pa:[0,8000],tas:[121,129],rpm:[2530,2640],gph:13.5},65:{pa:[0,10000],tas:[113.7,119.8],rpm:[2400,2515],gph:9.5},55:{pa:[0,10000],tas:[105.4,108.6],rpm:[2275,2370],gph:8.2}};
 /* ---- D-EKDM (Reims Cessna F172N S/N 1879, Lycoming O-360-A4M 180 hp per Penn Yan STC SA703GL; POH 172N 1979 and Penn Yan AFMS) ----
  MTOM 2550 lb, CG 35.0–47.3 in at 1950 lb and 41.0–47.3 in at 2550 lb (STC), datum firewall; loading arms POH Section 6 (front 37 in, rear 73 in,
- baggage area 1 95 in, fuel 48 in), 40 US gal usable (standard tanks), max demonstrated crosswind 15 kt. The empty mass comes from the weighing report (entered by the pilot). */
+ baggage area 1 95 in, fuel 48 in), 40 US gal usable (standard tanks), max demonstrated crosswind 15 kt. Empty mass from the weighing report of 23.08.2024. */
 const DEKDM={name:'D-EKDM',type:'Cessna F172N 180 hp',bew:728.0,bewArm:1.108,front:0.940,rear:1.854,bag:2.413,fuelArm:1.219,maxBag:54,mtow:1156,mlw:1156,ramp:1159,cap:151,dens:0.72,xw:15,
  env:[[0.889,680],[0.889,884],[1.041,1156],[1.201,1156],[1.201,680]]};
 /* POH Fig. 5-4 (2300 lb, short field, flaps up) and 5-10 (short field) over 50 ft, chord 0–40 °C in metres; mass exponent fitted to the 2100/1900 lb sheet */
@@ -1377,7 +1377,7 @@ const asTxt=a=>{const f=(l,g)=>!l?'?':l.d==0&&l.v==0?'GND':l.u==6?'FL'+l.v:fm(l.
 /* tests.html loads the app with ?test: no automatic sync, so test data never reaches a real account */
 const TESTMODE=/[?&]test\b/.test(location.search);
 /* version: raise VERSION and add a CHANGELOG.md entry in every pull request; the deploy workflow writes BUILD (branch, commit, date) */
-const VERSION='0.11.0',BUILD='';
+const VERSION='0.11.1',BUILD='';
 const verTxt=()=>'Flight Preparation v'+VERSION+(BUILD?' · '+BUILD:'');
 $('appVer').textContent=verTxt();
 const AKEY='wnpfa-acct',ATKEY='wnpfa-at',PKEY='wnpfa-pend';let ACCT=null,FLIGHTS=[],SYNC={dirty:{},timer:0,txt:''};
