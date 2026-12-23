@@ -648,16 +648,14 @@ function altRules(){if(S.rules=='VFR'){if(S.alt&&!(S.xa&&S.xa.alt)){S.altK={alt:
  else{if(!S.alt&&S.altK){S.alt=S.altK.alt||'';S.m_alt=S.altK.m||'';S.t_alt=S.altK.t||''}S.altK=null}}
 function rwyEnds(ap){const e=[];(ap?.[6]||[]).forEach(r=>{const [le,he,L,lh,hh,sf,ld,hd]=r;const s=sf=='g'?'gdry':'asph';const hn=x=>{const n=parseInt(x,10);return isFinite(n)?n*10:null};
  if(le)e.push({id:le,hdg:lh??hn(le),tr:lh!=null,tora:L,lda:L-(ld||0),surf:s,sfc:sf});if(he)e.push({id:he,hdg:hh??hn(he),tr:hh!=null,tora:L,lda:L-(hd||0),surf:s,sfc:sf})});return e.filter(x=>x.hdg!=null)}
-/* best runway: paved before grass whenever a paved runway is usable (crosswind and tailwind within your limits, gusts counted);
-   among those never a tailwind while one with headwind is there, the most headwind, then the least crosswind, then the longest. No usable runway: the best wind of all. */
-const surfRank=e=>e.sfc=='p'?0:e.sfc=='g'?2:1;
+/* best runway: a paved runway always comes first, then grass, then one of unknown surface; among those the most headwind,
+   then the least crosswind, then the longest. Limits do not change the choice: beyond them the performance section warns. */
+const surfRank=e=>e.sfc=='p'?0:e.sfc=='g'?1:2;
 function rwyWind(m,e){if(!m||!m.ws||m.wd==null)return{hw:0,xw:0};const g=Math.max(m.ws,m.gs||0),a=(m.wd-e.hdg)*Math.PI/180;return{hw:m.ws*Math.cos(a),hwg:g*Math.cos(a),xw:Math.abs(g*Math.sin(a))}}
 function bestRwy(ends,m){
- const W=e=>rwyWind(m,e),ok=e=>{const w=W(e);return w.xw<=num(PS.maxXw)+1e-9&&-Math.min(w.hw,w.hwg??w.hw)<=num(PS.maxTw)+1e-9};
+ const W=e=>rwyWind(m,e),r=Math.min(...ends.map(surfRank));
  const by=(a,b)=>{const x=W(a),y=W(b);return(y.hw>-1e-9)-(x.hw>-1e-9)||Math.round(y.hw)-Math.round(x.hw)||Math.round(x.xw)-Math.round(y.xw)||b.tora-a.tora};
- const use=ends.filter(ok);let pool=use.length?use:ends.slice();
- const r=Math.min(...pool.map(surfRank));if(use.length)pool=pool.filter(e=>surfRank(e)==r);
- return pool.sort(by)[0];
+ return ends.filter(e=>surfRank(e)==r).sort(by)[0];
 }
 function setEnd(k,end){const p='p_'+k+'_';S[p+'rwy']=end.id;S[p+'hdg']=end.hdg;S[p+'len']=k=='dep'?end.tora:end.lda;S[p+'surf']=end.surf}
 function autoRwy(k){
@@ -677,7 +675,8 @@ function rwyFix(){['dep','dst'].forEach(k=>{const p='p_'+k+'_',ap=apOf(k),e=rwyD
  const sf=$(p+'surf');if(sf){[...sf.options].forEach(o=>{const no=!!e&&(e.sfc=='p'&&o.value[0]=='g'||e.sfc=='g'&&o.value[0]!='g');o.disabled=o.hidden=no});if(sf.value!=S[p+'surf'])sf.value=S[p+'surf']}})}
 /* before every calculation: the runway follows the wind now in use (METAR, TAF or model for the time), so a new ETD, a new TAF or the route weather can turn it round; a wet surface is kept */
 function rwyBestNow(k,F){const ends=rwyEnds(apOf(k));return ends.length?bestRwy(ends,windFor(k,F)||parseMetar(S['m_'+k])):null}
-function rwyFollow(F){['dep','dst'].forEach(k=>{const p='p_'+k+'_';if(S[p+'man'])return;const e=rwyBestNow(k,F);if(!e||e.id==S[p+'rwy'])return;const wet=/wet$/.test(S[p+'surf']||'');setEnd(k,e);S[p+'surf']=wetOf(e.surf,wet);
+/* your own pick holds as long as the recommended runway is the one it was when you picked; once the wind turns, the choice is automatic again */
+function rwyFollow(F){['dep','dst'].forEach(k=>{const p='p_'+k+'_',e=rwyBestNow(k,F);if(S[p+'man']){if(SHARED||!e||S[p+'pick']===e.id)return;S[p+'man']=false}if(!e||e.id==S[p+'rwy'])return;const wet=/wet$/.test(S[p+'surf']||'');setEnd(k,e);S[p+'surf']=wetOf(e.surf,wet);
  ['hdg','len','surf'].forEach(x=>{const el=$(p+x);if(el&&document.activeElement!==el)el.value=S[p+x]??''})})}
 function fillRwy(k){
  const sel=$('p_'+k+'_rwy');if(!sel)return;const ends=rwyEnds(apOf(k));const cur=S['p_'+k+'_rwy'];
@@ -1434,7 +1433,7 @@ const asTxt=a=>{const f=(l,g)=>!l?'?':l.d==0&&l.v==0?'GND':l.u==6?'FL'+l.v:fm(l.
 /* tests.html loads the app with ?test: no automatic sync, so test data never reaches a real account */
 const TESTMODE=/[?&]test\b/.test(location.search);
 /* version: raise VERSION and add a CHANGELOG.md entry in every pull request; the deploy workflow writes BUILD (branch, commit, date) */
-const VERSION='0.22.2',BUILD='';
+const VERSION='0.22.3',BUILD='';
 const verTxt=()=>'Flight Preparation v'+VERSION+(BUILD?' · '+BUILD:'');
 $('appVer').textContent=verTxt();
 const AKEY='wnpfa-acct',ATKEY='wnpfa-at',PKEY='wnpfa-pend';let ACCT=null,FLIGHTS=[],SYNC={dirty:{},timer:0,txt:''};
@@ -2328,7 +2327,7 @@ function render(){{const c=(S.ops||'NCO')=='CAT';$('pclsW').hidden=!c;$('opsNote
  ['dep','dst','alt',...XK].forEach(k=>{const a=apOf(k);if(S[k]&&!AP[String(S[k]).toUpperCase()])afLoad();$('nm_'+k).textContent=a?a[1]+(a[4]!=null?' · '+fm(a[4])+' ft':'')+(XK.includes(k)&&S[k]?(o=>{const d=k=='era'?null:distAuto(o,k);return d==null?'':' · '+fm(d)+' NM from '+S[o].toUpperCase()})(k=='toa'?'dep':'dst'):'')+(a[7]&&(k=='dep'||k=='dst')?' · no runway data, enter it by hand':''):(S[k]&&Object.keys(AP).length?(AFST=='loading'?'looking up …':'not in database'):'')});if(altMiss())$('nm_alt').textContent=ALTHINT+'.';
  S.light='day';let F=fuel();const NI=nightInfo(F.tripMin);S.light=NI.night?'night':'day';F=fuel();$('dayNight').textContent=NI.txt;
  rwyFollow(F);rwyFix();
- ['dep','dst'].forEach(k=>{fillRwy(k);const a=apOf(k),e=rwyEnds(a).find(x=>x.id==S['p_'+k+'_rwy']);$('rsrc_'+k).innerHTML=e?'Database: '+(e.tr?'true heading':'heading from runway number (magnetic)')+(S['p_'+k+'_man']?', picked by you'+((b=>b&&b.id!=e.id?' · <button type="button" class="lnk" data-dauto="p_'+k+'">Use '+esc(b.id)+', best into wind</button>':'')(rwyBestNow(k,F))):', chosen into wind'):'Manual runway data'});
+ ['dep','dst'].forEach(k=>{fillRwy(k);const a=apOf(k),e=rwyEnds(a).find(x=>x.id==S['p_'+k+'_rwy']);$('rsrc_'+k).innerHTML=e?'Database: '+(e.tr?'true heading':'heading from runway number (magnetic)')+(S['p_'+k+'_man']?', picked by you'+((b=>b&&b.id!=e.id?' · <button type="button" class="lnk" data-dauto="p_'+k+'">Use '+esc(b.id)+', recommended</button>':'')(rwyBestNow(k,F))):', chosen: '+(e.sfc=='p'?'paved, ':'')+(w=>w&&w.ws!=null?'most headwind, wind '+esc(windTxt(w))+' ('+esc(w.src||'METAR')+')':'no wind data yet, longest')(windFor(k,F)||parseMetar(S['m_'+k]))):'Manual runway data'});
  const B=wb(F);lastWB=B;
  const wx={dep:evalWx('dep',F.tripMin),dst:evalWx('dst',F.tripMin),alt:evalWx('alt',F.tripMin)};XK.forEach(k=>{if(S[k])wx[k]=evalWx(k,F.tripMin)});wx.dep.wind=windFor('dep',F);wx.dst.wind=windFor('dst',F);
  adKeys().forEach(k=>{const R=wx[k];$('ic_'+k).textContent=R.ic;const c=$('cat_'+k);c.className='pill c-'+(R.met?R.cat:'none');c.textContent=R.met?R.cat+(R.ap?' · '+R.ap.c:''):'–';$('dec_'+k).innerHTML=wxCard(R);const m=(S['m_'+k]||'').trim(),t=(S['t_'+k]||'').trim();const lab=(x,w)=>/^(METAR|SPECI|TAF)\b/.test(x)?esc(x).replace(/^(\S+)/,'<b>$1</b>'):'<b>'+w+'</b> '+esc(x);$('mx_'+k).innerHTML=m?lab(m,'METAR'):'<span class="sum">No METAR'+(R.ic?' for '+esc(R.ic):'')+'.</span>';$('tx_'+k).innerHTML=t?lab(t,'TAF').replace(/\s+(BECMG|TEMPO|PROB\d\d(?: TEMPO)?|FM\d{6})\b/g,'<br>&nbsp;&nbsp;$1'):'<span class="sum">No TAF.</span>';const A=atisFor(k),ax=$('ax_'+k);ax.hidden=!A;ax.innerHTML=A?A.list.map(x=>'<b>'+esc(atisLab(x))+'</b> '+esc(x.txt)).join('<br>')+(atisOld(A)?'<br><span class="sum">Older than 90 minutes.</span>':''):''});
@@ -2618,7 +2617,7 @@ document.addEventListener('input',e=>{
   if(k=='rules'){altRules();sync()}
   if(k=='dep'||k=='dst'){if(apOf(k)){newAirport(k);sync()}}
   else if(k=='m_dep'||k=='m_dst'){const kk=k.slice(2);if(!S['p_'+kk+'_man']){autoRwy(kk);sync()}}
-  else if(k=='p_dep_rwy'||k=='p_dst_rwy'){const kk=k.slice(2,5),e2=rwyEnds(apOf(kk)).find(x=>x.id==el.value);S['p_'+kk+'_man']=true;if(e2){setEnd(kk,e2);sync()}}}
+  else if(k=='p_dep_rwy'||k=='p_dst_rwy'){const kk=k.slice(2,5),e2=rwyEnds(apOf(kk)).find(x=>x.id==el.value);S['p_'+kk+'_man']=true;S['p_'+kk+'_pick']=(rwyBestNow(kk,fuel())||{}).id||'';if(e2){setEnd(kk,e2);sync()}}}
  else return;
  save();render();
 });

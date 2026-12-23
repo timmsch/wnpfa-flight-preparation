@@ -5,6 +5,11 @@ MAJOR for changes that need action from the user (for example saved data that mu
 Versions before 1.0.0 are pre-releases; 1.0.0 follows once NOTAMs load from a live source.
 The newest version stands first and matches `VERSION` in `index.html`.
 
+## 0.22.3 – 2026-12-23
+
+- Runway choice: a paved runway is always chosen first, grass only where there is none; then the most headwind. Until now grass could win when the crosswind on the paved runway was above your limit.
+- A runway picked by hand no longer stays for good: when the wind turns, the automatic choice takes over again. The wind used for the choice is shown.
+
 ## 0.22.2 – 2026-12-23
 
 - Alternate on IFR: the field is still there by default but optional. When it is empty the app shows a yellow hint to NCO.OP.140 and its exceptions instead of red.
