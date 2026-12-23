@@ -223,7 +223,8 @@ describe('NOTAMs',()=>{
   eq(g.map(x=>[x.k,x.l,x.ic,x.ns.map(n=>n.id)]),[['dep','Departure','EDDS',['A0487/26']],['dst','Destination','EDNY',['B1203/26']],['alt','Alternate','EDTY',[]],['enr','En route','',['C0981/26']]])});
  test('NOTAM section shows the four groups and no "NOTAM text" card; briefing and text export are grouped',()=>{W.S.nhide={};W.render();
   eq([...FD.querySelectorAll('#nList .ngrp')].map(e=>e.dataset.cat),['dep','dst','alt','enr']);
-  eq([...FD.querySelectorAll('#nList .ngrp[data-cat="dst"] .notam')].length,2,'sample destination NOTAMs');
+  const nd=()=>[...FD.querySelectorAll('#nList .ngrp[data-cat="dst"] .notam')].length,ru=W.S.rules;eq([ru,nd()],['VFR',1],'sample destination NOTAMs: the ILS one is for IFR only');
+  W.S.rules='IFR';W.render();eq(nd(),2,'both on an IFR flight');W.S.rules=ru;W.render();
   ok(![...FD.querySelectorAll('#notams h3')].some(h=>/NOTAM text|Paste NOTAMs/.test(h.textContent)),'paste card still there');ok(!FD.querySelector('section#notams textarea'),'NOTAM text field still there');ok(!FD.getElementById('nLoad'),'Load NOTAMs button still there');
   const sh=FD.getElementById('sheet').textContent;['Departure EDDS','Destination EDNY','Alternate EDTY','En route'].forEach(x=>has(sh,x));
   const t=W.sheetText();has(t,'Departure EDDS\n  A0487/26 EDDS:');has(t,'Alternate EDTY: none');has(t,'En route\n  C0981/26 EDGG:')});
@@ -285,6 +286,18 @@ describe('Live data: NOTAM filter',()=>{
   eq(W.nWhy({txt:q('4830','005')},c),'outside the route corridor');eq(W.nWhy({txt:q('4810','005')},c),'');eq(W.nWhy({txt:q('4830','999')},c),'');
   eq(W.nWhy({txt:q('4830','005')},Object.assign({},c,{cat:'dst'})),'');eq(W.nWhy({txt:'no Q line'},c),'')});
  test('Distance to the route leg in NM',()=>near(W.segNM({lat:48.5,lon:9.5},{lat:48,lon:9},{lat:48,lon:10}),30,0.01));
+ test('NOTAMs for the other flight rules are set aside, also in the briefing',()=>{
+  const q=(t,c)=>'A1/26 NOTAMN\nQ) EDGG/'+(c||'QPICH')+'/'+t+'/NBO/A /000/999/4841N00913E005\nA) EDDS';
+  eq([W.nRules(q('I'),'VFR'),W.nRules(q('I  '),'VFR'),W.nRules(q('I'),'IFR')],['for IFR traffic only','for IFR traffic only','']);
+  eq([W.nRules(q('V'),'IFR'),W.nRules(q('V'),'VFR')],['for VFR traffic only','']);
+  for(const r of['VFR','IFR']){eq(W.nRules(q('IV'),r),'');eq(W.nRules(q('K','QKKKK'),r),'checklist of NOTAMs in force');eq(W.nRules('A1/26 no Q line',r),'');eq(W.nRules('Q) Q_CODE',r),'');
+   for(const t of['I','V'])for(const c of['QMRLC','QFALC','QMXLC'])eq(W.nRules(q(t,c),r),'',c+' is for everyone')}
+  const keep=[W.S.notams,W.S.nsrc,W.S.nhide,W.S.rules],N=(id,t)=>({id,ad:W.S.dep,txt:id+' NOTAMN\nQ) EDGG/QOBCE/'+t+'/M/A/000/999/4841N00913E005\nA) '+W.S.dep+' B) 2601010000 C) PERM\nE) TEXT '+id});
+  try{W.applyNotams({source:'FAA',notams:[N('A0001/26','I'),N('A0002/26','V'),N('A0003/26','IV')]},[]);
+   for(const [r,no] of[['VFR','A0001/26'],['IFR','A0002/26']]){W.S.rules=r;W.render();const g=FD.querySelector('#nList .ngrp[data-cat="dep"]').textContent,b=W.sheetText();
+    for(const id of['A0001/26','A0002/26','A0003/26']){eq(g.includes(id),id!=no,r+' list '+id);eq(b.includes('TEXT '+id),id!=no,r+' briefing '+id)}
+    has(FD.querySelector('#nList .hidn').textContent,no)}}
+  finally{[W.S.notams,W.S.nsrc,W.S.nhide,W.S.rules]=keep;W.render()}});
  test('Expired NOTAM goes to "set aside", not into the briefing',()=>{W.S.nhide={};W.S.notams+='\n\nA0999/26 NOTAMN\nA) EDDS B) 2612010000 C) 2612020000\nE) OLD.';W.render();
   ok(!FD.querySelector('#nList .ngrp[data-cat="dep"]').textContent.includes('A0999/26'),'expired NOTAM listed as relevant');has(FD.querySelector('#nList details').textContent,'A0999/26');
   ok(!W.sheetText().includes('A0999/26 EDDS:'),'expired NOTAM in briefing');has(W.sheetText(),'set aside')});
