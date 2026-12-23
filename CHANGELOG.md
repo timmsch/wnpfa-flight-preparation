@@ -5,6 +5,10 @@ MAJOR for changes that need action from the user (for example saved data that mu
 Versions before 1.0.0 are pre-releases; 1.0.0 follows once NOTAMs load from a live source.
 The newest version stands first and matches `VERSION` in `index.html`.
 
+## 0.22.1 – 2026-12-23
+
+- Logbook: the automatic night time follows the great circle, so long flights and flights across the date line are right. The form says whether the value is automatic, yours, or cannot be worked out because an aerodrome position is unknown.
+
 ## 0.22.0 – 2026-12-23
 
 - Logbook, new flight: the aircraft field searches anywhere in the registration, the type and the manufacturer. CHH suggests CS-CHH; a tap fills registration, type and class.
