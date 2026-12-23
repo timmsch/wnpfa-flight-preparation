@@ -11,4 +11,4 @@ First numbered version. It contains everything up to pull request #86:
 - Briefing: weather, NOTAMs, performance, fuel, aircraft, route, flight plan draft, saved briefings.
 - Logbook: flights, totals, limits, qualifications, pilots, aircraft, airfields, import, export, print.
 - Accounts with sync, settings, signature.
-- New: the version is shown at the bottom of every page.
+- New: the version is shown at the bottom of every page and links to the release notes.

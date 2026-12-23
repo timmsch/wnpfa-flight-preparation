@@ -186,7 +186,7 @@ without a four-letter ICAO code go into the flight plan as ZZZZ with DEP/, DEST/
 
 The version (`VERSION` in `index.html`) is shown at the bottom of every page with the branch, commit and
 date of the build. Raise it and add an entry to `CHANGELOG.md` in every pull request; a test compares the two. On `main`
-the deploy workflow sets the git tag `v<version>`.
+the deploy workflow then publishes a GitHub release `v<version>` with that entry as release notes.
 
 ## Disclaimer
 
