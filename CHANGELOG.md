@@ -5,6 +5,10 @@ MAJOR for changes that need action from the user (for example saved data that mu
 Versions before 1.0.0 are pre-releases; 1.0.0 follows once NOTAMs load from a live source.
 The newest version stands first and matches `VERSION` in `index.html`.
 
+## 0.11.2 – 2026-12-23
+
+- Release notes are published for every version, also when several pull requests are merged in a row. No change in the app itself.
+
 ## 0.11.1 – 2026-12-23
 
 - Aircraft: the D-EKDM text names the empty mass from the weighing report of 23.08.2024 instead of asking to enter it.
