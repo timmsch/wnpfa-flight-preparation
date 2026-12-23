@@ -115,7 +115,7 @@ button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .taf td:first-child{white-space:nowrap;font-weight:600}
 .taf tr.t1 td:first-child{box-shadow:inset 4px 0 var(--warn)}.taf tr.t2 td:first-child{box-shadow:inset 4px 0 var(--bad)}
 .nu{white-space:nowrap;font-variant-numeric:tabular-nums}
-.chk{list-style:none;padding:0;margin:0}
+.chk{list-style:none;padding:0;margin:0}.sfc{margin:0 0 6px 32px}.sfc a{display:inline-block;padding:8px 0}
 .chk label{display:flex;gap:10px;align-items:flex-start;padding:6px 0;cursor:pointer}
 .chk input{width:22px;height:22px;min-height:0;flex:none;margin-top:1px;accent-color:var(--ok)}
 .notam{border:1px solid var(--line);border-radius:8px;padding:12px;margin-bottom:10px;background:var(--bg)}
@@ -1402,7 +1402,7 @@ const asTxt=a=>{const f=(l,g)=>!l?'?':l.d==0&&l.v==0?'GND':l.u==6?'FL'+l.v:fm(l.
 /* tests.html loads the app with ?test: no automatic sync, so test data never reaches a real account */
 const TESTMODE=/[?&]test\b/.test(location.search);
 /* version: raise VERSION and add a CHANGELOG.md entry in every pull request; the deploy workflow writes BUILD (branch, commit, date) */
-const VERSION='0.18.0',BUILD='';
+const VERSION='0.19.0',BUILD='';
 const verTxt=()=>'Flight Preparation v'+VERSION+(BUILD?' · '+BUILD:'');
 $('appVer').textContent=verTxt();
 const AKEY='wnpfa-acct',ATKEY='wnpfa-at',PKEY='wnpfa-pend';let ACCT=null,FLIGHTS=[],SYNC={dirty:{},timer:0,txt:''};
@@ -2150,7 +2150,9 @@ function ckAuto(k){if(k=='ldr')return convCheck();if(!['lic','rec','recn','irv']
  if(k=='rec')return rc.ok?{ok:true,t:rc.n+' in the last 90 days, current until '+ymd(rc.until)}:{ok:false,t:'only '+rc.n+' in the last 90 days'};
  return rc.nightOk?{ok:true,t:rc.nN+' at night in the last 90 days, current until '+ymd(rc.nightUntil)}:irValid(M,now)?{ok:true,t:'not required, valid IR'}:{ok:false,t:'no night take-off and landing in the last 90 days'}}
 const ckDone=k=>!!S.chk[k]||(ckAuto(k)||{}).ok===true;
-const ckHtml=g=>ckList(g).map(([k,t])=>{const a=ckAuto(k),au=a&&a.ok===true;return'<li><label><input type="checkbox" data-ck="'+k+'"'+(ckDone(k)?' checked':'')+(au?' disabled':'')+'><span>'+esc(t)+(a?'<small class="ckauto '+(au?'ok':a.ok===false?'bad':'')+'">'+(au?'✓ ':'')+(a.src||'Logbook')+': '+esc(a.t)+'</small>':'')+'</span></label></li>'}).join('');
+const ckHtml=g=>ckList(g).map(([k,t])=>{const a=ckAuto(k),au=a&&a.ok===true;return'<li><label><input type="checkbox" data-ck="'+k+'"'+(ckDone(k)?' checked':'')+(au?' disabled':'')+'><span>'+esc(t)+(a?'<small class="ckauto '+(au?'ok':a.ok===false?'bad':'')+'">'+(au?'✓ ':'')+(a.src||'Logbook')+': '+esc(a.t)+'</small>':'')+'</span></label>'+(k=='pax'?safetyHtml():'')+'</li>'}).join('');
+/* passenger safety card of the selected aircraft, built by tools/safety-cards.js */
+const safetyHtml=()=>{const P=POH();if(!P)return'';const r=P.reg||P.A().name,f=r.toLowerCase()+'.pdf';return'<p class="sfc"><a href="safety-cards/'+f+'" download="Safety card '+r+'.pdf">Download safety card '+r+' (PDF)</a></p>'};
 const ckOpen=g=>ckList(g).filter(x=>!ckDone(x[0])).map(x=>x[1]);
 
 /* ---------- Fuel ---------- */

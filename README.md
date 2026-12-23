@@ -185,6 +185,9 @@ without a four-letter ICAO code go into the flight plan as ZZZZ with DEP/, DEST/
 `python3 tools/build-airfields.py airports.csv > airfields.json` from the current
 [airports.csv](https://raw.githubusercontent.com/davidmegginson/ourairports-data/main/airports.csv).
 
+The passenger safety cards in `safety-cards/` (download at the passenger briefing item) are built with
+`node tools/safety-cards.js` (needs Playwright).
+
 ## Version
 
 The version (`VERSION` in `index.html`) is shown at the bottom of every page with the branch, commit and
