@@ -38,7 +38,7 @@ const p2=n=>String(n).padStart(2,'0');
 /* datetime-local value for a UTC instant, so time-dependent tests work in any time zone */
 const localInput=ms=>{const d=new Date(ms);return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())+'T'+p2(d.getHours())+':'+p2(d.getMinutes())};
 let W,FD;
-function reset(){W.ACCT=null;W.LOG={v:1,list:[],meta:{self:'SELF',expSEP:'',expMED:'',expLPC:'',bf:{}}};W.CONN={proxy:''};W.S=W.clean(W.DEF());W.PS=Object.assign({},W.SDEF);W.S.light='day';W.S.etd=localInput(Date.UTC(2026,11,9,10,0))}
+function reset(){W.ACCT=null;W.LOG={v:1,list:[],meta:{self:'SELF',expSEP:'',expMED:'',expLPC:'',bf:{}}};W.CONN={proxy:''};W.S=W.clean(W.DEF());W.S.alt='EDTY';W.S.m_alt='METAR EDTY 090950Z 25010KT 9999 SCT040 05/00 Q1015';W.PS=Object.assign({},W.SDEF);W.S.light='day';W.S.etd=localInput(Date.UTC(2026,11,9,10,0))}
 
 /* ================= Tests ================= */
 describe('POH charts (D-ELPA)',()=>{
@@ -248,8 +248,13 @@ describe('Alternative course of action',()=>{
   FD.querySelector('[data-xadd="toa"]').click();ok(mn.hidden,'choice closes');ok(!FD.getElementById('xf_toa').hidden,'field open');ok(FD.querySelector('[data-xadd="toa"]').hidden,'button gone');eq(W.adKeys(),['dep','dst','alt'],'empty field does not count');
   const i=FD.getElementById('toa');i.value='edfe';i.dispatchEvent(new Event('input',{bubbles:true}));eq(W.S.toa,'EDFE');ok(!FD.getElementById('wc_toa').hidden,'weather card');ok(W.wxKey()!=key,'loads again');has(FD.getElementById('nm_toa').textContent,'NM from EDDS');
   FD.querySelector('[data-xrm="toa"]').click();eq(W.S.toa,'');ok(FD.getElementById('xf_toa').hidden);eq(W.wxKey(),key)}));
- test('Alternate: required for IFR, optional for VFR',()=>xa(()=>{const L=()=>FD.getElementById('altLab').textContent,inv=()=>FD.getElementById('alt').getAttribute('aria-invalid');W.S.alt='';W.S.al2='';W.S.rules='VFR';W.render();ok(W.evalWx('alt',60).skip,'VFR: nothing missing');has(L(),'optional');eq(inv(),'false');
+ test('Alternate: required for IFR, optional for VFR',()=>xa(()=>{const L=()=>FD.getElementById('altLab').textContent,inv=()=>FD.getElementById('alt').getAttribute('aria-invalid');W.S.alt='';W.S.al2='';W.S.rules='VFR';W.render();ok(W.evalWx('alt',60).skip,'VFR: nothing missing');eq(inv(),'false');
   W.S.rules='IFR';W.render();const r=W.evalWx('alt',60);eq(r.lvl,2);has(r.msgs[0][1],'NCO.OP.140');has(L(),'required');eq(inv(),'true');W.S.al2='EDDM';ok(W.evalWx('alt',60).skip,'a second alternate alone is enough');W.S.al2='';W.S.alt='EDTY';W.render();eq(inv(),'false')}));
+ test('Alternate field: gone on VFR until added with +, back on IFR',()=>xa(()=>{const el=i=>FD.getElementById(i),hid=()=>el('xf_alt').hidden,pick=r=>{const i=el(r);i.checked=true;i.dispatchEvent(new Event('input',{bubbles:true}))};
+  eq(W.DEF().alt,'','no alternate in a new flight');W.S.rules='IFR';W.S.alt='EDTY';W.S.xa={};W.render();ok(!hid());ok(el('xf_alt').querySelector('.xrm').hidden,'cannot be removed on IFR');
+  pick('r_vfr');eq(W.S.alt,'');ok(hid()&&el('wc_alt').hidden,'field and weather gone');eq(W.fuel().alt,0,'no hidden alternate fuel');pick('r_ifr');eq(W.S.alt,'EDTY','comes back');ok(!hid());
+  pick('r_vfr');FD.querySelector('[data-xadd="alt"]').click();ok(!hid(),'added by hand');const i=el('alt');i.value='EDFE';i.dispatchEvent(new Event('input',{bubbles:true}));ok(W.fuel().alt>0);pick('r_ifr');pick('r_vfr');eq(W.S.alt,'EDFE','a chosen one stays');
+  FD.querySelector('[data-xrm="alt"]').click();ok(hid());eq(W.S.alt,'');pick('r_ifr');eq(W.S.alt,'','a removed one does not come back')}));
  test('Two destination alternates: the farther one sets the fuel',()=>xa(()=>{W.S.f_altd_man=false;W.S.alt='EDTY';const a=W.fuel(),d=W.fAltd();W.S.al2='EDDH';let b=W.fuel();eq(b.altK,'al2');eq(b.altNM,W.fAl2d());ok(b.alt>a.alt&&b.req>a.req,a.req+' → '+b.req);has(b.rows[3][0],'EDDH');
   W.S.alt='EDDH';W.S.al2='EDTY';b=W.fuel();eq(b.altK,'alt');eq(b.altNM,W.fAltd());W.S.alt='';W.S.al2='EDTY';eq(W.fuel().altNM,d,'only the second one entered');
   W.S.al2='XXXX';ok(W.fuel().ms.some(m=>m[0]==1&&/XXXX: position unknown/.test(m[1])),'unknown position is said');W.S.al2='';W.S.alt='EDTY';W.S.toa='EDDH';W.S.era='EDDH';eq(W.fuel().req,a.req,'takeoff and en-route alternate do not change the fuel')}));
