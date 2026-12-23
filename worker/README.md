@@ -18,6 +18,11 @@ those three services. Winds aloft come from Open-Meteo directly and need no prox
    type Secret: `FAA_CLIENT_ID` (the "KEY" from the FAA file) and `FAA_CLIENT_SECRET` (the "SECRET").
    The worker uses the FAA **test system** until the variable `FAA_ENV` is set to `production`; the two
    systems have separate credentials, and test NOTAMs are marked as test data in the app.
+   **NOTAM store**: the FAA allows one full load every 24 hours and one pull of changes every 3 minutes.
+   The worker therefore keeps its own copy of the European NOTAMs in a Durable Object (class `NotamStore`,
+   SQLite, included in the free plan) and never asks the FAA for a single flight. The binding cannot be made by pasting
+   the code: deploy once from this folder with `npx wrangler deploy` (see `wrangler.toml`). The first
+   request starts the first load; `GET /notams/status` shows how full and how fresh the store is.
 4a. **openAIP key (VFR routes and the airspace map, for every account)**: create a free API
    client at openaip.net. In the worker: Settings → Variables and Secrets → Add, type Secret:
    `OPENAIP_KEY`. The key never reaches the browser; map tiles come through `/tiles/`.
@@ -71,7 +76,8 @@ Security:
 |---|---|
 | `GET /` | Check: `{ok:true, faa:true/false, faaEnv:'test'/'production', accounts:true/false}` |
 | `GET /wx?ids=EDDS,EDNY` | Latest METAR and TAF per station from aviationweather.gov |
-| `POST /notams` | Body `{locations:[...]}` → `{source,test,none:[locations without NOTAMs],notams:[ICAO text]}` |
+| `POST /notams` | Body `{locations:[...]}` → `{source,test,asOf,warning,none:[locations without NOTAMs],notams:[{id,ad,txt}]}` from the NOTAM store; 503 while it is being filled |
+| `GET /notams/status` | Last full load, last changes, age and last error of the NOTAM store |
 | `POST /airspace` | Body `{bbox:[s,w,n,e]}` → openAIP airspaces `{airspaces:[{name,type,cls,lo,hi,poly}]}` (VFR route finding, key from the secret `OPENAIP_KEY`) |
 | `POST /aid` | Server and key from the worker settings `AID_URL` and secret `AID_KEY` (same for every user; `{base,key}` in the body only when they are not set) → Aircraft Info Desk `{at,resources:[{reg,type,status,until,hours,next}],findings:[open ones]}`; signed-in users only when `ACCOUNTS` is bound; cached 10 minutes per key (AID allows 100 requests per hour) |
 | `GET /tiles/z/x/y.png` | openAIP map tile (airspace layer) with `OPENAIP_KEY`; only for pages from `ALLOWED_ORIGINS` (Referer) |

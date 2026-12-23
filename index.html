@@ -955,18 +955,18 @@ async function loadWx(){const ks=['dep','dst','alt'].filter(k=>/^[A-Z0-9]{4}$/.t
 function applyNotams(j,locs){const ns=(j.notams||[]).filter(n=>n&&n.txt);
  S.notams=ns.map(n=>String(n.txt).trim()).join('\n\n');
  const ids=new Set(splitN(S.notams).map(n=>n.id));Object.keys(S.nhide).forEach(k=>{if(!ids.has(k))delete S.nhide[k]});
- S.nsrc={src:j.source||'proxy',at:Date.now(),n:ns.length,locs,warn:j.warning||'',test:!!j.test,none:Array.isArray(j.none)?j.none.map(String):[],key:wxKey()};save();render()}
+ S.nsrc={src:j.source||'proxy',at:Date.now(),asOf:Date.parse(j.asOf||'')||0,n:ns.length,locs,warn:j.warning||'',test:!!j.test,none:Array.isArray(j.none)?j.none.map(String):[],key:wxKey()};save();render()}
 async function loadNotams(){const locs=[...new Set([...[S.dep,S.dst,S.alt].map(x=>(x||'').toUpperCase()).filter(x=>/^[A-Z0-9]{4}$/.test(x)),...firList()])];
- $('nSrc').textContent='Loading NOTAMs… (about '+Math.max(2,Math.ceil(locs.length*1.5))+' s, the FAA allows one request per second)';
+ $('nSrc').textContent='Loading NOTAMs…';
  const body={locations:locs};
  try{const j=await px('/notams',body);applyNotams(j,locs)}
  catch(e){$('nSrc').textContent='NOTAMs not loaded: '+String(e.message).replace(/\.+$/,'')+'.'}}
 /* what must stand out about the NOTAM source: the FAA test system, and places without a single NOTAM (coverage outside the USA is not guaranteed) */
 function nWarn(){const n=S.nsrc||{},r=[];if(!n.at)return r;if(n.test)r.push([2,'TEST DATA from the FAA test system: not for flight. Get the NOTAMs from the official briefing.']);
- if(n.none&&n.none.length)r.push([1,'No NOTAM received for '+n.none.join(', ')+'. This does not prove that there are none: check the official source.']);return r}
+ if(n.warn)r.push([1,n.warn]);if(n.none&&n.none.length)r.push([1,'No NOTAM received for '+n.none.join(', ')+'. This does not prove that there are none: check the official source.']);return r}
 function nSrcTxt(){const n=S.nsrc||{};if(n.src=='sample'||!n.at)return'Sample NOTAMs. '+(proxyUrl()?'The NOTAMs for this flight load by themselves once departure and destination have ICAO codes.':'Enter your data proxy under Settings → Live data: the NOTAMs for this flight then load by themselves.');
  const now=[S.dep,S.dst,S.alt].map(x=>(x||'').toUpperCase()).filter(Boolean),stale=now.some(x=>!(n.locs||[]).includes(x));
- return n.src+' · '+n.n+' NOTAMs for '+(n.locs||[]).join(' ')+' · loaded '+utz(new Date(n.at))+(n.warn?' · '+n.warn:'')+(stale?' · Aerodromes changed: loading again…':'')}
+ return n.src+' · '+n.n+' NOTAMs for '+(n.locs||[]).join(' ')+' · loaded '+utz(new Date(n.at))+(n.asOf?' · FAA data as of '+utz(new Date(n.asOf)):'')+(stale?' · Aerodromes changed: loading again…':'')}
 /* winds aloft from Open-Meteo (CORS-enabled, no key) */
 const PLV=[1000,925,850,700,600,500],MODELS=[['icon_d2','ICON-D2'],['icon_eu','ICON-EU'],['ecmwf_ifs025','ECMWF'],['gfs_seamless','GFS']];
 const paHpa=ft=>1013.25*Math.pow(1-6.8756e-6*ft,5.2559),hpaFt=p=>(1-Math.pow(p/1013.25,1/5.2559))/6.8756e-6;
@@ -1390,7 +1390,7 @@ const asTxt=a=>{const f=(l,g)=>!l?'?':l.d==0&&l.v==0?'GND':l.u==6?'FL'+l.v:fm(l.
 /* tests.html loads the app with ?test: no automatic sync, so test data never reaches a real account */
 const TESTMODE=/[?&]test\b/.test(location.search);
 /* version: raise VERSION and add a CHANGELOG.md entry in every pull request; the deploy workflow writes BUILD (branch, commit, date) */
-const VERSION='0.14.0',BUILD='';
+const VERSION='0.15.0',BUILD='';
 const verTxt=()=>'Flight Preparation v'+VERSION+(BUILD?' · '+BUILD:'');
 $('appVer').textContent=verTxt();
 const AKEY='wnpfa-acct',ATKEY='wnpfa-at',PKEY='wnpfa-pend';let ACCT=null,FLIGHTS=[],SYNC={dirty:{},timer:0,txt:''};

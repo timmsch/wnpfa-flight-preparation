@@ -1,6 +1,8 @@
 /* Tests for the data proxy. Run: node worker/test.mjs  (no install, no network: fetch is mocked) */
 import assert from 'node:assert/strict';
-import worker, { faaToNotam, ymdhm } from './proxy.js';
+import { DatabaseSync } from 'node:sqlite';
+import { gzipSync, deflateRawSync } from 'node:zlib';
+import worker, { faaToNotam, ymdhm, NotamStore, JsonItems, notamLocs, notamRec } from './proxy.js';
 
 let pass = 0, fail = 0;
 const T = async (name, fn) => { try { await fn(); pass++; console.log('pass', name); } catch (e) { fail++; console.log('FAIL', name, '\n ', e.message); } };
@@ -32,51 +34,86 @@ await T('/wx returns the latest METAR and TAF per station from aviationweather.g
   assert.equal(r.status, 200); assert.equal(j.metar.EDDS, 'METAR EDDS 111350Z 28012KT 9999 FEW033 05/M01 Q1012'); assert.equal(j.taf.EDDS, 'TAF EDDS 111100Z 1112/1212 29012KT 9999 FEW020');
   assert.match(calls[0].u, /ids=EDDS,EDNY$/);
 });
+/* a Durable Object with a real SQLite database and a clock the test moves */
+let NOW = Date.UTC(2026, 11, 23, 12); const realNow = Date.now;
+function fakeStore(env) {
+  const db = new DatabaseSync(':memory:'), A = { at: null };
+  const sql = { exec: (q, ...a) => { const s = db.prepare(q); const r = /^\s*SELECT/i.test(q) ? s.all(...a) : (s.run(...a), []); return { toArray: () => r }; } };
+  const storage = { sql, setAlarm: async t => { A.at = t; }, getAlarm: async () => A.at, transactionSync: f => { db.exec('BEGIN'); try { f(); db.exec('COMMIT'); } catch (e) { db.exec('ROLLBACK'); throw e; } } };
+  const o = new NotamStore({ storage }, env); env.NOTAMS = { idFromName: x => x, get: () => ({ fetch: (u, i) => o.fetch(new Request(u, i)) }) };
+  /* run every alarm that is due up to now + min minutes */
+  o.run = async min => { const end = NOW + min * 6e4; while (A.at != null && A.at <= end) { NOW = Math.max(NOW, A.at); await o.alarm(); } NOW = end; };
+  return o;
+}
+const clock = async f => { Date.now = () => NOW; try { await f(); } finally { Date.now = realNow; } };
 const TOKEN = { access_token: 'tok1', expires_in: '1799', token_type: 'BearerToken' };
-const GJ = (...n) => J({ status: 'Success', data: { geojson: n.map(notam => ({ properties: { coreNOTAMData: { notam } } })) } });
-const post = (b, env) => call('/notams', { method: 'POST', body: JSON.stringify(b) }, { FAA_PACE_MS: '0', ...env });
-await T('NMS: signs in once, asks per location with the bearer token, marks test data and empty locations', async () => {
-  const env = { FAA_CLIENT_ID: 'id1', FAA_CLIENT_SECRET: 's' };
-  mock((u, init) => {
-    if (u.endsWith('/v1/auth/token')) { assert.equal(init.method, 'POST'); assert.equal(init.headers.authorization, 'Basic ' + btoa('id1:s')); assert.equal(init.body, 'grant_type=client_credentials'); return J(TOKEN); }
-    assert.equal(init.headers.authorization, 'Bearer tok1'); assert.equal(init.headers.nmsResponseFormat, 'GEOJSON');
-    return u.endsWith('=EDDS') ? GJ({ series: 'A', number: '487', year: '2026', icaoLocation: 'EDDS', effectiveStart: '2026-12-01T00:00:00Z', text: 'X' }) : GJ();
-  });
-  const j = await (await post({ locations: ['EDDS', 'EDNY'] }, env)).json();
-  assert.equal(calls[0].u, 'https://api-staging.cgifederal-aim.com/v1/auth/token'); assert.equal(calls[1].u, 'https://api-staging.cgifederal-aim.com/nmsapi/v1/notams?location=EDDS');
-  assert.deepEqual([j.source, j.test, j.none, j.notams.map(n => n.id), calls.length], ['FAA test system', true, ['EDNY'], ['A0487/26'], 3]);
-  await post({ locations: ['EDDF'] }, env); assert.equal(calls.length, 4, 'token reused');
-  const again = await (await post({ locations: ['EDDS', 'EDNY'] }, env)).json(); assert.equal(calls.length, 4, 'answers kept'); assert.deepEqual([again.none, again.notams.length], [['EDNY'], 1]);
-});
-await T('NMS: FAA_ENV=production uses the operational system without the test mark', async () => {
-  mock(u => u.endsWith('/token') ? J(TOKEN) : GJ());
-  const j = await (await post({ locations: ['EDDS'] }, { FAA_CLIENT_ID: 'id2', FAA_CLIENT_SECRET: 's', FAA_ENV: 'production' })).json();
-  assert.ok(calls.every(c => c.u.startsWith('https://api-nms.aim.faa.gov/'))); assert.deepEqual([j.source, j.test], ['FAA', false]);
-});
-await T('NMS: an expired token is renewed once', async () => {
-  let n = 0; mock((u, i) => u.endsWith('/token') ? J({ access_token: 't' + (++n), expires_in: '1799' }) : i.headers.authorization == 'Bearer t1' ? J({}, 401) : GJ());
-  const r = await post({ locations: ['EDDS', 'EDNY'] }, { FAA_CLIENT_ID: 'id3', FAA_CLIENT_SECRET: 's' }); assert.equal(r.status, 200); assert.equal(n, 2);
-});
-await T('NMS: requests go one by one with a pause; a 429 is retried, then named', async () => {
-  let at = [], open = 0, max = 0;
-  mock(async u => { if (u.endsWith('/token')) return J(TOKEN); at.push(Date.now()); max = Math.max(max, ++open); await new Promise(r => setTimeout(r, 5)); open--; return at.length == 2 ? J({}, 429) : GJ(); });
-  assert.equal((await post({ locations: ['EDDS', 'EDNY', 'EDGG'] }, { FAA_CLIENT_ID: 'id5', FAA_CLIENT_SECRET: 's', FAA_PACE_MS: '40' })).status, 200);
-  assert.equal(at.length, 4); assert.equal(max, 1); assert.ok(at.every((t, i) => !i || t - at[i - 1] >= 38), 'pause ' + at.map((t, i) => i ? t - at[i - 1] : 0));
-  mock(u => u.endsWith('/token') ? J(TOKEN) : J({}, 429));
-  const r = await post({ locations: ['EDDS'] }, { FAA_CLIENT_ID: 'id6', FAA_CLIENT_SECRET: 's' }); assert.equal(r.status, 503); assert.match((await r.json()).error, /busy/); assert.equal(calls.length, 5);
-});
-await T('NMS: credentials sent by a page are ignored; a refused sign-in names the worker secrets', async () => {
-  mock(() => J({}, 401));
-  assert.equal((await post({ locations: ['EDDS'], faa: { id: 'x', secret: 'y' } })).status, 400); assert.equal(calls.length, 0);
-  const r = await post({ locations: ['EDDS'] }, { FAA_CLIENT_ID: 'id7', FAA_CLIENT_SECRET: 's' });
-  assert.equal(r.status, 502); assert.match((await r.json()).error, /in the worker/);
-});
-await T('NMS: an error or an answer without a list is never shown as "no NOTAMs"', async () => {
-  const env = { FAA_CLIENT_ID: 'id4', FAA_CLIENT_SECRET: 's' };
-  for (const bad of [() => J({ status: 'Failure', errors: [{ code: '1', message: 'bad location' }] }), () => J({ status: 'Failure', data: { geojson: [] } }), () => J({ status: 'Success', data: {} }), () => new Response('<html>'), () => J({}, 500)]) {
-    mock(u => u.endsWith('/token') ? J(TOKEN) : u.endsWith('EDNY') ? bad() : GJ());
-    assert.equal((await post({ locations: ['EDDS', 'EDNY'] }, env)).status, 502);
+const it = (id, num, loc, x = {}, a = loc) => ({ type: 'Feature', properties: { coreNOTAMData: { notam: { id: 'NMS_ID_' + id, number: num, type: 'N', location: loc, icaoLocation: loc, classification: 'INTL', lastUpdated: '2026-12-23T10:00:00Z', effectiveStart: '2026-12-01T00:00:00Z', effectiveEnd: '2027-01-31T00:00:00Z', text: 'T{"[' + id, ...x }, notamTranslation: [{ type: 'ICAO', formattedText: num + ' ' + (x.h || 'NOTAMN') + '\nQ) EDGG/QXXXX/IV/BO/A/000/999/4841N00913E005\nA) ' + a + ' B) 2612010000 C) PERM\nE) T{"[' + id }] } } });
+const list = (...n) => ({ status: 'Success', data: { geojson: n } });
+const post = (b, env) => call('/notams', { method: 'POST', body: JSON.stringify(b) }, env);
+/* the FAA side: token, link to the full load, the file, the changes */
+const faa = o => mock(u => u.endsWith('/token') ? J(TOKEN) : u.includes('classification=') ? (o.bulk || (() => J({ status: 'Success', data: { url: '/v1/content/abc' } })))() : u.includes('/content/') ? new Response(o.file()) : u.includes('lastUpdatedDate=') ? o.delta(u) : J({}, 404));
+const nEnv = (x = {}) => ({ FAA_CLIENT_ID: 'id' + Math.random(), FAA_CLIENT_SECRET: 's', ...x });
+const pulls = () => calls.filter(c => /classification=|lastUpdatedDate=/.test(c.u));
+await T('NOTAM store: one full load, then changes; flights never ask the FAA', () => clock(async () => {
+  const env = nEnv(), o = fakeStore(env); let changes = [];
+  faa({ file: () => gzipSync(JSON.stringify(list(it(1, 'A0001/26', 'EDDS'), it(2, 'B0002/26', 'EDGG', {}, 'EDGG EDWW EDMM'), it(3, 'A0003/26', 'KJFK'), it(4, 'A0004/26', 'EDDS', { effectiveEnd: '2026-12-22T00:00:00Z' })))), delta: () => J(list(...changes)) });
+  let r = await post({ locations: ['EDDS'] }, env); assert.equal(r.status, 503); assert.match((await r.json()).error, /being filled/); assert.equal(calls.length, 0);
+  await o.run(1);
+  assert.equal(calls[1].init.headers.authorization, 'Bearer tok1'); assert.equal(calls[1].init.headers.nmsResponseFormat, 'GEOJSON'); assert.match(calls[1].u, /^https:\/\/api-staging.*classification=INTERNATIONAL&allowRedirect=false$/); assert.match(calls[2].u, /\/nmsapi\/v1\/content\/abc$/);
+  const n0 = calls.length; let j = await (await post({ locations: ['EDDS', 'EDWW', 'EDNY', 'KJFK'] }, env)).json();
+  assert.equal(calls.length, n0, 'no request for a flight'); assert.deepEqual([j.test, j.notams.map(n => n.id), j.none, j.asOf], [true, ['A0001/26', 'B0002/26'], ['EDNY', 'KJFK'], '2026-12-23T12:00:00Z']); assert.match(j.warning, /none for KJFK/); assert.match(j.notams[0].txt, /T\{"\[1/);
+  changes = [it(5, 'A0005/26', 'EDNY'), it(6, 'A0006/26', 'EDDS', { h: 'NOTAMR A0001/26', type: 'R' })]; await o.run(5);
+  j = await (await post({ locations: ['EDDS', 'EDNY'] }, env)).json(); assert.deepEqual(j.notams.map(n => n.id), ['A0006/26', 'A0005/26'], 'replaced'); assert.equal(j.warning, '');
+  assert.match(calls.at(-1).u, /lastUpdatedDate=2026-12-23T11:58:00Z$/, 'overlap of two minutes');
+  changes = [it(7, 'A0007/26', 'EDDS', { h: 'NOTAMC A0006/26', type: 'C' }), it(2, 'B0002/26', 'EDGG', { cancelationDate: '2026-12-23T12:01:00Z', lastUpdated: '2026-12-23T12:01:00Z' }, 'EDGG EDWW EDMM')]; await o.run(5);
+  j = await (await post({ locations: ['EDDS', 'EDNY', 'EDWW'] }, env)).json(); assert.deepEqual([j.notams.map(n => n.id), j.none], [['A0005/26'], ['EDDS', 'EDWW']], 'cancelled');
+}));
+await T('NOTAM store keeps the FAA limits: 3 minutes between pulls, 24 hours between full loads', () => clock(async () => {
+  const env = nEnv(), o = fakeStore(env); const at = [], full = [];
+  faa({ bulk: () => { at.push(NOW); full.push(NOW); return J({ data: { url: '/v1/content/a' } }); }, file: () => JSON.stringify(list(it(1, 'A0001/26', 'EDDS'))), delta: () => { at.push(NOW); return J(list()); } });
+  await post({ locations: ['EDDS'] }, env); await o.run(50 * 60);
+  for (let k = 0; k < 3; k++) { await o.alarm(); } // called again at once
+  assert.ok(at.every((t, i) => !i || t - at[i - 1] >= 18e4), 'pulls too close'); assert.ok(at.length > 500, 'pulls ' + at.length); assert.equal(full.length, 3); assert.ok(full.every((t, i) => !i || t - full[i - 1] >= 864e5), 'full loads too close');
+}));
+await T('NOTAM store: a full load drops what is gone; a broken or tiny one drops nothing and is not repeated the same day', () => clock(async () => {
+  const env = nEnv(), o = fakeStore(env), A = it(1, 'A0001/26', 'EDDS'), B = it(2, 'A0002/26', 'EDDS'), C = it(3, 'A0003/26', 'EDDS'), M = it(9, 'V0009/26', 'EDDS', { classification: 'MIL' });
+  let file = JSON.stringify(list(A, B, C)), ch = [M]; faa({ file: () => file, delta: () => J(list(...ch)) }); const ids = async () => (await (await post({ locations: ['EDDS'] }, env)).json()).notams.map(n => n.id).sort();
+  await post({ locations: ['EDDS'] }, env); await o.run(6); ch = []; assert.deepEqual(await ids(), ['A0001/26', 'A0002/26', 'A0003/26', 'V0009/26']);
+  file = JSON.stringify(list(A, B, C)).slice(0, -900); await o.run(24 * 60); assert.equal((await ids()).length, 4, 'broken'); const f = calls.filter(c => /content/.test(c.u)).length; assert.equal(f, 2);
+  file = JSON.stringify(list(A)); await o.run(24 * 60); assert.equal((await ids()).length, 4, 'tiny'); assert.equal(calls.filter(c => /content/.test(c.u)).length, 3);
+  file = JSON.stringify(list(A, C)); await o.run(24 * 60); assert.deepEqual(await ids(), ['A0001/26', 'A0003/26', 'V0009/26'], 'gone from the full load; other classes stay');
+}));
+await T('NOTAM store: FAA errors keep the old NOTAMs, are named, and stale data are marked', () => clock(async () => {
+  const env = nEnv(), o = fakeStore(env); let bad = null;
+  faa({ file: () => JSON.stringify(list(it(1, 'A0001/26', 'EDDS'))), delta: () => bad ? bad() : J(list()) });
+  await post({ locations: ['EDDS'] }, env); await o.run(6);
+  for (const b of [() => J({}, 429), () => J({ status: 'Failure', data: { geojson: [] } }), () => new Response('<html>'), () => J({ status: 'Success', data: {} })]) {
+    bad = b; await o.run(30); const j = await (await post({ locations: ['EDDS'] }, env)).json(); assert.equal(j.notams.length, 1); assert.match(j.warning, /no update since 2026-12-\d\d \d\d:/);
+    assert.ok((await (await call('/notams/status', {}, env)).json()).error, 'error in status');
   }
+  bad = null; await o.run(6); assert.equal((await (await post({ locations: ['EDDS'] }, env)).json()).warning, '');
+}));
+await T('NOTAM store: a refused sign-in is named; a refused full load is tried again after half an hour', () => clock(async () => {
+  let env = nEnv(), o = fakeStore(env); mock(() => J({}, 401)); await post({ locations: ['EDDS'] }, env); await o.run(1);
+  assert.match((await (await post({ locations: ['EDDS'] }, env)).json()).error, /refused the sign-in.*in the worker/);
+  env = nEnv({ FAA_ENV: 'production' }); o = fakeStore(env); let n = 0; faa({ bulk: () => ++n == 1 ? J({}, 429) : J({ data: { url: '/v1/content/a' } }), file: () => JSON.stringify(list(it(1, 'A0001/26', 'EDDS'))), delta: () => J(list()) });
+  await post({ locations: ['EDDS'] }, env); await o.run(20); assert.equal(n, 1); await o.run(20); assert.equal(n, 2);
+  const j = await (await post({ locations: ['EDDS'] }, env)).json(); assert.deepEqual([j.source, j.test, j.notams.length], ['FAA', false, 1]); assert.ok(calls.every(c => c.u.startsWith('https://api-nms.aim.faa.gov/')));
+}));
+await T('NOTAM store: credentials sent by a page are ignored; without worker secrets or store a clear error', async () => {
+  mock(() => J({})); let r = await post({ locations: ['EDDS'], faa: { id: 'x', secret: 'y' } }, {}); assert.equal(r.status, 400); assert.equal(calls.length, 0);
+  r = await post({ locations: ['EDDS'] }, nEnv()); assert.equal(r.status, 503); assert.match((await r.json()).error, /no NOTAM store/);
+});
+await T('Full load as zip, gzip or plain text, cut anywhere', () => clock(async () => {
+  const txt = JSON.stringify(list(it(1, 'A0001/26', 'EDDS'), it(2, 'A0002/26', 'LSZH'))), d = deflateRawSync(txt), h = Buffer.alloc(30 + 5); h.writeUInt32LE(0x04034b50, 0); h.writeUInt16LE(8, 8); h.writeUInt16LE(5, 26); h.write('a.jsn', 30);
+  for (const f of [Buffer.concat([h, d, Buffer.from('PK\x01\x02 directory')]), gzipSync(txt), txt]) { const env = nEnv(), o = fakeStore(env); faa({ file: () => f, delta: () => J(list()) }); await post({ locations: ['EDDS'] }, env); await o.run(1); assert.equal((await (await post({ locations: ['EDDS', 'LSZH'] }, env)).json()).notams.length, 2); }
+  for (const c of [1, 2, 7, 33]) { const got = [], p = new JsonItems(x => got.push(x)); for (let i = 0; i < txt.length; i += c) p.push(txt.slice(i, i + c)); assert.ok(p.done); assert.deepEqual(got, JSON.parse(txt).data.geojson); }
+}));
+await T('Locations from field A) and NOTAMs with an estimated end', () => {
+  assert.deepEqual(notamLocs('X\nA) EDGG EDWW EDMM B) 2612010000', 'EDGG'), ['EDGG', 'EDWW', 'EDMM']); assert.deepEqual(notamLocs('A) EDDS\nB) 26 E) RWAY CLSD', 'EDDS'), ['EDDS']); assert.deepEqual(notamLocs('no field', 'LOWI'), ['LOWI']);
+  const now = Date.UTC(2026, 11, 23), e = '2026-12-20T00:00:00Z';
+  assert.equal(notamRec(it(1, 'A0001/26', 'EDDS', { estimated: 'true', effectiveEnd: e, cancelationDate: e }), now).gone, false, 'EST stays'); assert.equal(notamRec(it(1, 'A0001/26', 'EDDS', { effectiveEnd: e }), now).gone, true);
+  assert.equal(notamRec(it(1, 'A0001/26', 'EDDS', { effectiveEnd: 'PERM' }), now).gone, false);
 });
 await T('NMS item: US domestic number, blank lines removed, aerodrome from the ICAO code', () => {
   const n = faaToNotam({ properties: { coreNOTAMData: { notam: { series: 'A', number: '01/123', year: '2025', icaoLocation: 'KCLT', location: 'CLT' }, notamTranslation: [{ type: 'LOCAL_FORMAT', simpleText: '!CLT' }, { type: 'ICAO', formattedText: '01/123 NOTAMR \nQ) Q_CODE \nA) CLT \nB) 2503171702 \nC) 2509182111EST \n\nE) SAMPLE NOTAM \n U/S' }] } } });
