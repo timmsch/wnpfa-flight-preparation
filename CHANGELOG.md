@@ -5,6 +5,11 @@ MAJOR for changes that need action from the user (for example saved data that mu
 Versions before 1.0.0 are pre-releases; 1.0.0 follows once NOTAMs load from a live source.
 The newest version stands first and matches `VERSION` in `index.html`.
 
+## 0.12.0 – 2026-12-23
+
+- NOTAMs: prepared for the FAA's new NOTAM Management Service (NMS). Access starts with the FAA test system, whose NOTAMs are marked in red as test data, not for flight.
+- NOTAMs: aerodromes and FIRs for which the source delivered no NOTAM are named in the NOTAM list and in the briefing.
+
 ## 0.11.2 – 2026-12-23
 
 - Release notes are published for every version, also when several pull requests are merged in a row. No change in the app itself.

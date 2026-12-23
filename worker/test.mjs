@@ -32,18 +32,51 @@ await T('/wx returns the latest METAR and TAF per station from aviationweather.g
   assert.equal(r.status, 200); assert.equal(j.metar.EDDS, 'METAR EDDS 111350Z 28012KT 9999 FEW033 05/M01 Q1012'); assert.equal(j.taf.EDDS, 'TAF EDDS 111100Z 1112/1212 29012KT 9999 FEW020');
   assert.match(calls[0].u, /ids=EDDS,EDNY$/);
 });
-await T('Without own keys the FAA is used with the worker secrets', async () => {
-  mock((u, init) => { assert.equal(init.headers.client_id, 'id'); return J({ items: [] }); });
-  const j = await (await call('/notams', { method: 'POST', body: JSON.stringify({ locations: ['EDDS', 'EDNY'] }) }, { FAA_CLIENT_ID: 'id', FAA_CLIENT_SECRET: 's' })).json();
-  assert.equal(j.source, 'FAA'); assert.equal(calls.length, 2); assert.match(calls[1].u, /icaoLocation=EDNY/);
+const TOKEN = { access_token: 'tok1', expires_in: '1799', token_type: 'BearerToken' };
+const GJ = (...n) => J({ status: 'Success', data: { geojson: n.map(notam => ({ properties: { coreNOTAMData: { notam } } })) } });
+const post = (b, env) => call('/notams', { method: 'POST', body: JSON.stringify(b) }, env);
+await T('NMS: signs in once, asks per location with the bearer token, marks test data and empty locations', async () => {
+  const env = { FAA_CLIENT_ID: 'id1', FAA_CLIENT_SECRET: 's' };
+  mock((u, init) => {
+    if (u.endsWith('/v1/auth/token')) { assert.equal(init.method, 'POST'); assert.equal(init.headers.authorization, 'Basic ' + btoa('id1:s')); assert.equal(init.body, 'grant_type=client_credentials'); return J(TOKEN); }
+    assert.equal(init.headers.authorization, 'Bearer tok1'); assert.equal(init.headers.nmsResponseFormat, 'GEOJSON');
+    return u.endsWith('=EDDS') ? GJ({ series: 'A', number: '487', year: '2026', icaoLocation: 'EDDS', effectiveStart: '2026-12-01T00:00:00Z', text: 'X' }) : GJ();
+  });
+  const j = await (await post({ locations: ['EDDS', 'EDNY'] }, env)).json();
+  assert.equal(calls[0].u, 'https://api-staging.cgifederal-aim.com/v1/auth/token'); assert.equal(calls[1].u, 'https://api-staging.cgifederal-aim.com/nmsapi/v1/notams?location=EDDS');
+  assert.deepEqual([j.source, j.test, j.none, j.notams.map(n => n.id), calls.length], ['FAA test system', true, ['EDNY'], ['A0487/26'], 3]);
+  await post({ locations: ['EDDS'] }, env); assert.equal(calls.length, 4, 'token reused');
 });
-await T('FAA NOTAMs with the client ID and secret from Settings, even without worker secrets', async () => {
-  mock((u, init) => { assert.equal(init.headers.client_id, 'mine'); assert.equal(init.headers.client_secret, 'pw2'); return J({ items: [] }); });
-  const j = await (await call('/notams', { method: 'POST', body: JSON.stringify({ locations: ['EDDS'], faa: { id: ' mine ', secret: 'pw2' } }) })).json();
-  assert.equal(j.source, 'FAA'); assert.equal(calls.length, 1);
+await T('NMS: FAA_ENV=production uses the operational system without the test mark', async () => {
+  mock(u => u.endsWith('/token') ? J(TOKEN) : GJ());
+  const j = await (await post({ locations: ['EDDS'] }, { FAA_CLIENT_ID: 'id2', FAA_CLIENT_SECRET: 's', FAA_ENV: 'production' })).json();
+  assert.ok(calls.every(c => c.u.startsWith('https://api-nms.aim.faa.gov/'))); assert.deepEqual([j.source, j.test], ['FAA', false]);
+});
+await T('NMS: an expired token is renewed once', async () => {
+  let n = 0; mock((u, i) => u.endsWith('/token') ? J({ access_token: 't' + (++n), expires_in: '1799' }) : i.headers.authorization == 'Bearer t1' ? J({}, 401) : GJ());
+  const r = await post({ locations: ['EDDS', 'EDNY'] }, { FAA_CLIENT_ID: 'id3', FAA_CLIENT_SECRET: 's' }); assert.equal(r.status, 200); assert.equal(n, 2);
+});
+await T('NMS: own client ID and secret from Settings; a refused sign-in names them', async () => {
+  mock((u, init) => { if (u.endsWith('/token')) { assert.equal(init.headers.authorization, 'Basic ' + btoa('mine:pw2')); return J(TOKEN); } return GJ(); });
+  assert.equal((await post({ locations: ['EDDS'], faa: { id: ' mine ', secret: 'pw2' } })).status, 200);
   mock(() => J({}, 401));
-  const r = await call('/notams', { method: 'POST', body: JSON.stringify({ locations: ['EDDS'], faa: { id: 'x', secret: 'y' } }) });
+  const r = await post({ locations: ['EDDS'], faa: { id: 'x', secret: 'y' } });
   assert.equal(r.status, 502); assert.match((await r.json()).error, /in Settings/);
+});
+await T('NMS: an error or an answer without a list is never shown as "no NOTAMs"', async () => {
+  const env = { FAA_CLIENT_ID: 'id4', FAA_CLIENT_SECRET: 's' };
+  for (const bad of [() => J({ status: 'Failure', errors: [{ code: '1', message: 'bad location' }] }), () => J({ status: 'Failure', data: { geojson: [] } }), () => J({ status: 'Success', data: {} }), () => new Response('<html>'), () => J({}, 500)]) {
+    mock(u => u.endsWith('/token') ? J(TOKEN) : u.endsWith('EDNY') ? bad() : GJ());
+    assert.equal((await post({ locations: ['EDDS', 'EDNY'] }, env)).status, 502);
+  }
+});
+await T('NMS item: US domestic number, blank lines removed, aerodrome from the ICAO code', () => {
+  const n = faaToNotam({ properties: { coreNOTAMData: { notam: { series: 'A', number: '01/123', year: '2025', icaoLocation: 'KCLT', location: 'CLT' }, notamTranslation: [{ type: 'LOCAL_FORMAT', simpleText: '!CLT' }, { type: 'ICAO', formattedText: '01/123 NOTAMR \nQ) Q_CODE \nA) CLT \nB) 2503171702 \nC) 2509182111EST \n\nE) SAMPLE NOTAM \n U/S' }] } } });
+  assert.equal(n.id, '01/123'); assert.equal(n.ad, 'KCLT'); assert.equal(n.txt, '01/123 NOTAMR\nQ) Q_CODE\nA) KCLT\nB) 2503171702\nC) 2509182111EST\nE) SAMPLE NOTAM\n U/S');
+});
+await T('NMS item without ICAO text keeps Q line, schedule, limits and EST', () => {
+  const n = faaToNotam({ properties: { coreNOTAMData: { notam: { series: 'D', number: '0012/26', type: 'N', affectedFir: 'EDGG', selectionCode: 'QRRCA', traffic: 'IV', purpose: 'BO', scope: 'W', minimumFl: '000', maximumFl: '055', coordinates: '4830N00930E', radius: '5', location: 'EDGG', effectiveStart: '2026-12-01T00:00:00Z', effectiveEnd: '2026-12-24T12:00:00Z', estimated: 'true', schedule: 'DAILY 0500-1900', lowerLimit: 'GND', upperLimit: 'FL055', text: 'ED-R 132 ACT.' } } } });
+  assert.equal(n.txt, 'D0012/26 NOTAMN\nQ) EDGG/QRRCA/IV/BO/W/000/055/4830N00930E005\nA) EDGG B) 2612010000 C) 2612241200 EST\nD) DAILY 0500-1900\nE) ED-R 132 ACT.\nF) GND\nG) FL055');
 });
 await T('No source configured gives a clear error', async () => {
   const r = await call('/notams', { method: 'POST', body: JSON.stringify({ locations: ['EDDS'] }) });

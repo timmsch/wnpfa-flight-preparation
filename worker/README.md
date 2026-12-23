@@ -13,11 +13,13 @@ those three services. Winds aloft come from Open-Meteo directly and need no prox
    `wnpfa-proxy` and click Deploy. Then Edit code, replace everything with the contents
    of `proxy.js` from this folder and click Deploy again.
 3. **Note the address**: it looks like `https://wnpfa-proxy.<your-name>.workers.dev`.
-4. **FAA key (for NOTAMs)**: register for free at api.faa.gov and
-   request access to the NOTAM API. In the worker: Settings → Variables and Secrets → Add,
-   type Secret: `FAA_CLIENT_ID` and `FAA_CLIENT_SECRET`. Optional: each user can instead enter
-   their own FAA client ID and secret in the app (Settings → Live data); the app sends them with
-   the NOTAM request and the worker uses them in place of its own key.
+4. **FAA key (for NOTAMs)**: request access to the NOTAM Management Service (NMS-API) by e-mail from
+   7-AWA-NAIMES@faa.gov. In the worker: Settings → Variables and Secrets → Add,
+   type Secret: `FAA_CLIENT_ID` (the "KEY" from the FAA file) and `FAA_CLIENT_SECRET` (the "SECRET").
+   The worker uses the FAA **test system** until the variable `FAA_ENV` is set to `production`; the two
+   systems have separate credentials, and test NOTAMs are marked as test data in the app. Optional: each
+   user can instead enter their own FAA client ID and secret in the app (Settings → Live data); the app
+   sends them with the NOTAM request and the worker uses them in place of its own key.
 4a. **openAIP key (VFR routes and the airspace map, for every account)**: create a free API
    client at openaip.net. In the worker: Settings → Variables and Secrets → Add, type Secret:
    `OPENAIP_KEY`. The key never reaches the browser; map tiles come through `/tiles/`.
@@ -69,9 +71,9 @@ Security:
 
 | Route | Use |
 |---|---|
-| `GET /` | Check: `{ok:true, faa:true/false, accounts:true/false}` |
+| `GET /` | Check: `{ok:true, faa:true/false, faaEnv:'test'/'production', accounts:true/false}` |
 | `GET /wx?ids=EDDS,EDNY` | Latest METAR and TAF per station from aviationweather.gov |
-| `POST /notams` | Body `{locations:[...], faa?:{id,secret}}` → NOTAMs as ICAO text |
+| `POST /notams` | Body `{locations:[...], faa?:{id,secret}}` → `{source,test,none:[locations without NOTAMs],notams:[ICAO text]}` |
 | `POST /airspace` | Body `{bbox:[s,w,n,e]}` → openAIP airspaces `{airspaces:[{name,type,cls,lo,hi,poly}]}` (VFR route finding, key from the secret `OPENAIP_KEY`) |
 | `POST /aid` | Server and key from the worker settings `AID_URL` and secret `AID_KEY` (same for every user; `{base,key}` in the body only when they are not set) → Aircraft Info Desk `{at,resources:[{reg,type,status,until,hours,next}],findings:[open ones]}`; signed-in users only when `ACCOUNTS` is bound; cached 10 minutes per key (AID allows 100 requests per hour) |
 | `GET /tiles/z/x/y.png` | openAIP map tile (airspace layer) with `OPENAIP_KEY`; only for pages from `ALLOWED_ORIGINS` (Referer) |
