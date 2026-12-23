@@ -80,4 +80,4 @@ jobs:
           [ -n "$V" ] || { echo "No version found in index.html"; exit 1; }
           if gh release view "v$V" >/dev/null 2>&1; then echo "Release v$V exists"; exit 0; fi
           bash tools/release-notes.sh "$V" CHANGELOG.md > "$RUNNER_TEMP/notes.md"
-          gh release create "v$V" --target "$GITHUB_SHA" --title "Flight Preparation v$V" --notes-file "$RUNNER_TEMP/notes.md" --latest
+          gh release create "v$V" --target "$GITHUB_SHA" --title "Flight Preparation v$V" --notes-file "$RUNNER_TEMP/notes.md" $( [[ "$V" == 0.* ]] && echo --prerelease || echo --latest )
