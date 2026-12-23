@@ -5,6 +5,11 @@ MAJOR for changes that need action from the user (for example saved data that mu
 Versions before 1.0.0 are pre-releases; 1.0.0 follows once NOTAMs load from a live source.
 The newest version stands first and matches `VERSION` in `index.html`.
 
+## 0.12.1 – 2026-12-23
+
+- NOTAMs: aerodromes and FIRs are requested one after the other, because the FAA allows about one request per second. Loading takes about ten seconds for a flight.
+- Accounts: more room for saving flights with many NOTAMs.
+
 ## 0.12.0 – 2026-12-23
 
 - NOTAMs: prepared for the FAA's new NOTAM Management Service (NMS). Access starts with the FAA test system, whose NOTAMs are marked in red as test data, not for flight.

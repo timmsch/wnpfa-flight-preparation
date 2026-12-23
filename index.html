@@ -946,8 +946,8 @@ function applyNotams(j,locs){const ns=(j.notams||[]).filter(n=>n&&n.txt);
  S.notams=ns.map(n=>String(n.txt).trim()).join('\n\n');
  const ids=new Set(splitN(S.notams).map(n=>n.id));Object.keys(S.nhide).forEach(k=>{if(!ids.has(k))delete S.nhide[k]});
  S.nsrc={src:j.source||'proxy',at:Date.now(),n:ns.length,locs,warn:j.warning||'',test:!!j.test,none:Array.isArray(j.none)?j.none.map(String):[],key:wxKey()+'|'+(S.nfir||'')};save();render()}
-async function loadNotams(){$('nSrc').textContent='Loading NOTAMs…';
- const locs=[...new Set([...[S.dep,S.dst,S.alt].map(x=>(x||'').toUpperCase()).filter(x=>/^[A-Z0-9]{4}$/.test(x)),...firList(S)])];
+async function loadNotams(){const locs=[...new Set([...[S.dep,S.dst,S.alt].map(x=>(x||'').toUpperCase()).filter(x=>/^[A-Z0-9]{4}$/.test(x)),...firList(S)])];
+ $('nSrc').textContent='Loading NOTAMs… (about '+Math.max(2,Math.ceil(locs.length*1.5))+' s, the FAA allows one request per second)';
  const body={locations:locs};if(CONN.faaId&&CONN.faaSecret)body.faa={id:CONN.faaId,secret:CONN.faaSecret};
  try{const j=await px('/notams',body);applyNotams(j,locs)}
  catch(e){$('nSrc').textContent='NOTAMs not loaded: '+String(e.message).replace(/\.+$/,'')+'.'}}
@@ -1380,7 +1380,7 @@ const asTxt=a=>{const f=(l,g)=>!l?'?':l.d==0&&l.v==0?'GND':l.u==6?'FL'+l.v:fm(l.
 /* tests.html loads the app with ?test: no automatic sync, so test data never reaches a real account */
 const TESTMODE=/[?&]test\b/.test(location.search);
 /* version: raise VERSION and add a CHANGELOG.md entry in every pull request; the deploy workflow writes BUILD (branch, commit, date) */
-const VERSION='0.12.0',BUILD='';
+const VERSION='0.12.1',BUILD='';
 const verTxt=()=>'Flight Preparation v'+VERSION+(BUILD?' · '+BUILD:'');
 $('appVer').textContent=verTxt();
 const AKEY='wnpfa-acct',ATKEY='wnpfa-at',PKEY='wnpfa-pend';let ACCT=null,FLIGHTS=[],SYNC={dirty:{},timer:0,txt:''};

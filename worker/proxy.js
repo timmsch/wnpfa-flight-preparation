@@ -84,25 +84,48 @@ async function nmsToken(host, id, sec, where, fresh) {
   TOK.set(k, { v: j.access_token, until: Date.now() + Math.max(0, (+j.expires_in || 0) - 60) * 1000 });
   return j.access_token;
 }
+/* the FAA allows about one NOTAM request per second for a client (HTTP 429 above that): every request takes the next free slot */
+const NCACHE = new Map(), SLOT = new Map();
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function slot(k, gap) {
+  const now = Date.now(), at = Math.max(now, SLOT.get(k) || 0);
+  if (SLOT.size > 50) SLOT.clear();
+  SLOT.set(k, at + gap); if (at > now) await sleep(at - now);
+}
 export async function fromFaa(locs, env, own) {
   const id = own ? own.id : String(env.FAA_CLIENT_ID).trim(), sec = own ? own.secret : String(env.FAA_CLIENT_SECRET).trim();
   const where = own ? 'your FAA client ID and secret in Settings' : 'FAA_CLIENT_ID and FAA_CLIENT_SECRET in the worker';
   const sys = nmsEnv(env), host = NMS[sys];
-  let tok = await nmsToken(host, id, sec, where), renew = null;
-  const ask = l => fetch(host + '/nmsapi/v1/notams?location=' + l, { headers: { authorization: 'Bearer ' + tok, nmsResponseFormat: 'GEOJSON', accept: 'application/json' } });
+  let tok = await nmsToken(host, id, sec, where);
+  const gap = env.FAA_PACE_MS != null ? +env.FAA_PACE_MS || 0 : 1200;
+  const ask = async l => {
+    for (let n = 1; ; n++) {
+      await slot(sys + '|' + id, gap);
+      const r = await fetch(host + '/nmsapi/v1/notams?location=' + l, { headers: { authorization: 'Bearer ' + tok, nmsResponseFormat: 'GEOJSON', accept: 'application/json' } });
+      if (r.status != 429 || n == 4) return r;
+      await sleep(Math.min(5000, Math.max(gap * n, (+r.headers.get('retry-after') || 0) * 1000)));
+    }
+  };
   const one = async l => {
     let r = await ask(l);
-    if (r.status == 401) { tok = await (renew = renew || nmsToken(host, id, sec, where, true)); r = await ask(l); }
+    if (r.status == 401) { tok = await nmsToken(host, id, sec, where, true); r = await ask(l); }
     if (r.status == 401 || r.status == 403) throw new HttpError(502, 'The FAA NOTAM service refused the request (HTTP ' + r.status + '). Check ' + where + '.');
+    if (r.status == 429) throw new HttpError(503, 'The FAA NOTAM service is busy (too many requests). Try again in a minute.');
     if (!r.ok) throw new HttpError(502, 'The FAA NOTAM service failed for ' + l + ': HTTP ' + r.status);
     const j = await r.json().catch(() => null), g = j && j.data && j.data.geojson;
     /* an answer without a NOTAM list is an error, never "no NOTAMs" */
     if (!Array.isArray(g) || /fail/i.test(j.status || '')) throw new HttpError(502, 'The FAA NOTAM service gave no NOTAM list for ' + l + ((j && j.errors && j.errors[0] && j.errors[0].message) ? ': ' + String(j.errors[0].message).slice(0, 200) : '') + '.');
     return g.map(faaToNotam);
   };
-  /* four aerodromes or FIRs at a time */
+  /* one after the other at the pace the FAA allows; an answer is kept for 10 minutes */
   const res = [];
-  for (let i = 0; i < locs.length; i += 4) res.push(...await Promise.all(locs.slice(i, i + 4).map(one)));
+  for (const l of locs) {
+    const k = sys + '|' + id + '|' + sec + '|' + l, hit = NCACHE.get(k);
+    if (hit && hit.until > Date.now()) { res.push(hit.v); continue; }
+    const v = await one(l);
+    if (NCACHE.size > 60) NCACHE.clear();
+    NCACHE.set(k, { v, until: Date.now() + 6e5 }); res.push(v);
+  }
   return { source: sys == 'test' ? 'FAA test system' : 'FAA', test: sys == 'test', none: locs.filter((l, i) => !res[i].length), notams: res.flat() };
 }
 const dedupe = ns => { const s = new Set(); return ns.filter(n => { const k = n.id + '|' + n.ad; if (s.has(k)) return false; s.add(k); return true; }); };
@@ -171,7 +194,7 @@ const b64 = u8 => btoa(String.fromCharCode(...u8)).replace(/\+/g, '-').replace(/
 const rnd = n => b64(crypto.getRandomValues(new Uint8Array(n)));
 const hex = buf => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
 const sha = async s => hex(await crypto.subtle.digest('SHA-256', enc.encode(s)));
-const MAXBODY = 1_000_000, SESSION_DAYS = 30, MAX_FAILS = 10, FAIL_TTL = 900, MAX_FLIGHTS = 200;
+const MAXBODY = 4_000_000, SESSION_DAYS = 30, MAX_FAILS = 10, FAIL_TTL = 900, MAX_FLIGHTS = 200;
 export async function pwHash(pw, salt, iter) {
   const k = await crypto.subtle.importKey('raw', enc.encode(pw), 'PBKDF2', false, ['deriveBits']);
   return b64(new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode(salt), iterations: iter }, k, 256)));
