@@ -5,6 +5,10 @@ MAJOR for changes that need action from the user (for example saved data that mu
 Versions before 1.0.0 are pre-releases; 1.0.0 follows once NOTAMs load from a live source.
 The newest version stands first and matches `VERSION` in `index.html`.
 
+## 0.23.1 – 2026-12-23
+
+- Removed the explanatory text at the end of the briefing page.
+
 ## 0.23.0 – 2026-12-23
 
 - Route to the alternate: under the route there is now a field for each destination alternate. On VFR the way around controlled and restricted airspace is found automatically; you can also type your own route (navaids, waypoints, coordinates).
