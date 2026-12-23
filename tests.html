@@ -288,9 +288,9 @@ describe('Live data: NOTAM filter',()=>{
   try{S.nhide={};S.notams=L.map(([b,c],i)=>'A000'+i+'/26 NOTAMN\nA) '+S.dep+' B) '+f(b)+' C) '+f(c)+'\nE) X'+i).join('\n\n');
    const seen=v=>{sel.value=v;sel.dispatchEvent(new Event('input',{bubbles:true}));sel.dispatchEvent(new Event('change',{bubbles:true}));W.render();return[...FD.querySelectorAll('#nList .ngrp .notam')].map(x=>x.textContent.match(/A000(\d)/)[1]).join('')};
    eq(['0','6','12','24','48','168','all'].map(seen),['1','12','123','1234','12345','123456','1234567']);
-   seen('6');const C=[...FD.querySelectorAll('#nList .ngrp .notam')];eq(C.map(x=>/after the flight/.test(x.textContent)),[false,true]);has(FD.querySelector('#nList .hidn summary').textContent,'not valid up to ETD + 6 h');
+   seen('6');const C=[...FD.querySelectorAll('#nList .ngrp .notam')];eq(C.map(x=>/after the flight/.test(x.textContent)),[false,true]);eq(FD.querySelector('#nList .hidn'),null,'nothing folded');ok(!/A000[03-7]/.test(FD.getElementById('nList').textContent+FD.getElementById('sheet').textContent+W.sheetText()),'outside the period: gone everywhere');has(FD.getElementById('nEmpty').textContent,'6 not valid up to ETD + 6 h are not shown');
    ok(W.sheetText().includes('A0002/26 '+S.dep+' (after the flight):'),'marked in the text');has(FD.getElementById('sheet').textContent,'after the flight');
-   seen('all');has([...FD.querySelectorAll('#nList .hidn .why')].map(x=>x.textContent).join(),'expired before the flight');
+   seen('all');has(FD.getElementById('nEmpty').textContent,'1 expired before the flight is not shown');
    eq(W.nEnd(0,10*H,'6'),10*H,'never shorter than the flight');eq(W.clean(Object.assign({},S,{n_per:'99'})).n_per,'0')}
   finally{[S.notams,S.nsrc,S.nhide,S.n_per]=keep;sel.value=S.n_per;W.save&&W.save();W.render()}});
  test('En route: outside the corridor is set aside, inside or FIR-wide (999 NM) is kept, aerodromes are never',()=>{
@@ -310,9 +310,9 @@ describe('Live data: NOTAM filter',()=>{
     for(const id of['A0001/26','A0002/26','A0003/26']){eq(g.includes(id),id!=no,r+' list '+id);eq(b.includes('TEXT '+id),id!=no,r+' briefing '+id)}
     has(FD.querySelector('#nList .hidn').textContent,no)}}
   finally{[W.S.notams,W.S.nsrc,W.S.nhide,W.S.rules]=keep;W.render()}});
- test('Expired NOTAM goes to "set aside", not into the briefing',()=>{W.S.nhide={};W.S.notams+='\n\nA0999/26 NOTAMN\nA) EDDS B) 2612010000 C) 2612020000\nE) OLD.';W.render();
-  ok(!FD.querySelector('#nList .ngrp[data-cat="dep"]').textContent.includes('A0999/26'),'expired NOTAM listed as relevant');has(FD.querySelector('#nList details').textContent,'A0999/26');
-  ok(!W.sheetText().includes('A0999/26 EDDS:'),'expired NOTAM in briefing');has(W.sheetText(),'set aside')});
+ test('Expired NOTAM is not shown anywhere',()=>{W.S.nhide={};W.S.notams+='\n\nA0999/26 NOTAMN\nA) EDDS B) 2612010000 C) 2612020000\nE) OLD.';W.render();
+  ok(!FD.querySelector('#nList .ngrp[data-cat="dep"]').textContent.includes('A0999/26'),'expired NOTAM listed as relevant');ok(!FD.getElementById('nList').textContent.includes('A0999/26'),'expired NOTAM folded away');
+  ok(!W.sheetText().includes('A0999/26'),'expired NOTAM in briefing');has(FD.getElementById('nEmpty').textContent,'1 not valid at flight time is not shown')});
 });
 
 describe('Live data: proxy',()=>{

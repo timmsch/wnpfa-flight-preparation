@@ -7,7 +7,7 @@ The newest version stands first and matches `VERSION` in `index.html`.
 
 ## 0.16.0 – 2026-12-23
 
-- NOTAMs: choose the period they are shown for: at flight time (as before), up to ETD + 6, 12, 24 or 48 hours, 7 days, or all. NOTAMs that start after the flight are marked "after the flight". The choice also applies to the briefing and is kept with the flight.
+- NOTAMs: choose the period they are shown for: at flight time (as before), up to ETD + 6, 12, 24 or 48 hours, 7 days, or all. NOTAMs that start after the flight are marked "after the flight". NOTAMs outside the period are not shown at all, only their number. The choice also applies to the briefing and is kept with the flight.
 
 ## 0.15.0 – 2026-12-23
 

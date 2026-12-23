@@ -20,7 +20,7 @@ Everything lives in `index.html`: open it in a browser, no build step.
   FAA NOTAM Management Service (NMS) through the data proxy, which holds the access for every account. The proxy keeps its own copy of the European NOTAMs (one full load a day, changes every 5 minutes, as the FAA requires); the age of the data is shown. NOTAMs from the FAA test system are marked as test data in the list and the briefing. Sorted into
   departure, destination, alternate and en route by field A), then by subject from the Q code
   (aerodrome, runways, navaids, ATC, airspace, warnings, procedures, obstacles); NOTAMs not valid in the chosen period (at flight time, ETD + 6 h to 7 days, or all)
-  or outside the route corridor are set aside, as are IFR-only NOTAMs on a VFR flight, VFR-only NOTAMs on
+  are not shown, only counted; those outside the route corridor are set aside, as are IFR-only NOTAMs on a VFR flight, VFR-only NOTAMs on
   an IFR flight (traffic field of the Q line; closures always stay) and checklists; others can be hidden as not relevant.
 - Live data load by themselves, with no button: METAR/TAF and NOTAMs through the proxy, and the
   model forecast for departure, midpoint and destination at the times of the flight; again when
