@@ -5,6 +5,10 @@ MAJOR for changes that need action from the user (for example saved data that mu
 Versions before 1.0.0 are pre-releases; 1.0.0 follows once NOTAMs load from a live source.
 The newest version stands first and matches `VERSION` in `index.html`.
 
+## 0.11.0 – 2026-12-23
+
+- Fuel: the distance always comes from the route at the top of the page and can no longer be changed by hand. Only when the position of an aerodrome is unknown is it still entered.
+
 ## 0.10.0 – 2026-12-23
 
 - Performance: elevation, runway heading, runway length and paved or grass come from the database and can no longer be changed by hand. Runway, dry or wet, and slope are still chosen by the pilot.
