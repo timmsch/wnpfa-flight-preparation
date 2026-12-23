@@ -93,6 +93,9 @@ async function nmsToken(host, id, sec, where, fresh) {
    cause a request to the FAA. Test and production system have separate copies. */
 const MIN = 6e4, DAY = 24 * 60 * MIN, TICK = 5 * MIN, MINGAP = 3 * MIN;
 const KEEP = /^(E|L|B[GIK]|GC)/;
+/* the FAA hands out the full load by classification: these make up the European NOTAMs (military ones include airspace and obstacles).
+   Each is loaded at most once in 24 hours, 5 minutes apart; the changes cover all of them */
+const CLASSES = ['INTERNATIONAL', 'MILITARY', 'LOCAL_MILITARY'];
 const isoZ = ms => new Date(ms).toISOString().slice(0, 19) + 'Z';
 const tms = s => { const t = Date.parse(s || ''); return isNaN(t) ? null : t; };
 /* all aerodromes and FIRs of field A), else the location of the item */
@@ -158,6 +161,11 @@ export class NotamStore {
     this.sql.exec('CREATE TABLE IF NOT EXISTS n(k TEXT PRIMARY KEY, num TEXT, ad TEXT, locs TEXT, cls TEXT, upd INTEGER, fin INTEGER, txt TEXT) WITHOUT ROWID');
     this.sql.exec('CREATE TABLE IF NOT EXISTS loc(loc TEXT, k TEXT, PRIMARY KEY(loc, k)) WITHOUT ROWID');
     this.sql.exec('CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v TEXT) WITHOUT ROWID');
+    /* a store of version 0.16.0 knew one class only: its times count on, so that the 24 hours are kept */
+    this.takeOver();
+  }
+  takeOver() {
+    const old = this.get('bulkOk'); if (old && !this.get('b:INTERNATIONAL')) this.set('b:INTERNATIONAL', { try: this.get('bulkTry') || old, ok: old, info: this.get('bulk') });
   }
   rows(q, ...a) { return this.sql.exec(q, ...a).toArray(); }
   get(k) { const r = this.rows('SELECT v FROM meta WHERE k=?', k)[0]; return r ? JSON.parse(r.v) : null; }
@@ -186,7 +194,7 @@ export class NotamStore {
   }
   async delta(now) {
     const since = this.get('since'), from = Math.max(since - 2 * MIN, now - DAY + 5 * MIN);
-    if (since < now - DAY + 5 * MIN) this.set('gap', true);
+    if (since < now - DAY + 5 * MIN) this.set('gap', now);
     const r = await this.ask('/v1/notams?lastUpdatedDate=' + isoZ(from), { accept: 'application/json' });
     const j = await r.json().catch(() => null), g = j && j.data && j.data.geojson;
     if (!Array.isArray(g) || /fail/i.test(j.status || '')) throw new HttpError(502, 'The FAA NOTAM service gave no list of changes' + (j && j.errors && j.errors[0] && j.errors[0].message ? ': ' + String(j.errors[0].message).slice(0, 200) : '') + '.');
@@ -195,53 +203,61 @@ export class NotamStore {
     this.ctx.storage.transactionSync(() => { L.forEach(x => this.change(x)); this.set('since', now); });
     this.set('delta', { at: now, all: g.length, kept: L.length });
   }
-  async bulk(now) {
+  cls(c) { return this.get('b:' + c) || { try: 0, ok: 0, info: null }; }
+  async bulk(now, c) {
+    const b = this.cls(c), keep = x => { Object.assign(b, x); this.set('b:' + c, b); };
     /* one attempt a day counts once the download starts; a refused request is tried again after half an hour */
-    this.set('bulkTry', now - this.every() + 30 * MIN);
-    let r = await this.ask('/v1/notams?classification=INTERNATIONAL&allowRedirect=false', { accept: 'application/json' }), rd, hd, loc = r.status >= 300 ? r.headers.get('location') : '';
+    keep({ try: now - this.every() + 30 * MIN });
+    /* changes count from before the first load, so none is lost between the classes */
+    if (!this.get('since')) this.set('since', now);
+    let r = await this.ask('/v1/notams?classification=' + c + '&allowRedirect=false', { accept: 'application/json' }), rd, hd, loc = r.status >= 300 ? r.headers.get('location') : '';
     if (!loc) {
       rd = r.body.getReader(); hd = await readHead(rd, 65536);
       if (hd.end) { let j = null; try { j = JSON.parse(new TextDecoder().decode(hd.h)); } catch (e) {} loc = j && j.data && j.data.url; if (!loc && j && /fail/i.test(j.status || '')) throw new HttpError(502, 'The FAA NOTAM service refused the full load.'); }
     }
-    this.set('bulkTry', now);
+    keep({ try: now });
     if (loc) { r = await this.ask(String(loc).replace(/^\/nmsapi(?=\/)/, ''), { accept: 'application/octet-stream' }); rd = r.body.getReader(); hd = await readHead(rd, 1024); }
-    const seen = new Set(), cls = new Set(), was = this.rows('SELECT COUNT(*) c FROM n')[0].c, dec = new TextDecoder(); let all = 0, wrote = 0, bytes = 0;
+    const seen = new Set(), cls = new Set(), was = b.ok && b.info ? b.info.kept : 0, dec = new TextDecoder(); let all = 0, wrote = 0, bytes = 0;
     const js = new JsonItems(it => { const x = notamRec(it, now, true); if (!x) return; all++; if (x.gone || !x.locs.some(l => KEEP.test(l))) return; seen.add(x.k); cls.add(x.cls); if (this.put(x)) wrote++; });
     try { for await (const b of unpacked(hd.h, rd)) { bytes += b.length; js.push(dec.decode(b, { stream: true })); } }
     catch (e) { if (!js.done) throw e; }
     const info = { at: now, all, kept: seen.size, wrote, mb: +(bytes / 1e6).toFixed(1), s: Math.round((Date.now() - now) / 1000) };
-    this.set('bulk', info);
-    if (!js.done || !seen.size || seen.size < was * 0.5) throw new HttpError(502, 'The full load from the FAA was incomplete (' + all + ' NOTAMs, ' + seen.size + ' for Europe).');
+    keep({ last: info });
+    if (!js.done || (!seen.size && c == CLASSES[0]) || seen.size < was * 0.5) throw new HttpError(502, 'The full load from the FAA was incomplete (' + c + ', ' + all + ' NOTAMs, ' + seen.size + ' for Europe).');
     /* what the full load no longer has is not in force any more. Only here all rows are read (free plan: 5 million rows a day); queries skip expired NOTAMs */
     let old = 0; this.rows('SELECT k, cls, upd, fin FROM n').forEach(x => { if ((x.fin != null && x.fin <= now) || (!seen.has(x.k) && cls.has(x.cls) && x.upd < now)) { this.del(x.k); old++; } });
-    this.set('bulk', { ...info, old }); this.set('bulkOk', now); this.set('since', now); this.set('gap', false);
+    keep({ ok: now, info: { ...info, old }, last: undefined });
   }
+  gap() { const g = this.get('gap') || 0; return CLASSES.some(c => { const b = this.cls(c); return b.ok && b.ok < g; }); }
   every() { const h = nmsEnv(this.env) == 'test' ? +this.env.FAA_BULK_HOURS || 24 : 24; return h * 60 * MIN; }
   async alarm() {
     const now = Date.now(), last = this.get('lastPull') || 0;
     if (now - last < MINGAP) { await this.ctx.storage.setAlarm(last + MINGAP + 5000); return; }
     await this.ctx.storage.setAlarm(now + TICK);
     if (!this.env.FAA_CLIENT_ID || !this.env.FAA_CLIENT_SECRET) return;
-    const ok = this.get('bulkOk'), due = !ok || this.get('gap') || now - ok >= this.every(), may = now - (this.get('bulkTry') || 0) >= this.every();
-    if (!(due && may) && !ok) return;
+    const gap = this.get('gap') || 0, next = CLASSES.find(c => { const b = this.cls(c); return (!b.ok || b.ok < gap || now - b.ok >= this.every()) && now - b.try >= this.every(); }), first = this.cls(CLASSES[0]).ok;
+    /* never two full loads in a row while changes wait for more than 15 minutes */
+    const load = next && (!first || now - this.get('since') < 15 * MIN);
+    if (!load && !first) return;
     this.set('lastPull', now);
-    try { if (due && may) await this.bulk(now); else await this.delta(now); this.set('err', null); }
+    try { if (load) await this.bulk(now, next); else await this.delta(now); this.set('err', null); }
     catch (e) { const m = String(e && e.message || e).slice(0, 300); this.set('err', { at: now, m }); console.log(JSON.stringify({ notams: 'pull failed', m })); }
   }
   async fetch(req) {
     if (await this.ctx.storage.getAlarm() == null) await this.ctx.storage.setAlarm(Date.now());
     const H = { 'content-type': 'application/json; charset=utf-8' }, now = Date.now(), J = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: H });
     const sys = nmsEnv(this.env), since = this.get('since'), err = this.get('err');
-    if (req.method == 'GET') return J({ system: sys, asOf: since ? isoZ(since) : null, bulk: this.get('bulk'), delta: this.get('delta'), gap: !!this.get('gap'), error: err });
-    if (!this.get('bulkOk')) return J({ error: 'The NOTAM store is being filled from the FAA. Try again in a few minutes.' + (err ? ' Last error: ' + err.m : '') }, 503);
+    if (req.method == 'GET') return J({ system: sys, asOf: since ? isoZ(since) : null, bulk: Object.fromEntries(CLASSES.map(c => [c, this.cls(c).info])), delta: this.get('delta'), gap: this.gap(), error: err });
+    if (!this.cls(CLASSES[0]).ok) return J({ error: 'The NOTAM store is being filled from the FAA. Try again in a few minutes.' + (err ? ' Last error: ' + err.m : '') }, 503);
     const locs = (await req.json()).locations, by = new Map(), none = [];
     for (const l of locs) {
       const r = this.rows('SELECT n.k, n.num, n.ad, n.txt FROM loc JOIN n ON n.k=loc.k WHERE loc.loc=? AND (n.fin IS NULL OR n.fin>?)', l, now);
-      if (!r.length) none.push(l); r.forEach(x => by.set(x.k, { id: x.num, ad: x.ad, txt: x.txt }));
+      if (!r.length) none.push(l); r.forEach(x => by.set(x.num + '|' + x.txt.replace(/\s+/g, ' '), { id: x.num, ad: x.ad, txt: x.txt }));
     }
     const out = locs.filter(l => !KEEP.test(l)), warn = [];
     if (now - since > 20 * MIN) warn.push('The FAA has sent no update since ' + isoZ(since).slice(0, 16).replace('T', ' ') + 'Z: newer NOTAMs are missing.');
-    if (this.get('gap')) warn.push('Changes from an interruption may be missing until the next full load.');
+    if (CLASSES.some(c => !this.cls(c).ok)) warn.push('Military NOTAMs are still being loaded.');
+    if (this.gap()) warn.push('Changes from an interruption may be missing until the next full load.');
     if (out.length) warn.push('Only NOTAMs for Europe are kept, none for ' + out.join(', ') + '.');
     return J({ source: sys == 'test' ? 'FAA test system' : 'FAA', test: sys == 'test', asOf: isoZ(since), warning: warn.join(' '), none, notams: [...by.values()] });
   }
