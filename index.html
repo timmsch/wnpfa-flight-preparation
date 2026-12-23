@@ -41,6 +41,7 @@ header .f label span{display:block;font-size:13px}
 header input,header select{background-color:#272d35;border-color:#3b444f;color:#fff}
 .flight{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;align-items:start}
 .flight>*{grid-column:span 2}.flight .ap{grid-column:span 3}
+.flight input[aria-invalid="true"]{border-color:#ff6b5e;box-shadow:0 0 0 1px #ff6b5e}.flight .xadd{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px 18px;align-items:center;font-size:14px}.flight .xadd .lnk,.flight .ap .xrm{color:inherit;min-height:32px}.flight .xadd .xplus{width:44px;height:44px;padding:0;font-size:24px;line-height:1;background:transparent;color:inherit;border:1px solid currentColor;border-radius:8px;cursor:pointer}#xmenu{display:flex;flex-wrap:wrap;gap:4px 18px}.flight .ap[id]{position:relative}.flight .ap .xrm{position:absolute;right:0;top:-6px;font-size:13px;min-height:28px}
 .rtdef{margin-top:12px}.rtdef .rtalt{grid-column:span 1}.rtdef .rtr{grid-column:span 4}.rtdef .rtb{grid-column:span 1}.rtdef .rtb button{width:100%}.rtdef .rts{grid-column:1/-1;margin-top:-6px}
 .rmap{display:block;width:100%;height:auto;border-radius:6px;border:1px solid var(--line)}#rtMap{position:relative;overflow:hidden;border-radius:6px;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}#rtMap.drag{cursor:grabbing}#rtMap .rmap{will-change:transform}.rmwrap{position:relative}.swcimg{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:6px;background:#fff;margin-top:8px}
 .rmwx{opacity:.75;pointer-events:none}.rmwx.sat{opacity:.6}
@@ -291,7 +292,8 @@ body.scr:not(.lgb):not(.set):not(.acc):not(.locked):not(.modal) .topfab{opacity:
    <label class="f"><span>ETD (local time)</span><input id="etd" type="datetime-local" data-k="etd"><small class="apn" id="dayNight"></small></label>
    <div class="f ap"><label for="dep"><span>Departure (ICAO or name)</span></label><div class="acw"><input id="dep" data-k="dep" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="acl_dep" aria-autocomplete="list"><button type="button" class="acb" data-acb="dep" tabindex="-1" aria-label="Show departure list">▼</button><ul class="acl" id="acl_dep" role="listbox" hidden></ul></div><small class="apn" id="nm_dep"></small></div>
    <div class="f ap"><label for="dst"><span>Destination (ICAO or name)</span></label><div class="acw"><input id="dst" data-k="dst" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="acl_dst" aria-autocomplete="list"><button type="button" class="acb" data-acb="dst" tabindex="-1" aria-label="Show destination list">▼</button><ul class="acl" id="acl_dst" role="listbox" hidden></ul></div><small class="apn" id="nm_dst"></small></div>
-   <div class="f ap"><label for="alt"><span>Alternate (ICAO or name)</span></label><div class="acw"><input id="alt" data-k="alt" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="acl_alt" aria-autocomplete="list"><button type="button" class="acb" data-acb="alt" tabindex="-1" aria-label="Show alternate list">▼</button><ul class="acl" id="acl_alt" role="listbox" hidden></ul></div><small class="apn" id="nm_alt"></small></div>
+   <div class="f ap" id="xf_alt"><label for="alt"><span id="altLab">Alternate (ICAO or name)</span></label><div class="acw"><input id="alt" data-k="alt" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="acl_alt" aria-autocomplete="list"><button type="button" class="acb" data-acb="alt" tabindex="-1" aria-label="Show alternate list">▼</button><ul class="acl" id="acl_alt" role="listbox" hidden></ul></div><small class="apn" id="nm_alt"></small> <button type="button" class="lnk xrm" data-xrm="alt" aria-label="Remove alternate">Remove</button></div>
+   <div class="xadd" id="xadd"></div>
   </div>
   <div class="flight rtdef">
    <label class="f rtalt"><span>Altitude ft or FL</span><input id="f_pa" data-k="f_pa" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="4500 or FL065" title="Altitude in feet (4500, A045) or flight level (FL065, F065, 65)"></label>
@@ -324,6 +326,7 @@ body.scr:not(.lgb):not(.set):not(.acc):not(.locked):not(.modal) .topfab{opacity:
    <div class="fr"><label class="f"><span>Departure: return DH/MDH ft</span><input id="iDepDH" data-k="iDepDH" inputmode="numeric"></label><label class="f"><span>Departure: RVR/VIS m</span><input id="iDepV" data-k="iDepV" inputmode="numeric"></label></div>
    <div class="fr"><label class="f"><span>Destination approach</span><select id="iDstT" data-k="iDstT"><option value="3d">3D (ILS, LPV)</option><option value="2d">2D (LNAV, VOR, NDB)</option></select></label><label class="f"><span>Destination DH/MDH ft</span><input id="iDstDH" data-k="iDstDH" inputmode="numeric"></label><label class="f"><span>Destination RVR/VIS m</span><input id="iDstV" data-k="iDstV" inputmode="numeric"></label></div>
    <div class="fr"><label class="f"><span>Alternate approach</span><select id="iAltT" data-k="iAltT"><option value="3d">3D (ILS, LPV)</option><option value="2d">2D (LNAV, VOR, NDB)</option></select></label><label class="f"><span>Alternate DH/MDH ft</span><input id="iAltDH" data-k="iAltDH" inputmode="numeric"></label><label class="f"><span>Alternate RVR/VIS m</span><input id="iAltV" data-k="iAltV" inputmode="numeric"></label></div>
+   <div id="xMin"></div>
    <p class="sum" id="planMin"></p></div>
   <div class="card" id="rwxCard" style="grid-column:1/-1"><h3>Weather along the route</h3>
    <div class="fr"><label class="f"><span>Forecast model</span><select id="rwx_model" data-k="rwx_model"></select></label></div>
@@ -596,12 +599,14 @@ const AF=[['o_reg','Registration'],['o_bew','Empty mass kg'],['o_bewArm','Empty-
 /* the old default takeoff factor 1.33 becomes the EASA 1.25; a value you chose yourself stays */
 const psFix=o=>{if(num(o.sfTo)==1.33)o.sfTo=1.25;return o};
 const SDEF={vfrCeil:1500,vfrVis:5000,nCeil:2500,nVis:8000,ifrAddH:0,ifrAddV:0,maxWind:25,maxGust:30,maxXw:15,maxTw:5,resDay:45,resNight:60,resIfr:45,cont:5,minLand:45,sfTo:1.25,sfLdg:1.43,rwyUse:80,flaps:'0',corr:10};
-const DEF=()=>({rules:'VFR',ac:'delpa',dep:'EDDS',dst:'EDNY',alt:'EDTY',etd:'2026-12-09T11:00',
+const DEF=()=>({rules:'VFR',ac:'delpa',dep:'EDDS',dst:'EDNY',alt:'',altK:null,etd:'2026-12-09T11:00',
  m_dep:'METAR EDDS 090950Z 24012G22KT 9999 FEW030 SCT045 06/01 Q1015 NOSIG',
  t_dep:'TAF EDDS 090800Z 0909/1015 24012KT 9999 SCT035 TEMPO 0912/0918 25018G30KT 6000 -SHRA BKN020 BECMG 0920/0923 4000 BR BKN008',
  m_dst:'METAR EDNY 090950Z 23008KT 8000 BKN028 05/02 Q1016',
  t_dst:'TAF EDNY 090800Z 0909/1009 23008KT 8000 BKN025 PROB30 TEMPO 0911/0915 4000 -RA BKN012',
- m_alt:'METAR EDTY 090950Z 25010KT 9999 SCT040 05/00 Q1015',t_alt:'',
+ m_alt:'',t_alt:'',
+ /* further alternates: takeoff, en route, second destination alternate; xa = field opened but still empty */
+ toa:'',era:'',al2:'',xa:{},m_toa:'',t_toa:'',m_era:'',t_era:'',m_al2:'',t_al2:'',i_toaT:'2d',i_toaDH:450,i_toaV:1500,i_eraT:'2d',i_eraDH:450,i_eraV:1500,i_al2T:'2d',i_al2DH:450,i_al2V:1500,
  iDepDH:200,iDepV:550,iDstT:'3d',iDstDH:200,iDstV:550,iAltT:'2d',iAltDH:450,iAltV:1500,
  notams:'A0487/26 NOTAMN\nQ) EDGG/QMXLC/IV/M/A/000/999/4841N00913E005\nA) EDDS B) 2612050600 C) 2612202000\nE) TWY B BTN TWY B3 AND B5 CLSD DUE TO WIP.\n\nA0512/26 NOTAMN\nQ) EDMM/QIGAS/I/BO/A/000/999/4740N00932E005\nA) EDNY B) 2612080700 C) 2612121600\nE) ILS RWY 24 GP U/S. LOC AVBL.\n\nB1203/26 NOTAMN\nQ) EDMM/QOBCE/IV/M/A/000/015/4739N00930E001\nA) EDNY B) 2612010000 C) 2612312359\nE) OBST CRANE ERECTED 4739.12N 00929.80E, 350FT AGL, 1720FT AMSL, LGT.\n\nC0981/26 NOTAMN\nQ) EDGG/QRRCA/IV/BO/W/000/055/4831N00932E010\nA) EDGG B) 2612090800 C) 2612091600\nE) ED-R 132 ACT.\nF) GND G) 5500FT AMSL',
  nhide:{'A0487/26':true},n_per:'0',nsrc:{src:'sample'},aloft:null,wxsrc:null,atis:null,
@@ -633,6 +638,14 @@ let AP={},APA=[];
 function apFromAf(code){let r=null;try{r=afGet(code)}catch(e){}if(!r||r.src=='app')return null;const el=parseFloat(String(r.elev??'').replace(',','.'));return[r.code,r.name||r.code,+r.lat,+r.lon,isFinite(el)?el:null,r.country||'',[],r.src]}
 const apGet=c=>{c=String(c||'').toUpperCase().trim();return c?AP[c]||apFromAf(c):null};
 const apOf=k=>apGet(S[k]);
+/* aerodromes of the flight: departure, destination, alternate and the further alternates that are entered */
+const XALT=[['toa','Takeoff alternate'],['era','En-route alternate'],['al2','Second alternate']],XK=XALT.map(x=>x[0]);
+const ADN=Object.assign({dep:'Departure',dst:'Destination',alt:'Alternate'},Object.fromEntries(XALT));
+const adKeys=()=>['dep','dst','alt',...XK.filter(k=>S[k])];
+const xOpen=k=>!!(S[k]||S.xa&&S.xa[k]||k=='alt'&&S.rules=='IFR');
+/* the first alternate belongs to IFR: on VFR it goes away unless it was added with the + button, and comes back with IFR */
+function altRules(){if(S.rules=='VFR'){if(S.alt&&!(S.xa&&S.xa.alt)){S.altK={alt:S.alt,m:S.m_alt,t:S.t_alt};S.alt=S.m_alt=S.t_alt=''}}
+ else{if(!S.alt&&S.altK){S.alt=S.altK.alt||'';S.m_alt=S.altK.m||'';S.t_alt=S.altK.t||''}S.altK=null}}
 function rwyEnds(ap){const e=[];(ap?.[6]||[]).forEach(r=>{const [le,he,L,lh,hh,sf,ld,hd]=r;const s=sf=='g'?'gdry':'asph';const hn=x=>{const n=parseInt(x,10);return isFinite(n)?n*10:null};
  if(le)e.push({id:le,hdg:lh??hn(le),tr:lh!=null,tora:L,lda:L-(ld||0),surf:s,sfc:sf});if(he)e.push({id:he,hdg:hh??hn(he),tr:hh!=null,tora:L,lda:L-(hd||0),surf:s,sfc:sf})});return e.filter(x=>x.hdg!=null)}
 /* best runway: paved before grass whenever a paved runway is usable (crosswind and tailwind within your limits, gusts counted);
@@ -680,6 +693,13 @@ function distAuto(x,y){if(!S[x]||!S[y])return null;const a=apPt(x),b=apPt(y);ret
 const fWind=()=>{const WA=windAuto();return WA&&!S.f_wind_man?Math.round(WA.comp):num(S.f_wind)};
 const fDist=()=>{const R=routeCur(),d=R?Math.ceil(R.dist-1e-6):distAuto('dep','dst');return d!=null?d:num(S.f_dist)};
 const fAltd=()=>{if(!S.alt)return 0;const d=distAuto('dst','alt');return!S.f_altd_man&&d!=null?d:num(S.f_altd)};
+/* second destination alternate: the alternate fuel covers the farther of the two */
+const fAl2d=()=>S.al2?distAuto('dst','al2')||0:0;
+const fAltMax=()=>{const a=fAltd(),b=fAl2d();return b>a?{k:'al2',d:b}:{k:'alt',d:a}};
+/* legs flown or possibly flown, for FIRs and the NOTAM corridor: route, both alternates, takeoff alternate; the en-route alternate counts as a point */
+function adLegs(){const p=k=>S[k]?apPt(k):null,a=p('dep'),b=p('dst'),e=p('era');return[[a,b],[b,p('alt')],[a,p('toa')],[b,p('al2')],[e,e]].filter(l=>l[0]&&l[1])}
+/* the same as one line for the data proxy (at most 6 points) */
+function adLine(){const p=k=>S[k]?apPt(k):null,b=p('dst'),c=p('alt'),z=p('al2');return[p('toa'),p('dep'),b,c,...(z?[c?b:null,z]:[])].filter(Boolean)}
 function newAirport(k){const ap=apOf(k);if(!ap)return;if(k=='dep'||k=='dst'){S['p_'+k+'_man']=false;if(ap[4]!=null)S['p_'+k+'_elev']=ap[4];if(!rwyEnds(ap).length){['rwy','hdg','len'].forEach(x=>S['p_'+k+'_'+x]='')}autoRwy(k)}}
 function loadAirports(){
  const st=$('apStat');
@@ -746,7 +766,14 @@ function acOpen(k,all){
 function acClose(){if(!ACB.k)return;$('acl_'+ACB.k).hidden=true;$(ACB.k).setAttribute('aria-expanded','false');ACB.k=null;ACB.i=-1}
 function acPick(i){const k=ACB.k,a=ACB.items[i];if(!k||!a)return;const inp=$(k);inp.value=a[0];acClose();inp.dispatchEvent(new Event('input',{bubbles:true}))}
 function acMark(){const ul=$('acl_'+ACB.k);[...ul.querySelectorAll('li[data-aci]')].forEach(li=>li.classList.toggle('on',+li.dataset.aci==ACB.i));const on=ul.querySelector('li.on');if(on)on.scrollIntoView({block:'nearest'})}
-['dep','dst','alt'].forEach(k=>{
+$('xadd').insertAdjacentHTML('beforebegin',XALT.map(([k,l])=>'<div class="f ap" id="xf_'+k+'" hidden><label for="'+k+'"><span>'+l+' (ICAO or name)</span></label><div class="acw"><input id="'+k+'" data-k="'+k+'" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="acl_'+k+'" aria-autocomplete="list"><button type="button" class="acb" data-acb="'+k+'" tabindex="-1" aria-label="Show '+l.toLowerCase()+' list">▼</button><ul class="acl" id="acl_'+k+'" role="listbox" hidden></ul></div><small class="apn" id="nm_'+k+'"></small> <button type="button" class="lnk xrm" data-xrm="'+k+'" aria-label="Remove '+l.toLowerCase()+'">Remove</button></div>').join(''));
+$('xadd').innerHTML='<button type="button" class="xplus" id="xplus" aria-label="Add an alternate" title="Add an alternate" aria-expanded="false" aria-controls="xmenu">+</button><span id="xmenu" hidden>'+[['alt','Alternate'],...XALT].map(([k,l])=>'<button type="button" class="lnk" data-xadd="'+k+'">'+l+'</button>').join('')+'</span>';
+const xMenu=o=>{$('xmenu').hidden=!o;$('xplus').setAttribute('aria-expanded',String(o))};
+$('xplus').addEventListener('click',()=>xMenu($('xmenu').hidden));
+$('xMin').innerHTML=XALT.map(([k,l])=>'<div class="fr" id="xm_'+k+'" hidden><label class="f"><span>'+l+' approach</span><select id="i_'+k+'T" data-k="i_'+k+'T"><option value="3d">3D (ILS, LPV)</option><option value="2d">2D (LNAV, VOR, NDB)</option></select></label><label class="f"><span>DH/MDH ft</span><input id="i_'+k+'DH" data-k="i_'+k+'DH" inputmode="numeric"></label><label class="f"><span>RVR/VIS m</span><input id="i_'+k+'V" data-k="i_'+k+'V" inputmode="numeric"></label></div>').join('');
+document.addEventListener('click',e=>{const a=e.target.closest('[data-xadd]'),r=e.target.closest('[data-xrm]');if(!a&&!r)return;const k=(a||r).dataset[a?'xadd':'xrm'];xMenu(false);S.xa=Object.assign({},S.xa,{[k]:!!a});
+ if(r&&k=='alt')S.altK=null;if(r)S[k]=S['m_'+k]=S['t_'+k]=$(k).value=$('m_'+k).value=$('t_'+k).value='';save();render();if(a)$(k).focus()});
+['dep','dst','alt',...XK].forEach(k=>{
  const inp=$(k);
  inp.addEventListener('focus',()=>{inp.select();acOpen(k,true)});
  inp.addEventListener('input',e=>{if(e.isTrusted)acOpen(k,false)});
@@ -826,7 +853,7 @@ function minima(k){
  const aH=num(PS.ifrAddH),aV=num(PS.ifrAddV);
  if(k=='dep')return{c:num(S.iDepDH)+aH,v:num(S.iDepV)+aV,lab:'return minima'};
  if(k=='dst')return{c:num(S.iDstDH)+aH,v:num(S.iDstV)+aV,lab:'approach minima',soft:true};
- return{c:num(S.iAltDH)+200,v:num(S.iAltV)+(S.iAltT=='3d'?800:1000),lab:'alternate planning minima'};
+ const q=k=='alt'?'iAlt':'i_'+k;return{c:num(S[q+'DH'])+200,v:num(S[q+'V'])+(S[q+'T']=='3d'?800:1000),lab:'alternate planning minima'};
 }
 function below(o,mn){const r=[];if(o.vis!=null&&o.vis<mn.v)r.push('visibility '+fm(o.vis)+' m');if(o.ceil!=null&&o.ceil<mn.c)r.push('ceiling '+fm(o.ceil)+' ft');return r}
 function windX(o){const r=[];if(o.ws!=null&&o.ws>num(PS.maxWind))r.push('wind '+o.ws+' kt > '+PS.maxWind);return r}
@@ -844,26 +871,29 @@ function apCat(o){
  return{c:'CAT IIIC',l:2,t:'CAT IIIC conditions (no RVR limit)'};
 }
 const catPill=a=>a?'<span class="pill k-'+a.l+'">'+a.c+'</span>':'';
+/* NCO.OP.140: a destination alternate has to be specified for IFR flights only; for VFR it is optional */
+const altMiss=()=>S.rules=='IFR'&&!String(S.alt||'').trim()&&!S.al2;
 function evalWx(k,tripMin){
  const ic=(S[k]||'').toUpperCase(),ref=etdD()||new Date();const met=parseMetar(S['m_'+k]);const taf=parseTaf(S['t_'+k],ref);
  const R={k,ic,met,taf,msgs:[],lvl:0,cat:met?catOf(met.ceil,met.vis):'none',ap:apCat(met)};
- if(k=='alt'&&S.rules=='VFR'&&!ic){R.skip=true;return R}
+ const isAlt=k!='dep'&&k!='dst';if(isAlt&&!ic&&(k!='alt'||!altMiss())){R.skip=true;return R}
+ if(isAlt&&!ic){R.lvl=2;R.msgs=[[2,'No alternate entered: an IFR flight needs a destination alternate (NCO.OP.140)']];return R}
  const mn=minima(k);R.mn=mn;const add=(l,t)=>{R.msgs.push([l,t]);R.lvl=Math.max(R.lvl,l)};
  if(!met)add(1,'No valid METAR');
  else{const b=below(met,mn);
   if(b.length)add(mn.soft&&b.every(x=>x.startsWith('ceiling'))?1:2,'METAR below '+mn.lab+': '+b.join(', '));
   else add(0,'METAR above '+mn.lab+' ('+fm(mn.c)+' ft / '+fm(mn.v)+' m)');
-  if(k!='alt'){const w=windX(met);if(w.length)add(2,'METAR beyond personal wind limit: '+w.join(', '));const gx=gustX(met,k);if(gx)add(1,'METAR: '+gx)}
+  if(!isAlt){const w=windX(met);if(w.length)add(2,'METAR beyond personal wind limit: '+w.join(', '));const gx=gustX(met,k);if(gx)add(1,'METAR: '+gx)}
   hz(met).forEach(h=>add(1,'METAR: '+h));}
- if(!taf){if(k!='alt'||S.rules=='IFR')add(1,'No TAF pasted')}
+ if(!taf){if(!isAlt||S.rules=='IFR')add(1,'No TAF pasted')}
  else{
   const t0=etdD()?+etdD():null,tr=tripMin*60000;
-  const w=t0==null?null:k=='dep'?[t0-36e5,t0+36e5]:k=='dst'?[t0+tr-36e5,t0+tr+36e5]:[t0+tr-36e5,t0+tr+72e5];
+  const w=t0==null?null:k=='dep'?[t0-36e5,t0+36e5]:k=='dst'?[t0+tr-36e5,t0+tr+36e5]:/* takeoff alternate: until 2 h after ETD; en route: the whole flight */k=='toa'?[t0-36e5,t0+72e5]:k=='era'?[t0,t0+tr+36e5]:[t0+tr-36e5,t0+tr+72e5];
   R.win=w;let worst=0;
   taf.g.forEach(g=>{g.inw=!w||(g.from<w[1]&&g.to>w[0]);g.lvl=0;if(!g.inw)return;
    const soft=/TEMPO|PROB/.test(g.type),b=below(g.o,mn);
    if(b.length){g.lvl=soft||mn.soft&&b.every(x=>x.startsWith('ceiling'))?1:2;add(g.lvl,'TAF '+g.type+': '+b.join(', ')+' below '+mn.lab)}
-   if(k!='alt'){const wx=windX(g.o);if(wx.length){const l=soft?1:2;g.lvl=Math.max(g.lvl,l);add(l,'TAF '+g.type+': '+wx.join(', '))}const gx=gustX(g.o,k);if(gx){g.lvl=Math.max(g.lvl,1);add(1,'TAF '+g.type+': '+gx)}}
+   if(!isAlt){const wx=windX(g.o);if(wx.length){const l=soft?1:2;g.lvl=Math.max(g.lvl,l);add(l,'TAF '+g.type+': '+wx.join(', '))}const gx=gustX(g.o,k);if(gx){g.lvl=Math.max(g.lvl,1);add(1,'TAF '+g.type+': '+gx)}}
    hz(g.o).forEach(h=>{g.lvl=Math.max(g.lvl,1);add(1,'TAF '+g.type+': '+h)});worst=Math.max(worst,g.lvl)});
   if(!worst)add(0,'TAF in time window above '+mn.lab);
   taf.g.forEach(g=>{if(!g.inw)return;const a=apCat(g.o);if(a&&(!R.tafAp||a.l>R.tafAp.l))R.tafAp=a});
@@ -876,7 +906,7 @@ const windTxt=m=>m.ws==null?'–':m.ws==0?'calm':(m.vrb?'VRB':String(m.wd).padSt
 const visTxt=m=>m.cavok?'CAVOK':m.vis==null?'–':m.vis>=10000?'≥ 10 km':fm(m.vis)+' m';
 function wxCard(R){
  const m=R.met;let h='';
- if(R.skip)return '<p class="sum">Optional for VFR. Enter an ICAO code at the top to check it.</p>';
+ if(R.skip)return '<p class="sum">'+(S.rules=='IFR'?'No first alternate entered.':'Optional for VFR.')+' Enter an ICAO code at the top to check it.</p>';
  if(m)h+='<dl class="dl"><dt>Wind</dt><dd class="nu">'+esc(windTxt(m))+'</dd><dt>Visibility</dt><dd class="nu">'+visTxt(m)+'</dd><dt>Clouds</dt><dd>'+(m.clouds.length?esc(m.clouds.map(c=>c.c+' '+fm(c.h)+' ft'+(c.t?' '+c.t:'')).join(', ')):'none significant')+'</dd><dt>Ceiling</dt><dd class="nu">'+(m.ceil==null?'none':fm(m.ceil)+' ft')+'</dd>'+(m.rvr!=null?'<dt>RVR</dt><dd class="nu">'+fm(m.rvr)+' m</dd>':'')+(m.wx.length?'<dt>Weather</dt><dd>'+esc(m.wx.join(' '))+'</dd>':'')+'<dt>Temp / dew</dt><dd class="nu">'+(m.t==null?'–':m.t+' °C / '+(m.td??'–')+' °C')+'</dd><dt>QNH</dt><dd class="nu">'+(m.qnh||'–')+' hPa</dd></dl>';
  h+='<ul class="msgs">'+R.msgs.map(([l,t])=>'<li class="m'+l+'">'+esc(t)+'</li>').join('')+'</ul>';
  if(R.taf){h+='<table class="taf"><tbody>'+R.taf.g.map(g=>{const o=g.o;const bits=[o.ws!=null?(o.vrb?'VRB':String(o.wd).padStart(3,'0'))+'/'+o.ws+(o.gs?'G'+o.gs:''):'',o.cavok?'CAVOK':o.vis!=null?(o.vis>=10000?'≥10 km':fm(o.vis)+' m'):'',o.wx.join(' '),o.clouds.map(c=>c.c+String(c.h/100).padStart(3,'0')+c.t).join(' ')].filter(Boolean).join(' · ');
@@ -892,12 +922,12 @@ function splitN(txt){
  return p.map(x=>x.trim()).filter(Boolean).map(x=>{const us=(x.match(/^\d{1,2}\/\d{3,4}(?=\s+NOTAM[NRC]\b)/)||[])[0],id=(x.match(/^[A-Z]\d{4}\/\d{2}/)||[])[0]||(us?us+' '+((x.match(/\bA\)\s*([A-Z0-9]{3,4})/)||[])[1]||''):x.slice(0,32));return{id,ad:(x.match(/\bA\)\s*([A-Z]{4})/)||[])[1]||'',b:(x.match(/\bB\)\s*(\d{10})/)||[])[1],c:(x.match(/\bC\)\s*(\d{10}|PERM)/)||[])[1],e:((x.match(/E\)\s*([\s\S]*?)(?=\n[F-G]\)|$)/)||[])[1]||x).trim(),txt:x}});
 }
 /* group of a NOTAM by its aerodrome (field A): dep, dst, alt, else en route (FIR, airspace, other aerodromes) */
-const NCAT=[['dep','Departure'],['dst','Destination'],['alt','Alternate'],['enr','En route']];
-function catN(n,dep,dst,alt){const a=(n.ad||'').toUpperCase();if(a){for(const [k,v] of [['dep',dep],['dst',dst],['alt',alt]])if(a===(v||'').trim().toUpperCase())return k}return'enr'}
+const NCAT=[['dep','Departure'],['dst','Destination'],['alt','Alternate'],...XALT,['enr','En route']];
+function catN(n,dep,dst,alt,x){const a=(n.ad||'').toUpperCase();if(a){for(const [k,v] of [['dep',dep],['dst',dst],['alt',alt],...XK.map(k=>[k,x&&x[k]])])if(a===(v||'').trim().toUpperCase())return k}return'enr'}
 /* subject of a NOTAM from the Q code (second and third letter, ICAO Doc 8126), in the order of the list */
 const NSUB=[['ad','Aerodrome and services',/^F/],['rwy','Runways, taxiways and lighting',/^[ML]/],['nav','ILS, navaids and GNSS',/^[ING]/],['atc','ATC and communication',/^[SC]/],['asp','Airspace and restrictions',/^[AR]/],['wrn','Warnings (drones, parachuting, gliders, displays)',/^W/],['prc','Procedures and minima',/^P/],['obs','Obstacles',/^O[BL]/],['oth','Other information',/./]];
 function nSub(txt){const m=(txt||'').match(/\bQ\)\s*[^\/\n]*\/\s*Q?([A-Z]{2})[A-Z]{2}\s*\//);return m?NSUB.find(x=>x[2].test(m[1]))[0]:'oth'}
-const nGroups=(list,S)=>NCAT.map(([k,l])=>{const all=list.filter(n=>catN(n,S.dep,S.dst,S.alt)===k),subs=NSUB.map(([id,t])=>({id,l:t,ns:all.filter(n=>nSub(n.txt)===id)})).filter(x=>x.ns.length);return{k,l,ic:k=='enr'?'':(S[k]||'').trim().toUpperCase(),subs,ns:subs.flatMap(x=>x.ns)}});
+const nGroups=(list,S)=>NCAT.filter(([k])=>!XK.includes(k)||S[k]).map(([k,l])=>{const all=list.filter(n=>catN(n,S.dep,S.dst,S.alt,S)===k),subs=NSUB.map(([id,t])=>({id,l:t,ns:all.filter(n=>nSub(n.txt)===id)})).filter(x=>x.ns.length);return{k,l,ic:k=='enr'?'':(S[k]||'').trim().toUpperCase(),subs,ns:subs.flatMap(x=>x.ns)}});
 /* ---------- Live data: data proxy (aviationweather.gov, FAA) and Open-Meteo ---------- */
 const CKEY='wnpfa-conn';let CONN={proxy:'',aidCust:''};
 try{const c=JSON.parse(localStorage.getItem(CKEY)||'null');if(c&&typeof c=='object')CONN=Object.assign(CONN,c)}catch(e){}
@@ -906,9 +936,9 @@ const saveC=(sync=true)=>{try{localStorage.setItem(CKEY,JSON.stringify(CONN))}ca
 const FIRS={ED:['EDGG','EDMM','EDWW'],ET:['EDGG','EDMM','EDWW'],LS:['LSAS'],LO:['LOVV'],LK:['LKAA'],EP:['EPWW'],EH:['EHAA'],EB:['EBBU'],EL:['EBBU'],LF:['LFFF','LFEE','LFMM','LFRR','LFBB'],LI:['LIMM','LIRR','LIBB'],EK:['EKDK'],LJ:['LJLA'],LH:['LHCC'],LZ:['LZBB'],EG:['EGTT','EGPX'],EI:['EISN'],ES:['ESAA'],EN:['ENOR'],EF:['EFIN'],LD:['LDZO'],LE:['LECM','LECB']};
 /* FIRs for en-route NOTAMs: from the countries of departure, destination and alternate and those the route crosses */
 const ISOP={DE:'ED',CH:'LS',LI:'LS',AT:'LO',CZ:'LK',PL:'EP',NL:'EH',BE:'EB',LU:'EL',FR:'LF',IT:'LI',DK:'EK',SI:'LJ',HU:'LH',SK:'LZ',GB:'EG',IE:'EI',SE:'ES',NO:'EN',FI:'EF',HR:'LD',ES:'LE'};
-function firAuto(s,ctry){const o=[];[...[s.dep,s.dst,s.alt].map(x=>(x||'').toUpperCase().slice(0,2)),...(ctry||[]).map(c=>ISOP[c])].forEach(p=>(FIRS[p]||[]).forEach(f=>{if(!o.includes(f))o.push(f)}));return o}
+function firAuto(s,ctry){const o=[];[...[s.dep,s.dst,s.alt,...XK.map(k=>s[k])].map(x=>(x||'').toUpperCase().slice(0,2)),...(ctry||[]).map(c=>ISOP[c])].forEach(p=>(FIRS[p]||[]).forEach(f=>{if(!o.includes(f))o.push(f)}));return o}
 /* countries with an aerodrome within the corridor + 10 NM of the legs to the destination and the alternate: also catches short crossings and borders */
-function nearCountries(){const a=apPt('dep'),b=apPt('dst'),c=apPt('alt'),legs=[];if(a&&b)legs.push([a,b]);if(b&&c)legs.push([b,c]);if(!legs.length)return[];
+function nearCountries(){const legs=adLegs();if(!legs.length)return[];
  const lim=(num(PS.corr)||10)+10,set=new Set();APA.forEach(x=>{if(!set.has(x[5])&&ISOP[x[5]]&&legs.some(([p,q])=>segNM({lat:x[2],lon:x[3]},p,q)<=lim))set.add(x[5])});return[...set]}
 const firList=()=>firAuto(S,nearCountries());
 /* Q) line position, e.g. 4841N00913E005 → 48°41'N 009°13'E, radius 5 NM */
@@ -936,7 +966,7 @@ function nWhy(n,c){
  return nRules(n.txt,c.rules);
 }
 const apPt=k=>{const a=apOf(k);return a&&a[2]!=null?{lat:a[2],lon:a[3]}:null};
-function nCtx(F){const d=etdD(),a=apPt('dep'),z=apPt('dst'),l=apPt('alt'),legs=[];if(a&&z)legs.push([a,z]);if(z&&l)legs.push([z,l]);
+function nCtx(F){const d=etdD(),legs=adLegs();
  const fto=d?+d+F.tripMin*6e4+36e5:null;return{from:d?+d-36e5:null,to:d?nEnd(+d,fto,S.n_per):null,fto,per:S.n_per,legs,corr:num(PS.corr)||10,rules:S.rules}}
 const proxyUrl=()=>(CONN.proxy||'').trim().replace(/\/+$/,'');
 async function px(path,body){const u=proxyUrl();if(!/^(https:\/\/[^/]+|http:\/\/(localhost|127\.0\.0\.1)(:\d+)?)/.test(u))throw new Error('set the data proxy URL in Settings first');
@@ -953,10 +983,10 @@ function atisParse(j,ic){if(!Array.isArray(j))return null;const L=j.filter(x=>x&
 function atisFor(k){const ic=(S[k]||'').toUpperCase(),a=S.atis&&S.atis[ic];return a&&a.list&&a.list.length?a:null}
 const atisLab=x=>'D-ATIS'+(x.type=='arr'?' arrival':x.type=='dep'?' departure':'')+(x.code?' info '+x.code:'');
 const atisOld=a=>a.at&&Date.now()-a.at>90*6e4;
-async function loadAtis(){if(TESTMODE)return;const ics=[...new Set(['dep','dst','alt'].map(k=>(S[k]||'').toUpperCase()).filter(x=>/^[A-Z]{4}$/.test(x)))];if(!ics.length)return;
+async function loadAtis(){if(TESTMODE)return;const ics=[...new Set(adKeys().map(k=>(S[k]||'').toUpperCase()).filter(x=>/^[A-Z]{4}$/.test(x)))];if(!ics.length)return;
  const out={};await Promise.all(ics.map(async ic=>{try{const r=await fetch(ATIS_URL+ic);if(!r.ok)return;const a=atisParse(await r.json(),ic);if(a)out[ic]=a}catch(e){}}));
  S.atis=out;save();render()}
-async function loadWx(){const ks=['dep','dst','alt'].filter(k=>/^[A-Z0-9]{4}$/.test((S[k]||'').toUpperCase()));$('wxSrc').textContent='Loading…';loadAtis();
+async function loadWx(){const ks=adKeys().filter(k=>/^[A-Z0-9]{4}$/.test((S[k]||'').toUpperCase()));$('wxSrc').textContent='Loading…';loadAtis();
  try{applyWx(await px('/wx?ids='+ks.map(k=>S[k].toUpperCase()).join(',')),ks)}catch(e){$('wxSrc').textContent='Not loaded: '+String(e.message).replace(/\.+$/,'')+'.'}}
 function applyNotams(j,locs){const ns=(j.notams||[]).filter(n=>n&&n.txt);
  S.notams=ns.map(n=>String(n.txt).trim()).join('\n\n');
@@ -968,15 +998,15 @@ function nearAds(L){const out=[];for(let i=1;i<L.length;i++){const a=L[i-1],b=L[
   if(AFDB&&AFDB.length)AFDB.forEach(r=>{if(r[6]!='w')add(r[0],r[2],r[3],r[6]=='l'?0:r[6]=='m'?1:2)});else APA.forEach(x=>add(x[0],x[2],x[3],1));
   const per=Math.max(2,Math.floor(140/(n*(L.length-1))));bins.forEach(g=>g.sort((x,y)=>x[0]-y[0]).slice(0,per).forEach(x=>{if(!out.includes(x[1]))out.push(x[1])}))}return out.slice(0,150)}
 async function loadNotams(){$('nSrc').textContent='Loading NOTAMs…';if(proxyUrl()&&!AFDB&&!TESTMODE){afLoad();for(let i=0;i<40&&AFST=='loading';i++)await new Promise(r=>setTimeout(r,200))}
- const key=wxKey(),fl=firList(),locs=[...new Set([...[S.dep,S.dst,S.alt].map(x=>(x||'').toUpperCase()).filter(x=>/^[A-Z0-9]{4}$/.test(x)),...fl])];
- const L=['dep','dst','alt'].map(apPt).filter(Boolean),body={locations:locs,enroute:fl,near:L.length>1?nearAds(L):[],route:L.map(p=>[p.lat,p.lon])};
+ const key=wxKey(),fl=firList(),locs=[...new Set([...adKeys().map(k=>(S[k]||'').toUpperCase()).filter(x=>/^[A-Z0-9]{4}$/.test(x)),...fl])];
+ const L=adLine(),body={locations:locs,enroute:fl,near:L.length>1?nearAds(L):[],route:L.map(p=>[p.lat,p.lon])};
  try{const j=await px('/notams',body);if(key!=wxKey())return;applyNotams(j,[...locs,...(Array.isArray(j.firs)?j.firs.map(String):[])])}
  catch(e){$('nSrc').textContent='NOTAMs not loaded: '+String(e.message).replace(/\.+$/,'')+'.'}}
 /* what must stand out about the NOTAM source: the FAA test system, and places without a single NOTAM (coverage outside the USA is not guaranteed) */
 function nWarn(){const n=S.nsrc||{},r=[];if(!n.at)return r;if(n.test)r.push([2,'TEST DATA from the FAA test system: not for flight. Get the NOTAMs from the official briefing.']);
  if(n.warn)r.push([1,n.warn]);if(/^FAA/.test(n.src)&&(n.locs||[]).some(l=>/^EG/.test(l)))r.push([1,'United Kingdom: the FAA does not receive the N series NOTAMs. Get them from the UK AIS (NATS).']);if(/^FAA/.test(n.src)&&(n.locs||[]).some(l=>/^(K[A-Z]{3}|P[AFGHKMW][A-Z]{2}|TJ[A-Z]{2})$/.test(l)))r.push([1,'USA: US domestic NOTAMs and flight restrictions (TFR) are not included. Get them from the FAA NOTAM Search.']);if(n.none&&n.none.length)r.push([1,'No NOTAM received for '+n.none.join(', ')+'. This does not prove that there are none: check the official source.']);return r}
 function nSrcTxt(){const n=S.nsrc||{};if(n.src=='sample'||!n.at)return'Sample NOTAMs. '+(proxyUrl()?'The NOTAMs for this flight load by themselves once departure and destination have ICAO codes.':'Enter your data proxy under Settings → Live data: the NOTAMs for this flight then load by themselves.');
- const now=[S.dep,S.dst,S.alt].map(x=>(x||'').toUpperCase()).filter(Boolean),stale=now.some(x=>!(n.locs||[]).includes(x));
+ const now=adKeys().map(k=>(S[k]||'').toUpperCase()).filter(Boolean),stale=now.some(x=>!(n.locs||[]).includes(x));
  return n.src+' · '+n.n+' NOTAMs for '+(n.locs||[]).join(' ')+' · loaded '+utz(new Date(n.at))+(n.asOf?' · FAA data as of '+utz(new Date(n.asOf)):'')+(stale?' · Aerodromes changed: loading again…':'')+(/^FAA/.test(n.src)?' · The FAA is not the official source for NOTAMs outside the USA: check them against the national briefing (Germany: DFS).':'')}
 /* winds aloft from Open-Meteo (CORS-enabled, no key) */
 const PLV=[1000,925,850,700,600,500],MODELS=[['icon_d2','ICON-D2'],['icon_eu','ICON-EU'],['ecmwf_ifs025','ECMWF'],['gfs_seamless','GFS']];
@@ -996,7 +1026,7 @@ function aloftParse(j,pts,lvl){const arr=Array.isArray(j)?j:[j];
 function aloftWind(al){if(!al||!al.pts)return null;const c=[],used=[];al.pts.forEach(p=>{const id=MODELS.map(m=>m[0]).find(k=>p.m[k]);if(!id)return;const w=p.m[id];if(!used.includes(id))used.push(id);c.push(-w.ws*Math.cos((w.wd-al.track)*Math.PI/180))});
  return c.length?{comp:c.reduce((a,b)=>a+b,0)/c.length,models:used.map(modelName)}:null}
 /* the forecast counts for the fuel plan only while it was loaded for this route, ETD hour, cruise level and model choice */
-const wxKey=()=>['dep','dst','alt'].map(k=>String(S[k]||'').toUpperCase()).join(' ');
+const wxKey=()=>adKeys().map(k=>(XK.includes(k)?k+':':'')+String(S[k]||'').toUpperCase()).join(' ');
 /* live data loads by itself: METAR/TAF and NOTAMs through the proxy, the model forecast from Open-Meteo;
    again when the aerodromes, ETD or cruise level change or the data are old (weather 20 min, NOTAMs and models 60 min) */
 const AUTO={t:0,last:{}};
@@ -1096,7 +1126,7 @@ const pIn=(q,h)=>h.every((p,i)=>{const r=h[(i+1)%h.length];return(r[0]-p[0])*(q[
 function cuts(a,b,h){let t0=0,t1=1;const dx=b[0]-a[0],dy=b[1]-a[1];for(let i=0;i<h.length;i++){const p=h[i],r=h[(i+1)%h.length],nx=-(r[1]-p[1]),ny=r[0]-p[0],num=nx*(a[0]-p[0])+ny*(a[1]-p[1]),den=nx*dx+ny*dy;
   if(Math.abs(den)<1e-12){if(num<0)return false;continue}const t=-num/den;if(den>0)t0=Math.max(t0,t);else t1=Math.min(t1,t);if(t0>t1)return false}return t1-t0>1e-6}
 /* countries along the route (openAIP answers by country): departure, destination, alternate and the nearest aerodrome every ~25 NM */
-function routeCountries(a,b){const set=new Set();['dep','dst','alt'].forEach(k=>{const x=apOf(k);if(x&&/^[A-Z]{2}$/.test(x[5]||''))set.add(x[5])});
+function routeCountries(a,b){const set=new Set();adKeys().forEach(k=>{const x=apOf(k);if(x&&/^[A-Z]{2}$/.test(x[5]||''))set.add(x[5])});
  const n=Math.min(40,Math.max(2,Math.ceil(gcNM(a.lat,a.lon,b.lat,b.lon)/25)));
  for(let i=0;i<=n;i++){const la=a.lat+(b.lat-a.lat)*i/n,lo=a.lon+(b.lon-a.lon)*i/n;let best=null,bd=1e9;APA.forEach(x=>{const d=(x[2]-la)**2+((x[3]-lo)*Math.cos(la*Math.PI/180))**2;if(d<bd){bd=d;best=x}});if(best&&/^[A-Z]{2}$/.test(best[5]||''))set.add(best[5])}
  return[...set].slice(0,8)}
@@ -1309,9 +1339,11 @@ function mapViewOf(v){const z=Math.max(2,Math.min(MZMAX,Math.round(v.Z))),k=2**(
 /* zoom by d steps around the point (px,py) of the view: that point stays where it is */
 function mapZoomAt(v,d,px,py){const Z=Math.max(MZMIN,Math.min(MZMAX,v.Z+d)),s=2**(Z-v.Z);return{Z,x0:(v.x0+px)*s-px,y0:(v.y0+py)*s-py}}
 const mapPan=(v,dx,dy)=>({Z:v.Z,x0:v.x0-dx,y0:v.y0-dy});
-const mapKey=R=>R&&R.pts?R.pts.map(p=>p.lat.toFixed(3)+','+p.lon.toFixed(3)).join(';')+'|'+String(S.alt||''):'';
+const mapKey=R=>R&&R.pts?R.pts.map(p=>p.lat.toFixed(3)+','+p.lon.toFixed(3)).join(';')+'|'+adKeys().slice(2).map(k=>S[k]||'').join(','):'';
+/* alternates with a known position, for the map */
+const mapAlts=()=>adKeys().slice(2).map(k=>[k,S[k]?apPt(k):null]).filter(x=>x[1]);
 const MAPV={key:'',v:null};
-function routeMap(R,F,tiles,view){tiles=tiles||!TESTMODE;if(!R||!R.pts||R.pts.length<2)return'';const W=MW,H=MH,alt=apPt('alt'),ll=R.pts.map(p=>[p.lat,p.lon]);if(alt)ll.push([alt.lat,alt.lon]);
+function routeMap(R,F,tiles,view){tiles=tiles||!TESTMODE;if(!R||!R.pts||R.pts.length<2)return'';const W=MW,H=MH,alts=mapAlts(),ll=R.pts.map(p=>[p.lat,p.lon]);alts.forEach(([,q])=>ll.push([q.lat,q.lon]));
  const V=view?mapViewOf(view):mapView(ll,W,H),{z,k,x0,y0,P}=V,n=2**z,ts=MT*k;let h='<svg class="rmap" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Route map"><rect width="'+W+'" height="'+H+'" class="rmbg"/>';
  const tl=[],oa=tiles?proxyUrl():'';
  if(tiles)for(let tx=Math.floor(x0/ts);tx<=Math.floor((x0+W)/ts);tx++)for(let ty=Math.floor(y0/ts);ty<=Math.floor((y0+H)/ts);ty++){if(ty<0||ty>=n)continue;tl.push([tx,ty])}
@@ -1323,10 +1355,10 @@ function routeMap(R,F,tiles,view){tiles=tiles||!TESTMODE;if(!R||!R.pts||R.pts.le
  const path=pl=>pl.map((q,i)=>(i?'L':'M')+P(q[0],q[1]).join(',')).join(' ');
  (R.as||[]).forEach(a=>{if(a.p&&a.p.length>2)h+='<path d="'+path(a.p)+'Z" class="rmas'+(oa?' oa':'')+(AS_CTL.has(a.t)||a.t==4?' ctl':'')+'"><title>'+esc(a.n+' · '+asTxt(a))+'</title></path>'});
  sigHits(R,F).forEach(x=>{h+='<path d="'+path(x.coords)+'Z" class="rmsig"><title>'+esc(sigTxt(x))+'</title></path>'});
- const dst=R.pts[R.pts.length-1];if(alt)h+='<path d="'+path([[dst.lat,dst.lon],[alt.lat,alt.lon]])+'" class="rmalt"/>';
+ alts.forEach(([k,q])=>{const f=k=='toa'?R.pts[0]:R.pts[R.pts.length-1];if(k!='era')h+='<path d="'+path([[f.lat,f.lon],[q.lat,q.lon]])+'" class="rmalt"/>'});
  h+='<path d="'+path(ll.slice(0,R.pts.length))+'" class="rmcase"/><path d="'+path(ll.slice(0,R.pts.length))+'" class="rmline"/>';
  const lab=(q,t,c)=>{const [x,y]=P(q[0],q[1]);return'<circle cx="'+x+'" cy="'+y+'" r="'+(c?6:4)+'" class="rmpt'+(c?' '+c:'')+'"/><text x="'+(x+8)+'" y="'+(y-8)+'" class="rmtx">'+esc(t)+'</text>'};
- R.pts.forEach((p,i)=>{h+=lab([p.lat,p.lon],p.n||p.name||'',i==0||i==R.pts.length-1?'ad':'')});if(alt)h+=lab([alt.lat,alt.lon],String(S.alt||'').toUpperCase()+' (alternate)','alt');
+ R.pts.forEach((p,i)=>{h+=lab([p.lat,p.lon],p.n||p.name||'',i==0||i==R.pts.length-1?'ad':'')});alts.forEach(([k,q])=>{h+=lab([q.lat,q.lon],String(S[k]).toUpperCase()+' ('+ADN[k].toLowerCase()+')','alt')});
  return h+'<text x="'+(W-6)+'" y="'+(H-6)+'" class="rmatt" text-anchor="end">© OpenStreetMap contributors'+(oa?' · openAIP':'')+(wl?' · '+wl.att:'')+'</text></svg>'}
 /* significant weather chart: the WAFC fixed-time charts (WAFC London) from the Aviation Weather Center, free and without a key.
    The chart is valid for one time only, 24 h after the issue (see the chart header). Low-level charts below FL100 are national products. */
@@ -1366,7 +1398,7 @@ function mapWxLayer(V,W,H){const L=S.mapWx;if(!L)return null;
    While moving, the drawn map is only shifted and scaled; it is drawn anew when the gesture ends. */
 function mapRender(R,F){const el=$('rtMap');if(!el)return;const key=mapKey(R);if(key!=MAPV.key){MAPV.key=key;MAPV.v=null}
  if(!R||!R.pts||R.pts.length<2){el.innerHTML='';return}
- if(!MAPV.v){const alt=apPt('alt'),ll=R.pts.map(p=>[p.lat,p.lon]);if(alt)ll.push([alt.lat,alt.lon]);MAPV.v=mapViewZ(mapView(ll,MW,MH))}
+ if(!MAPV.v){const ll=R.pts.map(p=>[p.lat,p.lon]);mapAlts().forEach(([,q])=>ll.push([q.lat,q.lon]));MAPV.v=mapViewZ(mapView(ll,MW,MH))}
  MAPV.drawn=Object.assign({},MAPV.v);MAPV.R=R;MAPV.F=F;
  el.innerHTML='<div class="rmwrap">'+routeMap(R,F,null,MAPV.v)+'<div class="rmbtn"><button type="button" data-mz="1" aria-label="Zoom in" title="Zoom in">+</button><button type="button" data-mz="-1" aria-label="Zoom out" title="Zoom out">−</button><button type="button" data-mz="fit" aria-label="Fit the route" title="Fit the route">⤢</button></div><div class="rmwxsel" role="group" aria-label="Weather on the map">'+MAPWX.map(([v,t])=>'<button type="button" data-mwx="'+v+'" aria-pressed="'+((S.mapWx||'')==v)+'">'+t+'</button>').join('')+'</div></div>'}
 const mapRedraw=()=>{if(MAPV.R)mapRender(MAPV.R,MAPV.F)};
@@ -1401,7 +1433,7 @@ const asTxt=a=>{const f=(l,g)=>!l?'?':l.d==0&&l.v==0?'GND':l.u==6?'FL'+l.v:fm(l.
 /* tests.html loads the app with ?test: no automatic sync, so test data never reaches a real account */
 const TESTMODE=/[?&]test\b/.test(location.search);
 /* version: raise VERSION and add a CHANGELOG.md entry in every pull request; the deploy workflow writes BUILD (branch, commit, date) */
-const VERSION='0.20.1',BUILD='';
+const VERSION='0.21.0',BUILD='';
 const verTxt=()=>'Flight Preparation v'+VERSION+(BUILD?' · '+BUILD:'');
 $('appVer').textContent=verTxt();
 const AKEY='wnpfa-acct',ATKEY='wnpfa-at',PKEY='wnpfa-pend';let ACCT=null,FLIGHTS=[],SYNC={dirty:{},timer:0,txt:''};
@@ -2135,7 +2167,7 @@ const picIsMe=()=>{const p=String(S.pic||'').trim();return!p||!!profName()&&fold
 /* convection along the route, from the data the app already has: model CAPE and thunder codes along the route,
    TS/CB/TCU in METAR and in the TAF groups of the time window, thunderstorm SIGMETs on the route */
 function convCheck(){let F;try{F=fuel()}catch(e){return null}const bad=[],ok=[],tri=o=>!!o&&(o.wx.some(w=>/TS/.test(w))||o.clouds.some(c=>c.t=='CB'||c.t=='TCU'));let obs=0;
- ['dep','dst','alt'].forEach(k=>{const R=evalWx(k,F.tripMin);if(R.skip||!R.ic||!R.met&&!R.taf)return;obs++;
+ adKeys().forEach(k=>{const R=evalWx(k,F.tripMin);if(R.skip||!R.ic||!R.met&&!R.taf)return;obs++;
   if(tri(R.met))bad.push(R.ic+' METAR: TS/CB/TCU');(R.taf?R.taf.g:[]).forEach(g=>{if(g.inw&&tri(g.o))bad.push(R.ic+' TAF '+g.type+': TS/CB/TCU')})});
  if(obs)ok.push('no TS/CB in METAR/TAF');
  const W=rwxCur();if(W){let cape=0,at=null,ts=null;W.pts.forEach(p=>{const c=p.sfc&&p.sfc.cape;if(c!=null&&c>cape){cape=c;at=p.d}if(p.sfc&&p.sfc.code>=95&&ts==null)ts=p.d});
@@ -2169,22 +2201,23 @@ function fuel(){
  else{tas=num(S.f_tas);burn=num(S.f_burn)}
  const gs=Math.max(30,tas+fWind()),tripMin=fDist()/gs*60;
  const taxi=num(S.f_taxi),climb=num(S.f_climb),trip=tripMin/60*burn+climb,cont=trip*num(PS.cont)/100;
- const altMin=fAltd()/Math.max(30,tas)*60,alt=altMin/60*burn;
+ const aM=fAltMax(),altMin=aM.d/Math.max(30,tas)*60,alt=altMin/60*burn;
  const legal=S.rules=='IFR'||S.light=='night'?45:30;
  const pers=num(S.rules=='IFR'?PS.resIfr:S.light=='night'?PS.resNight:PS.resDay);
  const resM=Math.max(legal,pers),res=resM/60*burn,ex=num(S.f_extra)/60*burn;
  /* whole litres, rounded conservatively: every item that is needed up, the fuel on board and what is left down */
  const up=x=>x>0?Math.ceil(x-1e-6):0,dn=x=>Math.floor(x+1e-6),fobRaw=num(S.f_fob),cap=AC().cap;
- const rows=[['Taxi',null,up(taxi),'#8b96a1'],['Trip incl. '+fm(up(climb))+' L climb',tripMin,up(trip),'#1f6feb'],['Contingency '+fm(num(PS.cont),1)+' %',null,up(cont),'#6ea2f5'],['Alternate',altMin,up(alt),'#b5179e'],['Final reserve',resM,up(res),'#d42a1e'],['Extra',num(S.f_extra),up(ex),'#12995a']];
+ const rows=[['Taxi',null,up(taxi),'#8b96a1'],['Trip incl. '+fm(up(climb))+' L climb',tripMin,up(trip),'#1f6feb'],['Contingency '+fm(num(PS.cont),1)+' %',null,up(cont),'#6ea2f5'],['Alternate'+(aM.k=='al2'&&S.alt?' '+S.al2.toUpperCase():''),altMin,up(alt),'#b5179e'],['Final reserve',resM,up(res),'#d42a1e'],['Extra',num(S.f_extra),up(ex),'#12995a']];
  const L2US=3.785411784,raws=[taxi,trip,cont,alt,res,ex];rows.forEach((r,i)=>r.push(up(raws[i]/L2US)));
  const req=rows.reduce((a,r)=>a+r[2],0),fob=dn(fobRaw),reqG=rows.reduce((a,r)=>a+r[4],0),fobG=dn(fobRaw/L2US),landG=dn((fobRaw-taxi-trip)/L2US);
  const land=fob-up(taxi)-up(trip),landMin=burn?land/burn*60:0;let lvl=0;
  if(fobRaw>cap+.01){lvl=2;ms.push([2,'Fuel on board exceeds usable capacity ('+fm(cap)+' L)'])}
  if(fob<req){lvl=2;ms.push([2,fm(req-fob)+' L short of the minimum'])}else ms.push([0,fm(fob-req)+' L above the minimum'])
  if(landMin<num(PS.minLand)){lvl=2;ms.push([2,'Landing fuel '+hm(landMin)+' h is below your minimum of '+hm(num(PS.minLand))+' h'])}
- if(S.rules=='IFR'&&fAltd()==0){lvl=Math.max(lvl,1);ms.push([1,'IFR without alternate fuel: only if no destination alternate is required'])}
+ if(S.al2&&distAuto('dst','al2')==null)ms.push([1,'Second alternate '+S.al2.toUpperCase()+': position unknown, not in the alternate fuel']);
+ if(S.rules=='IFR'&&aM.d==0){lvl=Math.max(lvl,1);ms.push([1,'IFR without alternate fuel: only if no destination alternate is required'])}
  ms.forEach(m=>lvl=Math.max(lvl,m[0]));
- return{tas,gs,rpm,burn,tripMin,taxi:up(taxi),climb:up(climb),trip:up(trip),cont:up(cont),alt:up(alt),altMin,res:up(res),resM,legal,pers,ex:up(ex),req,fob,cap,rows,lvl,ms,land,landMin,end:burn?(fob-up(taxi))/burn*60:0,
+ return{tas,gs,rpm,burn,tripMin,taxi:up(taxi),climb:up(climb),trip:up(trip),cont:up(cont),alt:up(alt),altMin,altK:aM.k,altNM:aM.d,res:up(res),resM,legal,pers,ex:up(ex),req,fob,cap,rows,lvl,ms,land,landMin,end:burn?(fob-up(taxi))/burn*60:0,
   /* exact values for mass and balance */raw:{fob:fobRaw,taxi,land:fobRaw-taxi-trip},
   /* US gallons, rounded the same way */gal:{req:reqG,fob:fobG,land:landG}};
 }
@@ -2264,7 +2297,7 @@ function perf(k,wx,mass){
 
 /* ---------- Build ---------- */
 function build(){
- $('wxCards').innerHTML=[['dep','Departure'],['dst','Destination'],['alt','Alternate']].map(([k,n])=>'<div class="card"><h3>'+n+' <span id="ic_'+k+'"></span> <span class="pill" id="cat_'+k+'"></span></h3><p class="wxraw" id="mx_'+k+'"></p><p class="wxraw" id="tx_'+k+'"></p><p class="wxraw atis" id="ax_'+k+'" hidden></p><details class="wxed" hidden><summary>Enter by hand</summary><label class="f"><span>METAR</span><textarea id="m_'+k+'" data-k="m_'+k+'" rows="2" spellcheck="false"></textarea></label><label class="f" style="margin-top:8px"><span>TAF</span><textarea id="t_'+k+'" data-k="t_'+k+'" rows="3" spellcheck="false"></textarea></label></details><div class="dec" id="dec_'+k+'"></div></div>').join('');
+ $('wxCards').innerHTML=Object.entries(ADN).map(([k,n])=>'<div class="card" id="wc_'+k+'"'+(XK.includes(k)?' hidden':'')+'><h3>'+n+' <span id="ic_'+k+'"></span> <span class="pill" id="cat_'+k+'"></span></h3><p class="wxraw" id="mx_'+k+'"></p><p class="wxraw" id="tx_'+k+'"></p><p class="wxraw atis" id="ax_'+k+'" hidden></p><details class="wxed" hidden><summary>Enter by hand</summary><label class="f"><span>METAR</span><textarea id="m_'+k+'" data-k="m_'+k+'" rows="2" spellcheck="false"></textarea></label><label class="f" style="margin-top:8px"><span>TAF</span><textarea id="t_'+k+'" data-k="t_'+k+'" rows="3" spellcheck="false"></textarea></label></details><div class="dec" id="dec_'+k+'"></div></div>').join('');
  $('pCards').innerHTML=[['dep','Takeoff','TODA m'],['dst','Landing','LDA m']].map(([k,n,l])=>'<div class="card"><h3>'+n+' <span class="tag" id="pic_'+k+'"></span></h3><div class="fr rw"><label class="f"><span>Runway</span><select id="p_'+k+'_rwy" data-k="p_'+k+'_rwy"></select></label><label class="f"><span>Heading °true</span><input id="p_'+k+'_hdg" data-k="p_'+k+'_hdg" inputmode="numeric"></label><label class="f"><span>'+l+'</span><input id="p_'+k+'_len" data-k="p_'+k+'_len" inputmode="numeric"></label><label class="f"><span>Elevation ft</span><input id="p_'+k+'_elev" data-k="p_'+k+'_elev" inputmode="numeric"></label></div><p class="sum" id="rsrc_'+k+'" style="margin:-4px 0 8px"></p><div class="fr"><label class="f"><span>Surface</span><select id="p_'+k+'_surf" data-k="p_'+k+'_surf"><option value="asph">Paved, dry</option><option value="pwet">Paved, wet</option><option value="gdry">Grass, dry</option><option value="gwet">Grass, wet</option></select></label><label class="f"><span>Slope % (+ uphill)</span><input id="p_'+k+'_slope" data-k="p_'+k+'_slope" inputmode="decimal"></label>'+(k=='dep'?'<label class="f poh only-delpa"><span>Flaps</span><select id="p_dep_flaps" data-k="p_dep_flaps"><option value="">Default (Settings)</option><option value="0">0°</option><option value="25">25°</option></select></label>':'')+'</div><div class="fr"><label class="f"><span>QNH hPa</span><input id="p_'+k+'_qnh" data-k="p_'+k+'_qnh" inputmode="numeric" placeholder="from METAR"></label><label class="f"><span>OAT °C</span><input id="p_'+k+'_oat" data-k="p_'+k+'_oat" inputmode="numeric" placeholder="from METAR"></label><label class="f own"><span>Flight-manual distance m</span><input id="p_'+k+'_poh" data-k="p_'+k+'_poh" inputmode="numeric" placeholder="estimate"></label></div><div id="pr_'+k+'"></div></div>').join('');
  acOpts();
  $('rwx_model').innerHTML=RWM.map(m=>'<option value="'+m[0]+'">'+esc(m[1])+'</option>').join('');
@@ -2281,21 +2314,22 @@ let LAST={};
 function render(){{const c=(S.ops||'NCO')=='CAT';$('pclsW').hidden=!c;$('opsNote').textContent=legalF(true).t.replace(/^Part-CAT /,'Part-CAT ')+'. Applied: the larger of this and your personal factors from Settings ('+PS.sfTo+' takeoff / '+PS.sfLdg+' landing).'}
  document.body.dataset.rules=S.rules;document.body.dataset.ac=isPoh()?S.ac:'own';
  $('pic_dep').textContent=S.dep||'';$('pic_dst').textContent=S.dst||'';
- ['dep','dst','alt'].forEach(k=>{const a=apOf(k);if(S[k]&&!AP[String(S[k]).toUpperCase()])afLoad();$('nm_'+k).textContent=a?a[1]+(a[4]!=null?' · '+fm(a[4])+' ft':'')+(a[7]&&k!='alt'?' · no runway data, enter it by hand':''):(S[k]&&Object.keys(AP).length?(AFST=='loading'?'looking up …':'not in database'):'')});
+ ['alt',...XK].forEach(k=>{const o=xOpen(k);$('xf_'+k).hidden=!o;$('wc_'+k).hidden=!S[k]&&!(k=='alt'&&altMiss());if(k!='alt')$('xm_'+k).hidden=!S[k];$('xadd').querySelector('[data-xadd="'+k+'"]').hidden=o});$('xadd').hidden=['alt',...XK].every(xOpen);{const m=altMiss(),i=S.rules=='IFR';$('altLab').textContent='Alternate'+(i?', required for IFR':'')+' (ICAO or name)';$('xf_alt').querySelector('.xrm').hidden=i;$('alt').setAttribute('aria-required',String(i));$('alt').setAttribute('aria-invalid',String(m))}
+ ['dep','dst','alt',...XK].forEach(k=>{const a=apOf(k);if(S[k]&&!AP[String(S[k]).toUpperCase()])afLoad();$('nm_'+k).textContent=a?a[1]+(a[4]!=null?' · '+fm(a[4])+' ft':'')+(XK.includes(k)&&S[k]?(o=>{const d=k=='era'?null:distAuto(o,k);return d==null?'':' · '+fm(d)+' NM from '+S[o].toUpperCase()})(k=='toa'?'dep':'dst'):'')+(a[7]&&(k=='dep'||k=='dst')?' · no runway data, enter it by hand':''):(S[k]&&Object.keys(AP).length?(AFST=='loading'?'looking up …':'not in database'):'')});
  S.light='day';let F=fuel();const NI=nightInfo(F.tripMin);S.light=NI.night?'night':'day';F=fuel();$('dayNight').textContent=NI.txt;
  rwyFollow(F);rwyFix();
  ['dep','dst'].forEach(k=>{fillRwy(k);const a=apOf(k),e=rwyEnds(a).find(x=>x.id==S['p_'+k+'_rwy']);$('rsrc_'+k).innerHTML=e?'Database: '+(e.tr?'true heading':'heading from runway number (magnetic)')+(S['p_'+k+'_man']?', picked by you'+((b=>b&&b.id!=e.id?' · <button type="button" class="lnk" data-dauto="p_'+k+'">Use '+esc(b.id)+', best into wind</button>':'')(rwyBestNow(k,F))):', chosen into wind'):'Manual runway data'});
  const B=wb(F);lastWB=B;
- const wx={dep:evalWx('dep',F.tripMin),dst:evalWx('dst',F.tripMin),alt:evalWx('alt',F.tripMin)};wx.dep.wind=windFor('dep',F);wx.dst.wind=windFor('dst',F);
- ['dep','dst','alt'].forEach(k=>{const R=wx[k];$('ic_'+k).textContent=R.ic;const c=$('cat_'+k);c.className='pill c-'+(R.met?R.cat:'none');c.textContent=R.met?R.cat+(R.ap?' · '+R.ap.c:''):'–';$('dec_'+k).innerHTML=wxCard(R);const m=(S['m_'+k]||'').trim(),t=(S['t_'+k]||'').trim();const lab=(x,w)=>/^(METAR|SPECI|TAF)\b/.test(x)?esc(x).replace(/^(\S+)/,'<b>$1</b>'):'<b>'+w+'</b> '+esc(x);$('mx_'+k).innerHTML=m?lab(m,'METAR'):'<span class="sum">No METAR'+(R.ic?' for '+esc(R.ic):'')+'.</span>';$('tx_'+k).innerHTML=t?lab(t,'TAF').replace(/\s+(BECMG|TEMPO|PROB\d\d(?: TEMPO)?|FM\d{6})\b/g,'<br>&nbsp;&nbsp;$1'):'<span class="sum">No TAF.</span>';const A=atisFor(k),ax=$('ax_'+k);ax.hidden=!A;ax.innerHTML=A?A.list.map(x=>'<b>'+esc(atisLab(x))+'</b> '+esc(x.txt)).join('<br>')+(atisOld(A)?'<br><span class="sum">Older than 90 minutes.</span>':''):''});
+ const wx={dep:evalWx('dep',F.tripMin),dst:evalWx('dst',F.tripMin),alt:evalWx('alt',F.tripMin)};XK.forEach(k=>{if(S[k])wx[k]=evalWx(k,F.tripMin)});wx.dep.wind=windFor('dep',F);wx.dst.wind=windFor('dst',F);
+ adKeys().forEach(k=>{const R=wx[k];$('ic_'+k).textContent=R.ic;const c=$('cat_'+k);c.className='pill c-'+(R.met?R.cat:'none');c.textContent=R.met?R.cat+(R.ap?' · '+R.ap.c:''):'–';$('dec_'+k).innerHTML=wxCard(R);const m=(S['m_'+k]||'').trim(),t=(S['t_'+k]||'').trim();const lab=(x,w)=>/^(METAR|SPECI|TAF)\b/.test(x)?esc(x).replace(/^(\S+)/,'<b>$1</b>'):'<b>'+w+'</b> '+esc(x);$('mx_'+k).innerHTML=m?lab(m,'METAR'):'<span class="sum">No METAR'+(R.ic?' for '+esc(R.ic):'')+'.</span>';$('tx_'+k).innerHTML=t?lab(t,'TAF').replace(/\s+(BECMG|TEMPO|PROB\d\d(?: TEMPO)?|FM\d{6})\b/g,'<br>&nbsp;&nbsp;$1'):'<span class="sum">No TAF.</span>';const A=atisFor(k),ax=$('ax_'+k);ax.hidden=!A;ax.innerHTML=A?A.list.map(x=>'<b>'+esc(atisLab(x))+'</b> '+esc(x.txt)).join('<br>')+(atisOld(A)?'<br><span class="sum">Older than 90 minutes.</span>':''):''});
  const vm=minima('dep');$('vfrMinTxt').innerHTML='<b>'+fm(vm.c)+' ft</b> ceiling, <b>'+fm(vm.v)+' m</b> visibility'+(S.light=='night'?' (night)':'')+', wind up to '+fm(num(PS.maxWind))+' kt. Gusts above '+fm(num(PS.maxGust))+' kt are a hint only.';
- const pm=minima('alt');$('planMin').textContent='Alternate planning minima: '+fm(pm.c)+' ft / '+fm(pm.v)+' m (DH/MDH + 200 ft, visibility + '+(S.iAltT=='3d'?'800':'1000')+' m). Personal add-on: +'+num(PS.ifrAddH)+' ft / +'+num(PS.ifrAddV)+' m.';
+ const pm=minima('alt');$('planMin').textContent='Alternate planning minima: '+fm(pm.c)+' ft / '+fm(pm.v)+' m (DH/MDH + 200 ft, visibility + '+(S.iAltT=='3d'?'800':'1000')+' m)'+(adKeys().length>3?'; the same margins apply to every further alternate':'')+'. Personal add-on: +'+num(PS.ifrAddH)+' ft / +'+num(PS.ifrAddV)+' m.';
  ['W','N','A','B'].forEach(g=>$('chk'+g).innerHTML=ckHtml(g));
- let lW=Math.max(...['dep','dst','alt'].map(k=>wx[k].skip?0:wx[k].lvl));if(ckOpen('W').length)lW=Math.max(lW,1);
+ let lW=Math.max(...adKeys().map(k=>wx[k].skip?0:wx[k].lvl));if(ckOpen('W').length)lW=Math.max(lW,1);
  const RT0=routeCur(),RW0=rwxCur(),SG0=sigHits(RT0,F);lW=Math.max(lW,...rwxHints(RW0,cruiseFt()).map(m=>m[0]),...SG0.map(sigLvl));
- $('bs_name').placeholder=flName();$('rtSrc').textContent=routeSrcTxt(RT0);$('rtBody').innerHTML=routeHtml(RT0,F);mapWire();mapRender(RT0,F);$('rtMapNote').textContent=RT0?'Magenta: route'+(apPt('alt')?', dashed to the alternate':'')+'. '+(RT0.as&&RT0.as.length?'Dotted red and blue: the airspace the VFR route goes around. ':'')+(sigHits(RT0,F).length?'Orange: SIGMETs on the route. ':'')+(proxyUrl()?'Airspace, aerodromes, navaids and obstacles: openAIP (check against the official chart). ':'Enter the data proxy under Settings → Live data to show airspace on the map. ')+'Map © OpenStreetMap contributors'+(proxyUrl()?', airspace © openAIP':'')+'.':'';$('rtLab').textContent=S.rules=='IFR'?'IFR route (item 15)':'VFR route (item 15)';$('fpl_route').placeholder=(RT0&&!RT0.pending?routeItem15():'')||'Found automatically · type a route to override';swcRender();prsRender();$('rwx').innerHTML=rwxHtml(RW0,RT0,F);$('sig').innerHTML=sigHtml(RT0,F);$('rwxSrc').textContent=RW0?'':(RTW.busy?'Loading…':'');
+ $('bs_name').placeholder=flName();$('rtSrc').textContent=routeSrcTxt(RT0);$('rtBody').innerHTML=routeHtml(RT0,F);mapWire();mapRender(RT0,F);$('rtMapNote').textContent=RT0?'Magenta: route'+(mapAlts().length?', dashed to the alternate'+(mapAlts().length>1?'s':''):'')+'. '+(RT0.as&&RT0.as.length?'Dotted red and blue: the airspace the VFR route goes around. ':'')+(sigHits(RT0,F).length?'Orange: SIGMETs on the route. ':'')+(proxyUrl()?'Airspace, aerodromes, navaids and obstacles: openAIP (check against the official chart). ':'Enter the data proxy under Settings → Live data to show airspace on the map. ')+'Map © OpenStreetMap contributors'+(proxyUrl()?', airspace © openAIP':'')+'.':'';$('rtLab').textContent=S.rules=='IFR'?'IFR route (item 15)':'VFR route (item 15)';$('fpl_route').placeholder=(RT0&&!RT0.pending?routeItem15():'')||'Found automatically · type a route to override';swcRender();prsRender();$('rwx').innerHTML=rwxHtml(RW0,RT0,F);$('sig').innerHTML=sigHtml(RT0,F);$('rwxSrc').textContent=RW0?'':(RTW.busy?'Loading…':'');
  // NOTAMs
- const nsAll=splitN(S.notams),nc=nCtx(F);nsAll.forEach(n=>{n.cat=catN(n,S.dep,S.dst,S.alt);n.why=nWhy(n,Object.assign({cat:n.cat},nc));n.later=!n.why&&nLater(n,nc)});const ns=nsAll.filter(n=>n.why!=nPerTxt(S.n_per)),nOff=nsAll.length-ns.length;
+ const nsAll=splitN(S.notams),nc=nCtx(F);nsAll.forEach(n=>{n.cat=catN(n,S.dep,S.dst,S.alt,S);n.why=nWhy(n,Object.assign({cat:n.cat},nc));n.later=!n.why&&nLater(n,nc)});const ns=nsAll.filter(n=>n.why!=nPerTxt(S.n_per)),nOff=nsAll.length-ns.length;
  const vis=ns.filter(n=>!S.nhide[n.id]&&!n.why),hid=ns.filter(n=>S.nhide[n.id]),out=ns.filter(n=>!S.nhide[n.id]&&n.why),rel=vis.length;
  const card=(n,h)=>'<div class="notam"><div class="nh"><span>'+esc(n.id)+'</span>'+(n.ad?'<span class="tag">'+esc(n.ad)+'</span>':'')+(n.b?'<span class="sum nu">'+esc(nTime(n.b))+' to '+esc(nTime(n.c))+'</span>':'')+(n.later?'<span class="tag">after the flight</span>':'')+'</div><pre>'+hl(n.txt)+'</pre>'+(n.why&&!h?'<p class="why">Set aside: '+esc(n.why)+'</p>':'<div class="nb"><button data-n="'+esc(n.id)+'" data-v="'+(h?'':'h')+'">'+(h?'Show again':'Hide')+'</button></div>')+'</div>';
  $('nSrc').textContent=nSrcTxt();
@@ -2306,6 +2340,7 @@ function render(){{const c=(S.ops||'NCO')=='CAT';$('pclsW').hidden=!c;$('opsNote
  $('aloft').innerHTML=aloftHtml(S.aloft);$('alSrc').textContent='';
  [['f_dist','fDistSrc','dep','dst',fDist()],['f_altd','fAltdSrc','dst','alt',fAltd()]].forEach(([f,id,x,y,v])=>{const d=distAuto(x,y),el=$(f),fix=f=='f_dist'&&d!=null,man=!fix&&!!S[f+'_man'];if(f=='f_dist'){el.readOnly=fix;el.title=fix?'From the route at the top of the page':''}if(fix||document.activeElement!==el)el.value=v||(f=='f_altd'&&!S.alt?'':v);
   $(id).innerHTML=f=='f_altd'&&!S.alt?'No alternate entered':d==null?'Aerodrome position unknown: enter the distance':man?'Your value · great circle '+fm(d)+' NM <button type="button" class="lnk" data-dauto="'+f+'">use it</button>':(f=='f_dist'&&RT0&&!RT0.direct?RLAB[RT0.mode]+', '+(RT0.pts.length-1)+' legs':'Great circle '+String(S[x]).toUpperCase()+'–'+String(S[y]).toUpperCase())+', rounded up · overwrite to use your own value'});
+ if(S.al2){const b=fAl2d();$('fAltdSrc').insertAdjacentHTML('beforeend','<br>Second alternate '+esc(S.al2.toUpperCase())+': '+(b?fm(b)+' NM · '+(F.altK=='al2'?'farther, so it sets the alternate fuel':'nearer, so '+esc(S.alt.toUpperCase())+' sets the alternate fuel'):'position unknown'))}
  {const WA=windAuto(),fw=$('f_wind');if(document.activeElement!==fw)fw.value=fWind();$('fWindSrc').innerHTML=!WA?'No model forecast for this flight yet':S.f_wind_man?'Your value · forecast '+(WA.comp<0?'':'+')+Math.round(WA.comp)+' kt <button type="button" class="lnk" data-dauto="f_wind">use it</button>':'Forecast ('+esc(WA.models.join(', '))+') · overwrite to use your own value'}
  const lN=ckOpen('N').length?1:0;
  // Performance
@@ -2328,7 +2363,7 @@ function render(){{const c=(S.ops||'NCO')=='CAT';$('pclsW').hidden=!c;$('opsNote
  $('envNote').textContent=B.ms.join(' · ')||'Takeoff and landing within limits. Filled dot: takeoff, open dot: landing.';
  drawEnv();
  const lA=Math.max(B.lvl,ckOpen('A').length?1:0,aidLvl(acReg(),F.tripMin));$('aidBox').innerHTML=aidHtml(acReg(),F.tripMin);
- const T=[['W','Weather','#weather',lW,['dep','dst','alt'].filter(k=>!wx[k].skip&&wx[k].ic).map(k=>wx[k].ic+' '+(wx[k].met?wx[k].cat:'–')).join(' · ')],
+ const T=[['W','Weather','#weather',lW,adKeys().filter(k=>!wx[k].skip&&wx[k].ic).map(k=>wx[k].ic+' '+(wx[k].met?wx[k].cat:'–')).join(' · ')],
   ['N','NOTAMs','#notams',lN,ns.length?rel+' to brief'+(hid.length?', '+hid.length+' hidden':''):'none loaded'],
   ['P','Performance','#performance',lP,'TO '+fm(pd.req)+'/'+fm(pd.av)+' · LDG '+fm(pa.req)+'/'+fm(pa.av)+' m'],
   ['F','Fuel','#fuel',F.lvl,F.fob>=F.req?'+'+fm(F.fob-F.req)+' L above minimum':fm(F.req-F.fob)+' L short'],
@@ -2373,17 +2408,19 @@ function fplText(F){
  return '(FPL-'+fplId()+'-'+(S.rules=='IFR'?'I':'V')+'G\n-'+fplType()+'/L-'+(fplEq()||'…/…')+
   '\n-'+ic(S.dep)+(d?p2(d.getUTCHours())+p2(d.getUTCMinutes()):'')+
   '\n-'+spd+lvl+' '+fplRoute()+
-  '\n-'+ic(S.dst)+hhmm4(F.tripMin)+(S.alt?' '+ic(S.alt):'')+
-  '\n-'+(!isPoh()&&S.o_i18a?S.o_i18a+' ':'')+'DOF/'+dof+(fplType()=='ZZZZ'?' TYP/'+(S.o_type||''):'')+[['dep','DEP'],['dst','DEST'],['alt','ALTN']].map(([k,t])=>S[k]&&ic(S[k])=='ZZZZ'?' '+t+'/'+fplPlace(S[k]):'').join('')+(!isPoh()&&S.o_i18b?' '+S.o_i18b:'')+
+  '\n-'+ic(S.dst)+hhmm4(F.tripMin)+[S.alt,S.al2].filter(Boolean).map(x=>' '+ic(x)).join('')+
+  '\n-'+(!isPoh()&&S.o_i18a?S.o_i18a+' ':'')+'DOF/'+dof+(fplType()=='ZZZZ'?' TYP/'+(S.o_type||''):'')+[['dep','DEP'],['dst','DEST']].map(([k,t])=>S[k]&&ic(S[k])=='ZZZZ'?' '+t+'/'+fplPlace(S[k]):'').join('')+(z=>z.length?' ALTN/'+z.map(fplPlace).join(' '):'')([S.alt,S.al2].filter(x=>x&&ic(x)=='ZZZZ'))+[['era','RALT'],['toa','TALT']].map(([k,t])=>S[k]?' '+t+'/'+(ic(S[k])=='ZZZZ'?fplPlace(S[k]):ic(S[k])):'').join('')+(!isPoh()&&S.o_i18b?' '+S.o_i18b:'')+
   '\n-E/'+hhmm4(F.end)+' P/'+String(Math.max(1,Math.round(num(S.pob)||1))).padStart(3,'0')+(!isPoh()&&S.o_i19?' '+S.o_i19:'')+')';
 }
 function acoaGen(F,NI){
  const U=x=>(x||'').toUpperCase(),dep=U(S.dep)||'the departure aerodrome',dst=U(S.dst)||'the destination',alt=U(S.alt),L=[];
- const mn=minima('dst');
+ const mn=minima('dst'),far=(d,t)=>d?' ('+fm(d)+' NM, '+hm(d/Math.max(30,F.tas)*60)+' h)':'';
+ if(S.toa)L.push('After takeoff: if a return to '+dep+' is not possible (weather below minima, runway closed), divert to '+U(S.toa)+far(distAuto('dep','toa'))+'.');
  L.push(S.rules=='VFR'
   ?'En route: if ceiling or visibility drop below '+fm(mn.c)+' ft / '+fm(mn.v)+' m or VMC cannot be maintained, turn back to '+dep+' or land at the nearest suitable aerodrome.'
   :'En route: on loss of communication or navigation, or if icing or convection cannot be avoided, return to '+dep+' or divert to the nearest suitable aerodrome.');
- if(alt)L.push('At '+dst+': if a landing is not possible (weather below '+(S.rules=='IFR'?'approach minima':'minima')+', runway closed, crosswind beyond limits), divert to '+alt+(fAltd()?' ('+fm(fAltd())+' NM, '+hm(F.altMin)+' h)':'')+'.');
+ if(S.era)L.push('En-route alternate: '+U(S.era)+'.');
+ const al1=alt||U(S.al2);if(al1)L.push('At '+dst+': if a landing is not possible (weather below '+(S.rules=='IFR'?'approach minima':'minima')+', runway closed, crosswind beyond limits), divert to '+al1+far(alt?fAltd():fAl2d())+'.'+(alt&&S.al2?' If '+alt+' is not available either: '+U(S.al2)+far(fAl2d())+'.':''));
  else L.push('At '+dst+': no alternate planned; if a landing is not possible, return to '+dep+' or the nearest suitable aerodrome.');
  const dv=(F.alt||0)+(F.res||0);if(F.burn)L.push('Fuel: start the diversion at the latest with '+fm(Math.ceil(dv))+' L remaining (alternate plus '+F.resM+' min final reserve). Planned at '+dst+': '+fm(F.land,0)+' L.');
  if(!NI.night&&NI.txt&&/twilight/.test(NI.txt))L.push('Daylight: '+NI.txt.replace(/^Day flight \(auto\) · /,'')+'. Land before then or plan the flight as night VFR.');
@@ -2420,9 +2457,9 @@ const FPLST={none:'No flight plan',todo:'To be filed',filed:'Filed and acknowled
 const LTI={pic:'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.6"/><path d="M7.2 8a4.8 4.8 0 0 1 9.6 0M7.2 8v1.6M16.8 8v1.6c0 1.6-1.3 2.6-3.2 2.6"/><path d="M4.5 21c.6-4 3.6-6.2 7.5-6.2s6.9 2.2 7.5 6.2"/></svg>',
  fpl:'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M8.5 12.5h7M8.5 16.5h4.5"/></svg>',
  acoa:'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 21V12a5 5 0 0 1 5-5h6M15 3.5 18.5 7 15 10.5M7 12V3"/></svg>'};
-function openItems(L){const {wx,pd,pa,F,B,PC}=L,AD={dep:'Departure',dst:'Destination',alt:'Alternate'},up=a=>a.filter(m=>m[0]>=1);
+function openItems(L){const {wx,pd,pa,F,B,PC}=L,AD=ADN,up=a=>a.filter(m=>m[0]>=1);
  const g=[['1','Pilot, flight plan, plan B',up(PC.ms)],
-  ['W','Weather',[].concat(...['dep','dst','alt'].map(k=>{const R=wx[k];return R.skip?[]:up(R.msgs||[]).map(m=>[m[0],AD[k]+(R.ic?' '+R.ic:'')+': '+m[1]])}),rwxHints(rwxCur(),cruiseFt()).filter(m=>m[0]>=1).map(m=>[m[0],'Route: '+m[1]]),sigHits(routeCur(),F).map(x=>[sigLvl(x),sigTxt(x)]),ckOpen('W').map(x=>[1,'Open: '+x]))],
+  ['W','Weather',[].concat(...adKeys().map(k=>{const R=wx[k];return R.skip?[]:up(R.msgs||[]).map(m=>[m[0],AD[k]+(R.ic?' '+R.ic:'')+': '+m[1]])}),rwxHints(rwxCur(),cruiseFt()).filter(m=>m[0]>=1).map(m=>[m[0],'Route: '+m[1]]),sigHits(routeCur(),F).map(x=>[sigLvl(x),sigTxt(x)]),ckOpen('W').map(x=>[1,'Open: '+x]))],
   ['N','NOTAMs',ckOpen('N').map(x=>[1,'Open: '+x])],
   ['P','Performance',[].concat(...[pd,pa].map(p=>up(p.ms||[]).map(m=>[m[0],(p.to?'Takeoff ':'Landing ')+(p.to?S.dep:S.dst).toUpperCase()+': '+m[1]])))],
   ['F','Fuel',up(F.ms||[])],
@@ -2437,7 +2474,7 @@ function sheet(L){
   ['Aircraft',esc(acReg()||A.name)+' · '+esc(fplType())+' · '+esc(A.type)],
   ['Pilot in command',esc(picName()||'–')],['Persons on board',fm(num(S.pob)||0)],
   ['Flight rules',S.rules+' · '+(S.light=='night'?'night':'day')],
-  ['Departure',apName('dep')],['Destination',apName('dst')],['Alternate',apName('alt')],
+  ['Departure',apName('dep')],['Destination',apName('dst')],['Alternate',apName('alt')],...XALT.filter(([k])=>S[k]).map(([k,l])=>[l,apName(k)]),
   ['ETD',utz(d)+' ('+lcl(d)+')'],['ETA',utz(e)+' ('+lcl(e)+')'],['EET',hm(F.tripMin)+' h · '+fm(fDist())+' NM'],['Route',(()=>{const R=routeCur();return R?R.pts.map(p=>p.n).join(' – ')+' ('+(R.user?'your route':R.direct&&R.mode=='direct'?'direct':R.direct?'direct line':RLAB[R.mode])+')':'–'})()],
   ['Level, TAS',esc(itemLvl())+' · '+fm(F.tas)+' kt'],['Endurance',hm(F.end)+' h · '+fm(F.fob)+' L'],
   ['Mass at takeoff',fm(B.T.m)+' kg'],['ATS flight plan',FPLST[S.fpl_st]||'–'],['Day / night',esc(L.NI.txt||'–')]
@@ -2447,7 +2484,7 @@ function sheet(L){
  h+='<h3><span class="lt l'+PC.lvl+'" title="Pilot in command">'+LTI.pic+'</span>Pilot in command</h3>'+ref('NCO.GEN.105, NCO.OP.130, Part-FCL FCL.060, Part-MED MED.A.020')+li(ckRec('B'));
  // W
  h+='<h3>'+lt(0)+'Meteorological information</h3>'+ref('NCO.OP.135(a)(2), NCO.OP.160, SERA.2010(b), ICAO Annex 2 2.3.2, Annex 6 Part II 2.2.3');
- ['dep','dst','alt'].forEach(k=>{const R=wx[k];if(R.skip)return;h+='<p style="margin:10px 0 2px"><b>'+({dep:'Departure',dst:'Destination',alt:'Alternate'})[k]+' '+esc(R.ic)+'</b> '+(R.met?'<span class="pill c-'+R.cat+'">'+R.cat+'</span> '+catPill(R.ap)+(R.tafAp?' TAF '+catPill(R.tafAp):'')+' '+esc(windTxt(R.met))+', '+visTxt(R.met)+', ceiling '+(R.met.ceil==null?'none':fm(R.met.ceil)+' ft')+', QNH '+(R.met.qnh||'–'):'')+'</p><pre>'+esc((S['m_'+k]||'').trim()||'no METAR')+(S['t_'+k]?'\n'+esc(S['t_'+k].trim()):'')+(atisFor(k)?atisFor(k).list.map(x=>'\n'+esc(atisLab(x))+': '+esc(x.txt)).join(''):'')+'</pre>'+li(R.msgs)});
+ adKeys().forEach(k=>{const R=wx[k];if(R.skip)return;h+='<p style="margin:10px 0 2px"><b>'+ADN[k]+' '+esc(R.ic)+'</b> '+(R.met?'<span class="pill c-'+R.cat+'">'+R.cat+'</span> '+catPill(R.ap)+(R.tafAp?' TAF '+catPill(R.tafAp):'')+' '+esc(windTxt(R.met))+', '+visTxt(R.met)+', ceiling '+(R.met.ceil==null?'none':fm(R.met.ceil)+' ft')+', QNH '+(R.met.qnh||'–'):'')+'</p><pre>'+esc((S['m_'+k]||'').trim()||'no METAR')+(S['t_'+k]?'\n'+esc(S['t_'+k].trim()):'')+(atisFor(k)?atisFor(k).list.map(x=>'\n'+esc(atisLab(x))+': '+esc(x.txt)).join(''):'')+'</pre>'+li(R.msgs)});
  h+='<p style="margin:10px 0 2px"><b>En route</b></p>'+(S.aloft&&S.aloft.pts?'<p>Model wind '+S.aloft.lvl+' hPa: '+S.aloft.pts.map(p=>{const id=MODELS.map(m=>m[0]).find(k=>p.m[k]);return esc(p.n)+' '+(id?wTxt(p.m[id])+' ('+modelName(id)+')':'–')}).join('; ')+(windAuto()?'. Wind component in the fuel plan '+(windAuto().comp<0?'':'+')+Math.round(windAuto().comp)+' kt':'')+'.</p>':'')+rwxBrief(true)+(()=>{const H=sigHits(routeCur(),L.F);return S.sig&&S.sig.list&&proxyUrl()?'<p>'+esc(H.length?'SIGMETs touching the route: '+H.map(sigTxt).join('; '):'No SIGMET touches the route during the flight.')+'</p>':''})()+li(ckRec('W'));
  // N
  h+='<h3>'+lt(1)+'NOTAMs, aeronautical information and facilities</h3>'+ref('NCO.OP.135(a)(1), SERA.2010(b), ICAO Annex 2 2.3.2');
@@ -2464,7 +2501,7 @@ function sheet(L){
  // Flight plan
  h+='<h3><span class="lt l'+(PC.need.length&&S.fpl_st!='filed'?1:0)+'" title="ATS flight plan">'+LTI.fpl+'</span>ATS flight plan</h3>'+ref('SERA.4001, SERA.4005, ICAO Doc 4444 Appendix 2')+'<p>'+esc(FPLST[S.fpl_st]||'–')+'. '+esc(PC.need.length?'Required: '+PC.need.join('; ')+'.':'Not required by SERA.4001(b); check national rules and controlled airspace.')+'</p><pre>'+esc(fplText(F))+'</pre><p class="sum">Draft for checking only. File through the official flight plan service.</p>';
  // Plan B
- h+='<h3><span class="lt l'+((S.acoa||'').trim()?0:1)+'" title="Alternative course of action">'+LTI.acoa+'</span>Alternative course of action</h3>'+ref('SERA.2010(b), ICAO Annex 2 2.3.2')+((S.acoa||'').trim()?'<pre>'+esc(S.acoa.trim())+'</pre>':'<p>None planned.</p>')+'<p>Alternate: '+apName('alt')+(F.altMin?' · '+hm(F.altMin)+' h, '+fm(F.alt)+' L from destination':'')+'</p>';
+ h+='<h3><span class="lt l'+((S.acoa||'').trim()?0:1)+'" title="Alternative course of action">'+LTI.acoa+'</span>Alternative course of action</h3>'+ref('SERA.2010(b), ICAO Annex 2 2.3.2')+((S.acoa||'').trim()?'<pre>'+esc(S.acoa.trim())+'</pre>':'<p>None planned.</p>')+'<p>Alternate: '+apName(F.altK)+(F.altMin?' · '+hm(F.altMin)+' h, '+fm(F.alt)+' L from destination':'')+'</p>'+adKeys().slice(2).filter(k=>k!=F.altK&&S[k]).map(k=>'<p>'+ADN[k]+': '+apName(k)+'</p>').join('');
  {const O=openItems(L),n=openCount(O);h+='<h3>Open items'+(n?' ('+n+')':'')+'</h3>'+(n?O.map(g=>'<p class="oig"><span class="lt sm l'+Math.min(2,g.ms[0][0])+'">'+(g.k=='1'?LTI.pic:g.k)+'</span>'+esc(g.l)+'</p>'+li(g.ms)).join(''):'<p>None. All checklist items are done and no section has a caution or warning.</p>')}
  h+='<p class="decl">The pilot in command has become familiar with all available information appropriate to the intended flight, including current weather reports and forecasts, fuel requirements and an alternative course of action (SERA.2010(b), NCO.OP.135). Aircraft, mass and balance and performance have been checked against the flight manual.</p>';
  const pn=picName(),sg=sigFor(pn);h+='<div class="sign"><div><span class="v">'+esc(pn)+'</span><span class="l">Pilot in command</span></div><div><span class="v">'+(sg?'<img src="'+sg+'" alt="Signature of '+esc(pn)+'">':'')+'</span><span class="l">Signature</span></div><div><span class="v">'+genTime(new Date())+'</span><span class="l">Date, time (UTC) of this briefing</span></div></div>';
@@ -2475,10 +2512,10 @@ function sheetText(){
  out.push('PRE-FLIGHT BRIEFING '+(S.dep||'').toUpperCase()+' – '+(S.dst||'').toUpperCase()+' · VERDICT: '+VD[all]);
  out.push('EASA Part-NCO · SERA · ICAO Annex 2 / Annex 6 Part II · all times UTC');
  out.push('Aircraft '+acReg()+' ('+fplType()+') · PIC '+(picName()||'–')+' · POB '+(num(S.pob)||0)+' · '+S.rules+' '+(S.light=='night'?'night':'day'));
- out.push('ETD '+utz(d)+' · ETA '+utz(e)+' · EET '+hm(F.tripMin)+' · ALTN '+(S.alt||'–')+' · Level '+itemLvl()+' · TAS '+fm(F.tas)+' kt · Endurance '+hm(F.end));
+ out.push('ETD '+utz(d)+' · ETA '+utz(e)+' · EET '+hm(F.tripMin)+' · ALTN '+([S.alt,S.al2].filter(Boolean).join(' ')||'–')+(S.toa?' · Takeoff ALTN '+S.toa:'')+(S.era?' · En-route ALTN '+S.era:'')+' · Level '+itemLvl()+' · TAS '+fm(F.tas)+' kt · Endurance '+hm(F.end));
  out.push('','PILOT IN COMMAND');ckRec('B').forEach(x=>out.push('  '+x[1]));
  T.forEach(t=>out.push(t[0]+' '+t[1]+': '+LV[t[3]]+' – '+t[4]));
- out.push('','WEATHER');['dep','dst','alt'].forEach(k=>{const R=wx[k];if(R.skip)return;out.push(R.ic+(R.met?' ['+R.cat+(R.ap?', '+R.ap.c:'')+(R.tafAp?', TAF '+R.tafAp.c:'')+']':'')+': '+(S['m_'+k]||'no METAR').trim());if(S['t_'+k])out.push('  '+S['t_'+k].trim());const A=atisFor(k);if(A)A.list.forEach(x=>out.push('  '+atisLab(x)+': '+x.txt));R.msgs.forEach(m=>out.push('  ['+LV[m[0]]+'] '+m[1]))});if(S.aloft&&S.aloft.pts)out.push('Model wind '+S.aloft.lvl+' hPa: '+S.aloft.pts.map(p=>{const id=MODELS.map(m=>m[0]).find(k=>p.m[k]);return p.n+' '+(id?wTxt(p.m[id]):'–')}).join('; '));rwxBrief(false).forEach(x=>out.push(x));sigHits(routeCur(),fuel()).forEach(x=>out.push(sigTxt(x)));ckRec('W').forEach(x=>out.push('  '+x[1]));
+ out.push('','WEATHER');adKeys().forEach(k=>{const R=wx[k];if(R.skip)return;out.push(R.ic+(R.met?' ['+R.cat+(R.ap?', '+R.ap.c:'')+(R.tafAp?', TAF '+R.tafAp.c:'')+']':'')+': '+(S['m_'+k]||'no METAR').trim());if(S['t_'+k])out.push('  '+S['t_'+k].trim());const A=atisFor(k);if(A)A.list.forEach(x=>out.push('  '+atisLab(x)+': '+x.txt));R.msgs.forEach(m=>out.push('  ['+LV[m[0]]+'] '+m[1]))});if(S.aloft&&S.aloft.pts)out.push('Model wind '+S.aloft.lvl+' hPa: '+S.aloft.pts.map(p=>{const id=MODELS.map(m=>m[0]).find(k=>p.m[k]);return p.n+' '+(id?wTxt(p.m[id]):'–')}).join('; '));rwxBrief(false).forEach(x=>out.push(x));sigHits(routeCur(),fuel()).forEach(x=>out.push(sigTxt(x)));ckRec('W').forEach(x=>out.push('  '+x[1]));
  out.push('','NOTAMS');if(LAST.vis.length)nGroups(LAST.vis,S).forEach(g=>{out.push(g.l+(g.ic?' '+g.ic:'')+(g.ns.length?'':': none'));g.subs.forEach(u=>{out.push(' '+u.l+':');u.ns.forEach(n=>out.push('  '+n.id+' '+n.ad+(n.later?' (after the flight)':'')+': '+n.e.replace(/\s+/g,' ')))})});if(LAST.out.length)out.push('(set aside, outside the route corridor or not for '+S.rules+': '+LAST.out.map(n=>n.id).join(', ')+')');if(LAST.hid.length)out.push('(hidden as not relevant: '+LAST.hid.map(n=>n.id).join(', ')+')');ckRec('N').forEach(x=>out.push('  '+x[1]));
  if((S.enr||'').trim())out.push('Route notes: '+S.enr.trim());
  out.push('','PERFORMANCE');[pd,pa].forEach(p=>out.push((p.to?'Takeoff ':'Landing ')+(p.to?S.dep:S.dst)+' rwy '+(p.to?S.p_dep_rwy:S.p_dst_rwy)+': PA '+fm(p.pa)+' ft, DA '+fm(p.da)+' ft, '+fm(p.mass)+' kg, required '+fm(p.req)+' m of '+fm(p.av)+' m ('+fm(p.use)+' %)'));
@@ -2567,7 +2604,8 @@ document.addEventListener('input',e=>{
  if(el.dataset.c){const c=el.dataset.c;CONN[c]=el.value.trim();saveC();render();return}
  if(el.dataset.ck)S.chk[el.dataset.ck]=el.checked;
  else if(el.dataset.s){PS[el.dataset.s]=el.value;saveS();render();return}
- else if(el.dataset.k){const k=el.dataset.k;if(k=='f_altd'||k=='f_wind')S[k+'_man']=true;if(k=='dep'||k=='dst')S.f_altd_man=S.f_wind_man=false;if(k=='alt')S.f_altd_man=false;if(k=='etd')S.p_dep_man=S.p_dst_man=false;if(k=='acoa')S.acoa_auto=false;if(el.type=='radio'&&!el.checked)return;S[k]=['dep','dst','alt'].includes(k)?el.value.toUpperCase().trim().slice(0,10):el.value;
+ else if(el.dataset.k){const k=el.dataset.k;if(k=='f_altd'||k=='f_wind')S[k+'_man']=true;if(k=='dep'||k=='dst')S.f_altd_man=S.f_wind_man=false;if(k=='alt')S.f_altd_man=false;if(k=='etd')S.p_dep_man=S.p_dst_man=false;if(k=='acoa')S.acoa_auto=false;if(el.type=='radio'&&!el.checked)return;S[k]=['dep','dst','alt',...XK].includes(k)?el.value.toUpperCase().trim().slice(0,10):el.value;
+  if(k=='rules'){altRules();sync()}
   if(k=='dep'||k=='dst'){if(apOf(k)){newAirport(k);sync()}}
   else if(k=='m_dep'||k=='m_dst'){const kk=k.slice(2);if(!S['p_'+kk+'_man']){autoRwy(kk);sync()}}
   else if(k=='p_dep_rwy'||k=='p_dst_rwy'){const kk=k.slice(2,5),e2=rwyEnds(apOf(kk)).find(x=>x.id==el.value);S['p_'+kk+'_man']=true;if(e2){setEnd(kk,e2);sync()}}}
@@ -2695,7 +2733,7 @@ twoStep($('a_del'),'Delete account',accRun('pwMsg',async()=>{if(!$('a_pw0').valu
 /* Test hook for tests.html: read access to state and the calculation functions */
 window.__wnpfa={get S(){return S},set S(v){S=v},get PS(){return PS},set PS(v){PS=v},get AP(){return AP},
  DEF,SDEF,DELPA,CH,CR,chartFull,esc,num,fm,hm,hmz,fold,isPIC,isCOP,irValid,paHpa,hpaFt,yBefore,daysTo,ymd,tafTime,nTime,visTxt,windTxt,expTxt,lgTime,lgSorted,regStats,impDateFmt,impDurFmt,impYes,fplId,fplType,etdD,etaD,parseMetar,parseTaf,catOf,apCat,evalWx,minima,fuel,wb,inPoly,perf,sunEl,nightInfo,
- fplText,fplNeed,pilotCheck,acoaGen,splitN,catN,nGroups,firAuto,firList,qPos,nearAds,nWhy,nEnd,segNM,applyWx,applyNotams,loadNotams,loadWx,lvlFor,brg,aloftUrl,aloftParse,aloftWind,loadAloft,get CONN(){return CONN},set CONN(v){CONN=v},viewBrief,brfSnap,safeHtml,rwyFollow,rwyBestNow,prsList,prsPick,prsRender,sigLocked,drawSig,VERSION,BUILD,verTxt,rwyFix,rwyDb,newAirport,nWarn,nRules,nSub,nCtx,get ACCT(){return ACCT},set ACCT(v){ACCT=v;saveA()},get GATEOFF(){return GATEOFF},set GATEOFF(v){GATEOFF=v},route,locked,accHost,withProxy,loginProxy,picName,profName,sigFor,genTime,sheetText,renderProf,get FLIGHTS(){return FLIGHTS},get LOG(){return LOG},set LOG(v){LOG=normLog(v)},pMin,blockMin,utcAt,nightCalc,lgTotals,recency,reval,expState,lgCsv,normLog,ftl,fiReval,typeReval,recMatch,afIndex,afGet,afSearch,afVisits,lgPeriod,lgFilter,lgAgg,lgGroup,lgTotalsData,lapl,limitsData,regRead,regSave,regDelete,regFill,regFromLog,lgRegFill,get LGF(){return LGF},set LGF(v){LGF=v},get LGTAB(){return LGTAB},csvRows,impParse,impReg,impSim,adIcao,afReplace,afVisitedHtml,lgAuto,t4,routeCountries,isFI,isFE,lgFnNorm,fnLabel,lgTimeErr,lgSwap,hhmmOk,fmtT,lgRegInfo,lgRegFill,lgAdCheck,lgVisited,regK,phSet,phEval,phAdd,phRender,ph:()=>PH,aidfDates,acOpts,routeMap,mapView,mapViewOf,mapViewZ,mapZoomAt,mapPan,mapKey,mapRender,MAPV,thinLL,asTxt,rMode,routeKey,routeCur,apPt,parseRoute,userRoute,navIndex,rtCoord,rtDest,userRouteTxt,routeLegs,AC,fplEq,acReg,POHS,isPoh,aidMsgs,aidFor,aidSet,aidReset,aidHtml,aidAuto,aidLvl,lgIfrFill,lgTypeLock,lgNightMin,lgCheck,lgCheckHtml,mfrOnly,normLog,atisParse,atisFor,atisLab,loadAtis,routeItem15,fplCoord,fplRoute,hull,thin,grow,cuts,pIn,asAvoid,asFt,vfrPath,findRoute,regionModel,rSamples,rwxUrl,rwxParse,rwxKey,rwxCur,rAt,rwxWind,rwxHints,rwxSvg,rwxHtml,cbEst,terrAt,sigHits,sigTxt,sigLvl,ptInPoly,metTime,windFor,routeSrcTxt,fWind,gcNM,distAuto,fDist,fAltd,wxKey,windAuto,aloftKey,autoRun,AUTO,get WMODELS(){return WMODELS},lgClose,lgSync,lgStep,pilotNames,pilotSug,sugShow,lgCopyLast,apGet,apFromAf,acFind,fplPlace,get LGSHOW(){return LGSHOW},set LGSHOW(v){LGSHOW=v},lgChartData,lgFnData,lgFnHtml,drawLgChart,niceStep,get LGCH(){return LGCH},set LGCH(v){LGCH=v},ckAuto,convCheck,mapWxLayer,wmsBox,swcUrl,rvSet:v=>{RVM=v},ckDone,picIsMe,notify,notifyClose,isLP,lpLevel,lpList,lpDate,lgMatch,lgFltHtml,lgShow,regMatch,get LGS(){return LGS},set LGS(v){LGS=v},RGQ,regTableHtml,lgTableHtml,lgStatHtml,openItems,openCount,brfTitle,printBrf,printDone,ckList,ckOpen,get LAST(){return LAST},lgIcaoFix,afSearch,impDate,impClock,impDur,impRow,impBuild,impApply,lgKey,lgBackup,lgRestore,impLoad,get IMP(){return IMP},legalF,safeF,SURFF,psFix,psfShow,selfApply,lvParse,lvTxt,cruiseFt,cruiseLow,itemLvl,gustX,selfPic,covData,covLic,lgPrintHtml,lgCoverHtml,lgCovShow,lgOpen,lgRead,lgSave,lgDelete,renderLog,pilotCheck,clearSync(){clearTimeout(SYNC.timer);SYNC.dirty={}},deriveKey,encConn,decConn,signIn,pull,flushSync,markLocal,signOut,syncPick,pend,saveFlightAs,openFlight,deleteFlight,changePw,deleteAccount,renderAcc,rwyEnds,autoRwy,bestRwy,clean,acFind,render,sheetText};
+ XALT,altRules,adKeys,adLegs,adLine,fAl2d,fAltMax,fplText,fplNeed,pilotCheck,acoaGen,splitN,catN,nGroups,firAuto,firList,qPos,nearAds,nWhy,nEnd,segNM,applyWx,applyNotams,loadNotams,loadWx,lvlFor,brg,aloftUrl,aloftParse,aloftWind,loadAloft,get CONN(){return CONN},set CONN(v){CONN=v},viewBrief,brfSnap,safeHtml,rwyFollow,rwyBestNow,prsList,prsPick,prsRender,sigLocked,drawSig,VERSION,BUILD,verTxt,rwyFix,rwyDb,newAirport,nWarn,nRules,nSub,nCtx,get ACCT(){return ACCT},set ACCT(v){ACCT=v;saveA()},get GATEOFF(){return GATEOFF},set GATEOFF(v){GATEOFF=v},route,locked,accHost,withProxy,loginProxy,picName,profName,sigFor,genTime,sheetText,renderProf,get FLIGHTS(){return FLIGHTS},get LOG(){return LOG},set LOG(v){LOG=normLog(v)},pMin,blockMin,utcAt,nightCalc,lgTotals,recency,reval,expState,lgCsv,normLog,ftl,fiReval,typeReval,recMatch,afIndex,afGet,afSearch,afVisits,lgPeriod,lgFilter,lgAgg,lgGroup,lgTotalsData,lapl,limitsData,regRead,regSave,regDelete,regFill,regFromLog,lgRegFill,get LGF(){return LGF},set LGF(v){LGF=v},get LGTAB(){return LGTAB},csvRows,impParse,impReg,impSim,adIcao,afReplace,afVisitedHtml,lgAuto,t4,routeCountries,isFI,isFE,lgFnNorm,fnLabel,lgTimeErr,lgSwap,hhmmOk,fmtT,lgRegInfo,lgRegFill,lgAdCheck,lgVisited,regK,phSet,phEval,phAdd,phRender,ph:()=>PH,aidfDates,acOpts,routeMap,mapView,mapViewOf,mapViewZ,mapZoomAt,mapPan,mapKey,mapRender,MAPV,thinLL,asTxt,rMode,routeKey,routeCur,apPt,parseRoute,userRoute,navIndex,rtCoord,rtDest,userRouteTxt,routeLegs,AC,fplEq,acReg,POHS,isPoh,aidMsgs,aidFor,aidSet,aidReset,aidHtml,aidAuto,aidLvl,lgIfrFill,lgTypeLock,lgNightMin,lgCheck,lgCheckHtml,mfrOnly,normLog,atisParse,atisFor,atisLab,loadAtis,routeItem15,fplCoord,fplRoute,hull,thin,grow,cuts,pIn,asAvoid,asFt,vfrPath,findRoute,regionModel,rSamples,rwxUrl,rwxParse,rwxKey,rwxCur,rAt,rwxWind,rwxHints,rwxSvg,rwxHtml,cbEst,terrAt,sigHits,sigTxt,sigLvl,ptInPoly,metTime,windFor,routeSrcTxt,fWind,gcNM,distAuto,fDist,fAltd,wxKey,windAuto,aloftKey,autoRun,AUTO,get WMODELS(){return WMODELS},lgClose,lgSync,lgStep,pilotNames,pilotSug,sugShow,lgCopyLast,apGet,apFromAf,acFind,fplPlace,get LGSHOW(){return LGSHOW},set LGSHOW(v){LGSHOW=v},lgChartData,lgFnData,lgFnHtml,drawLgChart,niceStep,get LGCH(){return LGCH},set LGCH(v){LGCH=v},ckAuto,convCheck,mapWxLayer,wmsBox,swcUrl,rvSet:v=>{RVM=v},ckDone,picIsMe,notify,notifyClose,isLP,lpLevel,lpList,lpDate,lgMatch,lgFltHtml,lgShow,regMatch,get LGS(){return LGS},set LGS(v){LGS=v},RGQ,regTableHtml,lgTableHtml,lgStatHtml,openItems,openCount,brfTitle,printBrf,printDone,ckList,ckOpen,get LAST(){return LAST},lgIcaoFix,afSearch,impDate,impClock,impDur,impRow,impBuild,impApply,lgKey,lgBackup,lgRestore,impLoad,get IMP(){return IMP},legalF,safeF,SURFF,psFix,psfShow,selfApply,lvParse,lvTxt,cruiseFt,cruiseLow,itemLvl,gustX,selfPic,covData,covLic,lgPrintHtml,lgCoverHtml,lgCovShow,lgOpen,lgRead,lgSave,lgDelete,renderLog,pilotCheck,clearSync(){clearTimeout(SYNC.timer);SYNC.dirty={}},deriveKey,encConn,decConn,signIn,pull,flushSync,markLocal,signOut,syncPick,pend,saveFlightAs,openFlight,deleteFlight,changePw,deleteAccount,renderAcc,rwyEnds,autoRwy,bestRwy,clean,acFind,render,sheetText};
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
 }
 </script>

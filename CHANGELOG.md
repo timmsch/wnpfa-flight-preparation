@@ -5,6 +5,12 @@ MAJOR for changes that need action from the user (for example saved data that mu
 Versions before 1.0.0 are pre-releases; 1.0.0 follows once NOTAMs load from a live source.
 The newest version stands first and matches `VERSION` in `index.html`.
 
+## 0.21.0 – 2026-12-23
+
+- Further alternates: takeoff alternate, en-route alternate and a second destination alternate can be added with the + button under the airports. Each gets its METAR and TAF, its own time window and minima, NOTAMs, a mark on the map and a place in the briefing, the plan B and the flight plan draft (item 16, RALT/ and TALT/).
+- Alternate: required for IFR (missing = red, NCO.OP.140). On VFR the field is gone; add it with the + button if you want one.
+- Fuel: with two destination alternates the farther one sets the alternate fuel.
+
 ## 0.20.1 – 2026-12-23 · stable
 
 - Sign-in: the server field is gone from the form; the app always signs in at its own server.

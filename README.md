@@ -16,6 +16,8 @@ Everything lives in `index.html`: open it in a browser, no build step.
   They also go into Open items. Loaded with the briefing, cached 10 minutes by the proxy.
 - D-ATIS where the airport publishes one: read directly from the free FAA D-ATIS mirror atis.info
   (US airports only, separate arrival and departure ATIS kept). Airports without D-ATIS show nothing.
+- Further alternates on demand (takeoff, en route, second destination alternate) with weather, NOTAMs,
+  map, briefing and flight plan; the farther destination alternate sets the alternate fuel
 - NOTAMs loaded by themselves for departure, destination, alternate and the en-route FIRs from the
   FAA NOTAM Management Service (NMS) through the data proxy, which holds the access for every account. The proxy keeps its own copy of the NOTAMs of the world (international ones, plus obstacles, drone areas and airspace the FAA files as military, one full load a day, changes every 5 minutes, as the FAA requires); the age of the data is shown. NOTAMs from the FAA test system are marked as test data in the list and the briefing. Sorted into
   departure, destination, alternate and en route by field A), then by subject from the Q code
