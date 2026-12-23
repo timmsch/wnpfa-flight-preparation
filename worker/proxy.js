@@ -27,7 +27,10 @@
  *   GET|PUT|DELETE /data/flights/<id>   one saved flight {name,flight}
  */
 const AWC = 'https://aviationweather.gov/api/data/';
-const FAA = 'https://external-api.faa.gov/notamapi/v1/notams';
+/* FAA NOTAM Management Service (NMS-API 1.0.18). FAA_ENV = "production" uses the operational system; anything else the FAA test system,
+   whose NOTAMs are marked as test data. Each system has its own client ID and secret. */
+const NMS = { test: 'https://api-staging.cgifederal-aim.com', production: 'https://api-nms.aim.faa.gov' };
+export const nmsEnv = env => /^prod(uction)?$/i.test(String(env.FAA_ENV || '').trim()) ? 'production' : 'test';
 const ID = /^[A-Z0-9]{4}$/;
 const MAX_LOC = 16;
 
@@ -39,35 +42,68 @@ export function ymdhm(sec) {
   const d = new Date(sec * 1000);
   return pad(d.getUTCFullYear() % 100, 2) + pad(d.getUTCMonth() + 1, 2) + pad(d.getUTCDate(), 2) + pad(d.getUTCHours(), 2) + pad(d.getUTCMinutes(), 2);
 }
-/* one FAA NOTAM API item (geoJson) → ICAO text; prefers the API's own ICAO formatting */
+/* one NMS item (GeoJSON) → ICAO text; prefers the FAA's own ICAO formatting. Blank lines go, because the app separates NOTAMs by them */
 const isoY = s => { const t = Date.parse(s); return isNaN(t) ? '' : ymdhm(t / 1000); };
 export function faaToNotam(item) {
   const core = item?.properties?.coreNOTAMData || item?.coreNOTAMData || {};
-  const n = core.notam || {};
+  const n = core.notam || {}, num = String(n.number || '').trim(), ser = String(n.series || '').trim(), yy = String(n.year || '').slice(-2);
   const icao = (core.notamTranslation || []).find(t => t && t.type == 'ICAO' && t.formattedText);
-  const ad = n.icaoLocation || n.location || '';
+  const id = /^[A-Z]\d{4}\/\d{2}$/.test(num) ? num
+    : /^[A-Z]$/.test(ser) && /^\d{4}\/\d{2}$/.test(num) ? ser + num
+    : /^[A-Z]$/.test(ser) && /^\d{1,4}$/.test(num) && yy ? ser + pad(num, 4) + '/' + yy
+    : num || String(n.id || '');
+  const loc = String(n.icaoLocation || n.location || '').toUpperCase();
   if (icao) {
-    const txt = String(icao.formattedText).trim();
-    const id = (txt.match(/^[A-Z]\d{4}\/\d{2}/) || [])[0] || n.number || '';
-    return { id, ad: (txt.match(/\bA\)\s*([A-Z0-9]{4})/) || [])[1] || ad, txt };
+    let txt = String(icao.formattedText).replace(/\r/g, '').split('\n').map(x => x.trimEnd()).filter(x => x.trim()).join('\n').trim();
+    const own = (txt.match(/^[A-Z]\d{4}\/\d{2}/) || [])[0];
+    if (!own && id && !txt.startsWith(id)) txt = /^\S+\s+NOTAM[NRC]\b/.test(txt) ? txt.replace(/^\S+/, () => id) : id + ' ' + txt;
+    let ad = (txt.match(/\bA\)\s*([A-Z0-9]{4})\b/) || [])[1];
+    if (!ad && loc.length == 4) { ad = loc; txt = txt.replace(/\bA\)\s*[A-Z0-9]{3}\b/, () => 'A) ' + loc); }
+    return { id: own || id, ad: ad || loc, txt };
   }
-  const id = /^[A-Z]\d{4}\/\d{2}$/.test(n.number || '') ? n.number : (n.series || '') + (n.number || n.id || '');
-  const c = !n.effectiveEnd || /PERM/i.test(n.effectiveEnd) ? 'PERM' : isoY(n.effectiveEnd) + (/EST/i.test(n.effectiveEnd) ? ' EST' : '');
-  const txt = id + ' NOTAM' + (n.type || 'N') + '\nA) ' + ad + ' B) ' + isoY(n.effectiveStart) + ' C) ' + c + '\nE) ' + String(n.text || '').trim();
-  return { id, ad, txt };
+  const est = /^true$/i.test(String(n.estimated)) || /EST/i.test(n.effectiveEnd || '');
+  const c = !n.effectiveEnd || /PERM/i.test(n.effectiveEnd) ? 'PERM' : isoY(n.effectiveEnd) + (est ? ' EST' : '');
+  const q = n.affectedFir && n.selectionCode ? '\nQ) ' + [n.affectedFir, n.selectionCode, n.traffic || '', n.purpose || '', n.scope || '', n.minimumFl || '000', n.maximumFl || '999', n.coordinates ? n.coordinates + (n.radius ? pad(n.radius, 3) : '') : ''].join('/') : '';
+  const txt = id + ' NOTAM' + (n.type || 'N') + q + '\nA) ' + loc + ' B) ' + isoY(n.effectiveStart) + ' C) ' + c + (n.schedule ? '\nD) ' + n.schedule : '')
+    + '\nE) ' + String(n.text || '').replace(/\r/g, '').replace(/\n\s*\n/g, '\n').trim() + (n.lowerLimit ? '\nF) ' + n.lowerLimit : '') + (n.upperLimit ? '\nG) ' + n.upperLimit : '');
+  return { id, ad: loc, txt };
 }
 
+/* NMS sign-in: the bearer token lasts about 30 minutes; it is kept in memory and renewed a minute early */
+const TOK = new Map();
+async function nmsToken(host, id, sec, where, fresh) {
+  const k = host + '|' + id + '|' + sec, t = TOK.get(k);
+  if (!fresh && t && t.until > Date.now()) return t.v;
+  TOK.delete(k);
+  const r = await fetch(host + '/v1/auth/token', { method: 'POST', headers: { authorization: 'Basic ' + btoa(id + ':' + sec), 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' }, body: 'grant_type=client_credentials' });
+  if (r.status == 400 || r.status == 401 || r.status == 403) throw new HttpError(502, 'The FAA NOTAM service refused the sign-in (HTTP ' + r.status + '). Check ' + where + '; the test and the production system have separate credentials.');
+  if (!r.ok) throw new HttpError(502, 'The FAA NOTAM service sign-in failed: HTTP ' + r.status);
+  const j = await r.json().catch(() => ({}));
+  if (!j.access_token) throw new HttpError(502, 'The FAA NOTAM service sign-in gave no token.');
+  if (TOK.size > 50) TOK.clear();
+  TOK.set(k, { v: j.access_token, until: Date.now() + Math.max(0, (+j.expires_in || 0) - 60) * 1000 });
+  return j.access_token;
+}
 export async function fromFaa(locs, env, own) {
-  const id = own ? own.id : env.FAA_CLIENT_ID, sec = own ? own.secret : env.FAA_CLIENT_SECRET, where = own ? 'your FAA client ID and secret in Settings' : 'FAA_CLIENT_ID and FAA_CLIENT_SECRET in the worker';
-  const all = [];
-  for (const l of locs) {
-    const r = await fetch(FAA + '?responseFormat=geoJson&pageSize=1000&icaoLocation=' + l, { headers: { client_id: id, client_secret: sec, accept: 'application/json' } });
-    if (r.status == 401 || r.status == 403) throw new HttpError(502, 'FAA NOTAM API refused the key (HTTP ' + r.status + '). Check ' + where + '.');
-    if (!r.ok) throw new HttpError(502, 'FAA NOTAM API failed for ' + l + ': HTTP ' + r.status);
-    const j = await r.json();
-    (j.items || []).forEach(it => all.push(faaToNotam(it)));
-  }
-  return { source: 'FAA', notams: all };
+  const id = own ? own.id : String(env.FAA_CLIENT_ID).trim(), sec = own ? own.secret : String(env.FAA_CLIENT_SECRET).trim();
+  const where = own ? 'your FAA client ID and secret in Settings' : 'FAA_CLIENT_ID and FAA_CLIENT_SECRET in the worker';
+  const sys = nmsEnv(env), host = NMS[sys];
+  let tok = await nmsToken(host, id, sec, where), renew = null;
+  const ask = l => fetch(host + '/nmsapi/v1/notams?location=' + l, { headers: { authorization: 'Bearer ' + tok, nmsResponseFormat: 'GEOJSON', accept: 'application/json' } });
+  const one = async l => {
+    let r = await ask(l);
+    if (r.status == 401) { tok = await (renew = renew || nmsToken(host, id, sec, where, true)); r = await ask(l); }
+    if (r.status == 401 || r.status == 403) throw new HttpError(502, 'The FAA NOTAM service refused the request (HTTP ' + r.status + '). Check ' + where + '.');
+    if (!r.ok) throw new HttpError(502, 'The FAA NOTAM service failed for ' + l + ': HTTP ' + r.status);
+    const j = await r.json().catch(() => null), g = j && j.data && j.data.geojson;
+    /* an answer without a NOTAM list is an error, never "no NOTAMs" */
+    if (!Array.isArray(g) || /fail/i.test(j.status || '')) throw new HttpError(502, 'The FAA NOTAM service gave no NOTAM list for ' + l + ((j && j.errors && j.errors[0] && j.errors[0].message) ? ': ' + String(j.errors[0].message).slice(0, 200) : '') + '.');
+    return g.map(faaToNotam);
+  };
+  /* four aerodromes or FIRs at a time */
+  const res = [];
+  for (let i = 0; i < locs.length; i += 4) res.push(...await Promise.all(locs.slice(i, i + 4).map(one)));
+  return { source: sys == 'test' ? 'FAA test system' : 'FAA', test: sys == 'test', none: locs.filter((l, i) => !res[i].length), notams: res.flat() };
 }
 const dedupe = ns => { const s = new Set(); return ns.filter(n => { const k = n.id + '|' + n.ad; if (s.has(k)) return false; s.add(k); return true; }); };
 
@@ -111,7 +147,7 @@ export async function notams(body, env) {
   const f = body.faa || {};
   const own = f.id && f.secret ? { id: String(f.id).trim().slice(0, 200), secret: String(f.secret).trim().slice(0, 200) } : null;
   const faaOk = !!(own || (env.FAA_CLIENT_ID && env.FAA_CLIENT_SECRET));
-  if (!faaOk) throw new HttpError(400, 'No NOTAM source: enter your FAA NOTAM API client ID and secret in Settings (free at api.faa.gov), or set FAA_CLIENT_ID and FAA_CLIENT_SECRET in the worker.');
+  if (!faaOk) throw new HttpError(400, 'No NOTAM source: enter your FAA NOTAM API client ID and secret in Settings, or set FAA_CLIENT_ID and FAA_CLIENT_SECRET in the worker.');
   const res = await fromFaa(locs, env, own);
   res.notams = dedupe(res.notams);
   return res;
@@ -490,7 +526,7 @@ export default {
     if (req.method == 'OPTIONS') return new Response(null, { status: 204, headers: c.h });
     const url = new URL(req.url);
     try {
-      if (url.pathname == '/' && req.method == 'GET') return json({ ok: true, faa: !!(env.FAA_CLIENT_ID && env.FAA_CLIENT_SECRET), accounts: !!env.ACCOUNTS, openaip: !!env.OPENAIP_KEY, photo: env.ANTHROPIC_KEY ? 'claude' : env.AI ? 'workers-ai' : '' }, 200, c.h);
+      if (url.pathname == '/' && req.method == 'GET') return json({ ok: true, faa: !!(env.FAA_CLIENT_ID && env.FAA_CLIENT_SECRET), faaEnv: nmsEnv(env), accounts: !!env.ACCOUNTS, openaip: !!env.OPENAIP_KEY, photo: env.ANTHROPIC_KEY ? 'claude' : env.AI ? 'workers-ai' : '' }, 200, c.h);
       if (url.pathname == '/wx' && req.method == 'GET') return json(await wx(url.searchParams.get('ids')), 200, c.h);
       if (url.pathname == '/notams' && req.method == 'POST') {
         const body = await req.json().catch(() => { throw new HttpError(400, 'Body must be JSON.'); });
