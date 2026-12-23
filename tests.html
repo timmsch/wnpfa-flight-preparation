@@ -458,6 +458,11 @@ describe('Aircraft section',()=>{
 describe('Aircraft checklist',()=>{
  test('No Mode S / ELT item in the airworthiness checklist, so it is never an open item',()=>{W.render();const A=FD.getElementById('chkA').textContent;ok(!/Mode S|ELT/.test(A),A);ok(!W.pilotCheck().ms.some(m=>/Mode S|ELT/.test(m[1])),'not open');has(A,'ARC valid')});
 });
+describe('Version',()=>{
+ test('The version stands at the bottom of every page and matches the newest changelog entry',async()=>{ok(/^\d+\.\d+\.\d+$/.test(W.VERSION),W.VERSION);
+  const f=FD.getElementById('appVer');has(f.textContent,'v'+W.VERSION);eq(f.textContent,W.verTxt());ok(!f.closest('section')&&!f.closest('main'),'outside the pages, so shown on all');
+  const m=(await(await fetch('CHANGELOG.md',{cache:'no-store'})).text()).match(/^## (\d+\.\d+\.\d+)/m);eq(m&&m[1],W.VERSION,'CHANGELOG.md');has(f.href,'/releases')});
+});
 describe('Pilot profile and sign-off',()=>{
  const SIG='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
  test('Name from the profile and the signature go at the end of the briefing, with the generation time in UTC',()=>{
