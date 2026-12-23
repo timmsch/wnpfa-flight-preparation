@@ -10,7 +10,6 @@ What is still to be built into the web app. Finished items are removed here and 
 
 ## On the way to version 1.0.0 (NOTAMs from the live source)
 
-- [ ] Switch the data proxy to the FAA production system: enter the production credentials, set `FAA_ENV` to `production`.
 - [ ] Compare the NOTAMs of a flight with the official DFS briefing.
 
 ## Checks

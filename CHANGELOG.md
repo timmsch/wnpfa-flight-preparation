@@ -5,6 +5,11 @@ MAJOR for changes that need action from the user (for example saved data that mu
 Versions before 1.0.0 are pre-releases; 1.0.0 follows once NOTAMs load from a live source.
 The newest version stands first and matches `VERSION` in `index.html`.
 
+## 0.18.0 – 2026-12-23
+
+- NOTAMs: purely military ones (US DoD procedures, military sites, charts and frequencies) and the US domestic and FDC NOTAMs are no longer loaded. Obstacles, drone areas, parachute jumping and airspace restrictions stay, also where the FAA files them as military.
+- Flights with a US aerodrome or FIR get a warning that US domestic NOTAMs and flight restrictions (TFR) are missing.
+
 ## 0.17.0 – 2026-12-23
 
 - NOTAMs for the whole world instead of Europe only, including the US domestic and FDC NOTAMs. The FIRs along the route are found from the aerodromes on the way.

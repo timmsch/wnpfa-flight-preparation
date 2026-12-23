@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { gzipSync, deflateRawSync } from 'node:zlib';
-import worker, { faaToNotam, ymdhm, NotamStore, JsonItems, notamLocs, notamRec, gcPoints } from './proxy.js';
+import worker, { faaToNotam, ymdhm, NotamStore, JsonItems, notamLocs, notamRec, gcPoints, civil } from './proxy.js';
 
 let pass = 0, fail = 0;
 const T = async (name, fn) => { try { await fn(); pass++; console.log('pass', name); } catch (e) { fail++; console.log('FAIL', name, '\n ', e.message); } };
@@ -64,22 +64,32 @@ await T('NOTAM store: one full load, then changes; flights never ask the FAA', (
   assert.equal(calls.length, n0, 'no request for a flight'); assert.deepEqual([j.test, j.notams.map(n => n.id), j.none, j.asOf], [true, ['A0001/26', 'B0002/26', 'A0003/26'], ['EDNY'], '2026-12-23T12:00:00Z'], 'worldwide'); assert.match(j.notams[0].txt, /T\{"\[1/);
   changes = [it(5, 'A0005/26', 'EDNY'), it(6, 'A0006/26', 'EDDS', { h: 'NOTAMR A0001/26', type: 'R' })]; await o.run(25);
   j = await (await post({ locations: ['EDDS', 'EDNY'] }, env)).json(); assert.deepEqual(j.notams.map(n => n.id), ['A0006/26', 'A0005/26', 'B0002/26'], 'replaced; EDGG comes with it'); assert.equal(j.warning, '');
-  assert.match(calls.at(-1).u, /lastUpdatedDate=2026-12-23T11:\d\d:00Z$/, 'one hour back after a full load');
+  assert.match(calls.find(c => /lastUpdatedDate/.test(c.u)).u, /lastUpdatedDate=2026-12-23T11:\d\d:00Z$/, 'one hour back after a full load');
   changes = [it(7, 'A0007/26', 'EDDS', { h: 'NOTAMC A0006/26', type: 'C' }), it(2, 'B0002/26', 'EDGG', { cancelationDate: '2026-12-23T12:01:00Z', lastUpdated: '2026-12-23T12:01:00Z' }, 'EDGG EDWW EDMM')]; await o.run(10);
   j = await (await post({ locations: ['EDDS', 'EDNY', 'EDWW'] }, env)).json(); assert.deepEqual([j.notams.map(n => n.id), j.none], [['A0005/26'], ['EDDS', 'EDWW']], 'cancelled');
 }));
-await T('NOTAM store: the classes come 5 minutes apart, each once a day; the same text is given once', () => clock(async () => {
-  const env = nEnv(), o = fakeStore(env), at = [], t0 = NOW;
-  faa({ on: u => { at.push([Math.round((NOW - t0) / 6e4), (u.match(/classification=(\w+)/) || [, 'changes'])[1], u.slice(-20)]); }, file: () => JSON.stringify(list(it(1, 'A0001/26', 'EDDS'), it(11, 'A0001/26', 'EDDS', { text: 'x' }))), mil: () => JSON.stringify(list(it(20, 'V0020/26', 'EDDS', { classification: 'MIL' }))),
-    dom: () => JSON.stringify(list(it(30, '12/445', 'KJFK', { classification: 'DOM' }))), delta: () => J(list()) });
-  await post({ locations: ['EDDS'] }, env); await o.run(1); let j = await (await post({ locations: ['EDDS'] }, env)).json(); assert.match(j.warning, /Still being loaded: military NOTAMs, US domestic/);
-  await o.run(29); assert.deepEqual(at.slice(0, 6).map(x => x.slice(0, 2)), [[0, 'INTERNATIONAL'], [5, 'MILITARY'], [10, 'DOMESTIC'], [15, 'changes'], [20, 'FDC'], [25, 'changes']]);
-  assert.match(at[3][2], /T11:/, 'one hour back'); assert.match(at[5][2], /T11:/, 'one hour back after FDC'); await o.run(5); assert.match(at[6][2], /T12:23/, 'then two minutes');
-  j = await (await post({ locations: ['EDDS', 'KJFK'] }, env)).json(); assert.equal(j.warning, ''); assert.deepEqual([...new Set(j.notams.map(n => n.id))].sort(), ['12/445', 'A0001/26', 'V0020/26']);
-  o.apply([{ ...notamRec(it(20, 'V0020/26', 'EDDS', { classification: 'MIL' }), NOW), k: 'other' }], NOW); assert.equal((await (await post({ locations: ['EDDS'] }, env)).json()).notams.filter(n => n.id == 'V0020/26').length, 1, 'same text');
-  await o.run(24 * 60 - 36); assert.equal(at.filter(x => x[1] != 'changes').length, 4, 'not before 24 hours'); await o.run(60); assert.equal(at.filter(x => x[1] != 'changes').length, 8);
+const itQ = (id, num, loc, q, o = {}) => { const n = it(id, num, loc, o); n.properties.coreNOTAMData.notamTranslation[0].formattedText = num + ' NOTAMN\nQ) EDGG/' + q + '/IV/BO/E/000/999/4830N00930E005\nA) ' + loc + ' B) 2612010000 C) PERM\nE) X ' + id; return n; };
+await T('NOTAM store: both classes come 5 minutes apart, each once a day; military and US domestic NOTAMs are dropped, obstacles and drones stay', () => clock(async () => {
+  const env = nEnv(), o = fakeStore(env), at = [], t0 = NOW, M = { classification: 'MIL' };
+  faa({ on: u => { at.push([Math.round((NOW - t0) / 6e4), (u.match(/classification=(\w+)/) || [, 'changes'])[1], u.slice(-20)]); }, file: () => JSON.stringify(list(it(1, 'A0001/26', 'EDDS'), it(11, 'A0001/26', 'EDDS', { text: 'x' }))),
+    mil: () => JSON.stringify(list(itQ(20, 'F0020/26', 'EDDS', 'QOBCE', M), itQ(21, 'M0021/26', 'EDDS', 'QWULW', M), itQ(22, 'V0022/26', 'EDDS', 'QPICH', M), itQ(23, 'P0023/26', 'EDDS', 'QFALC', M), it(24, 'U0024/26', 'EDDS', M))),
+    delta: () => J(list(it(30, '12/445', 'KJFK', { classification: 'DOM' }), it(31, '6/1234', 'KJFK', { classification: 'FDC' }), itQ(25, 'P0025/26', 'EDDS', 'QFALC', M), itQ(26, 'M0026/26', 'EDDS', 'QRRCA', M))) });
+  await post({ locations: ['EDDS'] }, env); await o.run(1); let j = await (await post({ locations: ['EDDS'] }, env)).json(); assert.match(j.warning, /Still being loaded: obstacles and drone areas/);
+  await o.run(24); assert.deepEqual(at.slice(0, 5).map(x => x.slice(0, 2)), [[0, 'INTERNATIONAL'], [5, 'MILITARY'], [10, 'changes'], [15, 'changes'], [20, 'changes']]);
+  assert.match(at[2][2], /T11:/, 'one hour back'); assert.match(at[3][2], /T12:08/, 'then two minutes');
+  j = await (await post({ locations: ['EDDS', 'KJFK'] }, env)).json(); assert.equal(j.warning, ''); assert.deepEqual([...new Set(j.notams.map(n => n.id))].sort(), ['A0001/26', 'F0020/26', 'M0021/26', 'M0026/26']); assert.deepEqual(j.none, ['KJFK']);
+  await o.run(24 * 60 - 31); assert.equal(at.filter(x => x[1] != 'changes').length, 2, 'not before 24 hours'); await o.run(60); assert.equal(at.filter(x => x[1] != 'changes').length, 4);
   assert.ok(at.every((x, i) => !i || x[0] - at[i - 1][0] >= 3), 'pulls too close');
 }));
+await T('NOTAM store of version 0.17.0: military and US domestic NOTAMs go without another full load', () => clock(async () => {
+  const env = nEnv(), o = fakeStore(env), M = { classification: 'MIL' }; let full = 0;
+  faa({ on: u => { if (/classification=/.test(u)) full++; }, file: () => JSON.stringify(list(it(1, 'A0001/26', 'EDDS'))), mil: () => JSON.stringify(list(itQ(20, 'F0020/26', 'EDDS', 'QOBCE', M))), delta: () => J(list()) });
+  await post({ locations: ['EDDS'] }, env); await o.run(12); assert.equal(full, 2);
+  o.apply([itQ(22, 'V0022/26', 'EDDS', 'QPICH', M), it(30, '12/445', 'KJFK', { classification: 'DOM' })].map(x => notamRec(x, NOW)), NOW); o.set('b:DOMESTIC', { ok: 1, try: 1 }); o.set('b:MILITARY', { ...o.cls('MILITARY'), info: { kept: 5336 } }); o.set('v', 2);
+  const p = new NotamStore(o.ctx, env); assert.deepEqual(p.rows('SELECT loc, cls FROM p ORDER BY cls').map(x => x.loc + x.cls).filter(x => /KJFK|DOM/.test(x)), []); assert.equal(JSON.parse(p.read('EDDS', 'MIL')).length, 1);
+  assert.equal(p.cls('MILITARY').info.kept, 1); assert.ok(p.cls('MILITARY').ok); assert.equal(p.get('b:DOMESTIC'), null); assert.equal(p.get('v'), 3); await o.run(60); assert.equal(full, 2, 'no further full load');
+}));
+await T('Which NOTAM classes are kept', () => { assert.deepEqual([civil('INTL', 'x'), civil('INTERNATIONAL', 'Q) EDGG/QFALC/'), civil('DOM', 'Q) KZNY/QOBCE/'), civil('FDC', ''), civil('MIL', 'Q) EDGG/QOLAS/IV'), civil('MILITARY', 'Q) EDGG/QPICH/I'), civil('LMIL', '')], [true, true, false, false, true, false, false]); });
 await T('NOTAM store: a full load keeps what changed in the last hour', () => clock(async () => {
   const env = nEnv(), o = fakeStore(env), z = m => new Date(NOW + m * 6e4).toISOString(); let ch = [], file = [it(1, 'A0001/26', 'EDDS')];
   faa({ file: () => JSON.stringify(list(...file)), delta: () => J(list(...ch)) }); await post({ locations: ['EDDS'] }, env); await o.run(24 * 60 - 1);
@@ -111,7 +121,7 @@ await T('Great circle points cross the date line and the pole region', () => {
 });
 await T('An older store with other tables starts again', () => { const db = new DatabaseSync(':memory:'); const sql = { exec: (q, ...a) => { const s = db.prepare(q); const r = /^\s*SELECT/i.test(q) ? s.all(...a) : (s.run(...a), []); return { toArray: () => r }; } };
   db.exec("CREATE TABLE n(k TEXT); CREATE TABLE loc(loc TEXT); CREATE TABLE meta(k TEXT PRIMARY KEY, v TEXT) WITHOUT ROWID; INSERT INTO meta VALUES('since','5'),('b:INTERNATIONAL','{\"ok\":5,\"try\":5}')");
-  const o = new NotamStore({ storage: { sql } }, {}); assert.equal(o.get('since'), null); assert.equal(o.cls('INTERNATIONAL').ok, 0); assert.equal(new NotamStore({ storage: { sql } }, {}).get('v'), 2);
+  const o = new NotamStore({ storage: { sql } }, {}); assert.equal(o.get('since'), null); assert.equal(o.cls('INTERNATIONAL').ok, 0); assert.equal(new NotamStore({ storage: { sql } }, {}).get('v'), 3);
 });
 await T('NOTAM store keeps the FAA limits: 3 minutes between pulls, 24 hours between full loads', () => clock(async () => {
   const env = nEnv(), o = fakeStore(env); const at = [], full = [];
@@ -121,7 +131,7 @@ await T('NOTAM store keeps the FAA limits: 3 minutes between pulls, 24 hours bet
   assert.ok(at.every((t, i) => !i || t - at[i - 1] >= 18e4), 'pulls too close'); assert.ok(at.length > 500, 'pulls ' + at.length); assert.equal(full.length, 3); assert.ok(full.every((t, i) => !i || t - full[i - 1] >= 864e5), 'full loads too close');
 }));
 await T('NOTAM store: a full load drops what is gone; a broken or tiny one drops nothing and is not repeated the same day', () => clock(async () => {
-  const env = nEnv(), o = fakeStore(env), A = it(1, 'A0001/26', 'EDDS'), B = it(2, 'A0002/26', 'EDDS'), C = it(3, 'A0003/26', 'EDDS'), M = it(9, 'V0009/26', 'EDDS', { classification: 'MIL' });
+  const env = nEnv(), o = fakeStore(env), A = it(1, 'A0001/26', 'EDDS'), B = it(2, 'A0002/26', 'EDDS'), C = it(3, 'A0003/26', 'EDDS'), M = itQ(9, 'V0009/26', 'EDDS', 'QOBCE', { classification: 'MIL' });
   let file = JSON.stringify(list(A, B, C)), ch = [M]; faa({ file: () => file, delta: () => J(list(...ch)) }); const ids = async () => (await (await post({ locations: ['EDDS'] }, env)).json()).notams.map(n => n.id).sort();
   await post({ locations: ['EDDS'] }, env); await o.run(22); ch = []; assert.deepEqual(await ids(), ['A0001/26', 'A0002/26', 'A0003/26', 'V0009/26']);
   file = JSON.stringify(list(A, B, C)).slice(0, -900); await o.run(24 * 60); assert.equal((await ids()).length, 4, 'broken'); const f = calls.filter(c => /content\/abc/.test(c.u)).length; assert.equal(f, 2);

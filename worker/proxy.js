@@ -93,8 +93,11 @@ async function nmsToken(host, id, sec, where, fresh) {
    cause a request to the FAA. Test and production system have separate copies. */
 const MIN = 6e4, DAY = 24 * 60 * MIN, TICK = 5 * MIN, MINGAP = 3 * MIN;
 /* the FAA hands out the full load by classification. Each one is loaded at most once in 24 hours, 5 minutes apart; the changes cover all of them.
-   LOCAL_MILITARY is left out: the FAA has none */
-const CLASSES = ['INTERNATIONAL', 'MILITARY', 'DOMESTIC', 'FDC'];
+   US domestic and FDC NOTAMs are not kept. The class MILITARY is loaded because the FAA files most obstacles, drone and parachute areas of Germany
+   and other countries there; purely military NOTAMs (US DoD procedures, military sites, charts and frequencies) are dropped */
+const CLASSES = ['INTERNATIONAL', 'MILITARY'];
+const MILKEEP = /\bQ\)\s*[A-Z]{4}\s*\/\s*Q[ORW]/;
+export const civil = (cls, txt) => !/^(DOM|FDC)/i.test(cls) && (!/MIL/i.test(cls) || MILKEEP.test(txt));
 const isoZ = ms => new Date(ms).toISOString().slice(0, 19) + 'Z';
 const tms = s => { const t = Date.parse(s || ''); return isNaN(t) ? null : t; };
 /* all aerodromes and FIRs of field A), else the location of the item */
@@ -185,7 +188,18 @@ export class NotamStore {
     this.sql.exec('CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v TEXT) WITHOUT ROWID');
     this.sql.exec('CREATE TABLE IF NOT EXISTS p(loc TEXT, cls TEXT, v TEXT, PRIMARY KEY(loc, cls)) WITHOUT ROWID');
     /* version 1 held Europe only, in other tables: start again */
-    if (this.get('v') != 2) { ['n', 'loc', 'meta'].forEach(t => this.sql.exec(t == 'meta' ? 'DELETE FROM meta' : 'DROP TABLE IF EXISTS ' + t)); this.set('v', 2); }
+    if (this.get('v') == 2) this.thin();
+    if (this.get('v') != 3) { ['n', 'loc', 'meta'].forEach(t => this.sql.exec(t == 'meta' ? 'DELETE FROM meta' : 'DROP TABLE IF EXISTS ' + t)); this.set('v', 3); }
+  }
+  /* version 2 kept all military and US domestic NOTAMs: drop them without another full load */
+  thin() {
+    const ids = new Set();
+    this.rows("SELECT loc, cls FROM p WHERE cls NOT LIKE '%~%'").forEach(x => {
+      if (!/^(DOM|FDC)|MIL/i.test(x.cls)) return;
+      const old = this.read(x.loc, x.cls), L = JSON.parse(old).filter(y => civil(x.cls, y[5])); L.forEach(y => ids.add(y[0])); this.write(x.loc, x.cls, old, L);
+    });
+    const b = this.get('b:MILITARY'); if (b && b.info) this.set('b:MILITARY', { ...b, info: { ...b.info, kept: ids.size } });
+    ['DOMESTIC', 'FDC'].forEach(c => this.sql.exec('DELETE FROM meta WHERE k=?', 'b:' + c)); this.set('v', 3);
   }
   rows(q, ...a) { return this.sql.exec(q, ...a).toArray(); }
   get(k) { const r = this.rows('SELECT v FROM meta WHERE k=?', k)[0]; return r ? JSON.parse(r.v) : null; }
@@ -234,7 +248,7 @@ export class NotamStore {
     const j = await r.json().catch(() => null), g = j && j.data && j.data.geojson;
     if (!Array.isArray(g) || /fail/i.test(j.status || '')) throw new HttpError(502, 'The FAA NOTAM service gave no list of changes' + (j && j.errors && j.errors[0] && j.errors[0].message ? ': ' + String(j.errors[0].message).slice(0, 200) : '') + '.');
     /* oldest first, so that a replacement of a replacement ends right */
-    const L = g.map(x => notamRec(x, now)).filter(x => x && x.locs.length).sort((a, b) => a.upd - b.upd);
+    const L = g.map(x => notamRec(x, now)).filter(x => x && x.locs.length && (x.gone || civil(x.cls, x.txt))).sort((a, b) => a.upd - b.upd);
     let wrote = 0; this.ctx.storage.transactionSync(() => { wrote = this.apply(L, now); this.set('since', now); this.set('from', now - 2 * MIN); this.set('delta', { at: now, all: g.length, kept: L.length, wrote }); });
   }
   cls(c) { return this.get('b:' + c) || { try: 0, ok: 0, info: null }; }
@@ -252,7 +266,7 @@ export class NotamStore {
     keep({ try: now });
     if (loc) { r = await this.ask(String(loc).replace(/^\/nmsapi(?=\/)/, ''), { accept: 'application/octet-stream' }); rd = r.body.getReader(); hd = await readHead(rd, 1024); }
     const by = new Map(), cls = new Set(), was = b.ok && b.info ? b.info.kept : 0, dec = new TextDecoder(); let all = 0, kept = 0, bytes = 0;
-    const js = new JsonItems(it => { const x = notamRec(it, now, true); if (!x) return; all++; if (x.gone || !x.locs.length) return; kept++; cls.add(x.cls); const t = JSON.stringify(pack(x)); x.locs.forEach(l => { const k = l + ' ' + x.cls; if (!by.has(k)) by.set(k, []); by.get(k).push(t); }); });
+    const js = new JsonItems(it => { const x = notamRec(it, now, true); if (!x) return; all++; if (x.gone || !x.locs.length || !civil(x.cls, x.txt)) return; kept++; cls.add(x.cls); const t = JSON.stringify(pack(x)); x.locs.forEach(l => { const k = l + ' ' + x.cls; if (!by.has(k)) by.set(k, []); by.get(k).push(t); }); });
     try { for await (const b of unpacked(hd.h, rd)) { bytes += b.length; js.push(dec.decode(b, { stream: true })); } }
     catch (e) { if (!js.done) throw e; }
     const info = { at: now, all, kept, rows: by.size, mb: +(bytes / 1e6).toFixed(1), s: Math.round((Date.now() - now) / 1000) };
@@ -300,7 +314,7 @@ export class NotamStore {
     const more = [...firs].filter(f => !locs.includes(f)).slice(0, 40); more.forEach(f => add(all(f), true));
     const warn = [], miss = CLASSES.filter(c => !this.cls(c).ok);
     if (now - since > 20 * MIN) warn.push('The FAA has sent no update since ' + isoZ(since).slice(0, 16).replace('T', ' ') + 'Z: newer NOTAMs are missing.');
-    if (miss.length) warn.push('Still being loaded: ' + miss.map(c => ({ MILITARY: 'military NOTAMs', DOMESTIC: 'US domestic NOTAMs', FDC: 'US flight data center NOTAMs' })[c]).join(', ') + '.');
+    if (miss.length) warn.push('Still being loaded: obstacles and drone areas.');
     if (this.gap()) warn.push('Changes from an interruption may be missing until the next full load.');
     return J({ source: sys == 'test' ? 'FAA test system' : 'FAA', test: sys == 'test', asOf: isoZ(since), warning: warn.join(' '), none, firs: more, notams: [...by.values()] });
   }
