@@ -297,7 +297,9 @@ describe('Live data: NOTAM filter',()=>{
   const legs=[[{lat:48,lon:9},{lat:48,lon:10}]],c={legs,corr:10,cat:'enr'},q=(lat,r)=>'Q) EDGG/QRRCA/IV/BO/W/000/055/'+lat+'N00930E'+r;
   eq(W.nWhy({txt:q('4830','005')},c),'outside the route corridor');eq(W.nWhy({txt:q('4810','005')},c),'');eq(W.nWhy({txt:q('4830','999')},c),'');
   eq(W.nWhy({txt:q('4830','005')},Object.assign({},c,{cat:'dst'})),'');eq(W.nWhy({txt:'no Q line'},c),'')});
- test('Distance to the route leg in NM',()=>near(W.segNM({lat:48.5,lon:9.5},{lat:48,lon:9},{lat:48,lon:10}),30,0.01));
+ test('Distance to the route leg in NM',()=>near(W.segNM({lat:48.5,lon:9.5},{lat:48,lon:9},{lat:48,lon:10}),29.93,0.01));
+ test('Long legs follow the great circle, also across the date line',()=>{near(W.segNM({lat:62,lon:-50},{lat:50,lon:8.5},{lat:40.6,lon:-73.8}),625.8,1);near(W.segNM({lat:18,lon:179.9},{lat:21.3,lon:-157.9},{lat:13.5,lon:144.8}),150.2,1);near(W.segNM({lat:48,lon:12},{lat:48,lon:9},{lat:48,lon:10}),80.3,0.2);near(W.segNM({lat:49,lon:9},{lat:48,lon:9},{lat:48,lon:9}),60,0.1)});
+ test('Aerodromes along the route for the FIR search',()=>{const n=W.nearAds([{lat:48.69,lon:9.22},{lat:50.03,lon:8.57}]);ok(n.length>1&&n.length<=150);ok(n.every(c=>/^[A-Z]{4}$/.test(c)));ok(!n.includes('EDDH'));eq(W.nearAds([]),[])});
  test('NOTAMs for the other flight rules are set aside, also in the briefing',()=>{
   const q=(t,c)=>'A1/26 NOTAMN\nQ) EDGG/'+(c||'QPICH')+'/'+t+'/NBO/A /000/999/4841N00913E005\nA) EDDS';
   eq([W.nRules(q('I'),'VFR'),W.nRules(q('I  '),'VFR'),W.nRules(q('I'),'IFR')],['for IFR traffic only','for IFR traffic only','']);
@@ -326,9 +328,9 @@ describe('Live data: proxy',()=>{
  test('Without a proxy URL nothing is sent and the reason is shown',async()=>{conn({});const m=mock(()=>R({}));try{await W.loadNotams();eq(m.calls.length,0);has(FD.getElementById('nSrc').textContent,'set the data proxy URL')}finally{m.done()}});
  test('Load NOTAMs: aerodromes and FIRs from the FAA through the proxy, NOTAMs sorted; no Load button',async()=>{
   conn({proxy:'https://p.example/',});ok(!FD.getElementById('nLoad'),'Load NOTAMs button still there');
-  const m=mock((u,i)=>R({source:'FAA',notams:[{id:'A0001/26',ad:'EDNY',txt:'A0001/26 NOTAMN\nA) EDNY B) 2612090000 C) PERM\nE) RWY 24 CLSD.'},{id:'A0002/26',ad:'EDGG',txt:'A0002/26 NOTAMN\nQ) EDGG/QRRCA/IV/BO/W/000/055/4830N00930E005\nA) EDGG B) 2612090000 C) PERM\nE) ED-R 132 ACT.'}]}));
+  const m=mock((u,i)=>R({source:'FAA',firs:['LSAZ'],notams:[{id:'A0001/26',ad:'EDNY',txt:'A0001/26 NOTAMN\nA) EDNY B) 2612090000 C) PERM\nE) RWY 24 CLSD.'},{id:'A0002/26',ad:'EDGG',txt:'A0002/26 NOTAMN\nQ) EDGG/QRRCA/IV/BO/W/000/055/4830N00930E005\nA) EDGG B) 2612090000 C) PERM\nE) ED-R 132 ACT.'}]}));
   try{await W.loadNotams();const b=JSON.parse(m.calls[0].i.body);
-   eq(m.calls[0].u,'https://p.example/notams');eq([...b.locations].sort(),['EDDS','EDGG','EDMM','EDNY','EDTY','EDWW','LOVV','LSAS'],'with Swiss and Austrian FIR next to EDNY');eq(Object.keys(b),['locations'],'only locations sent');eq(W.S.nsrc.src,'FAA');
+   eq(m.calls[0].u,'https://p.example/notams');eq([...b.locations].sort(),['EDDS','EDGG','EDMM','EDNY','EDTY','EDWW','LOVV','LSAS'],'with Swiss and Austrian FIR next to EDNY');eq(Object.keys(b),['locations','enroute','near','route']);eq(b.route.length,3);ok(b.enroute.every(f=>b.locations.includes(f))&&!b.enroute.includes('EDDS'));ok(b.near.length>2);ok(W.S.nsrc.locs.includes('LSAZ'),'FIR found by the proxy');eq(W.S.nsrc.src,'FAA');
    eq([...FD.querySelectorAll('#nList .ngrp[data-cat="dst"] .notam')].length,1);has(FD.getElementById('nSrc').textContent,'FAA · 2 NOTAMs')}finally{m.done()}});
  test('Proxy errors are shown',async()=>{conn({proxy:'https://p.example'});const m=mock(()=>R({error:'No NOTAM source'},false,400));try{await W.loadNotams();has(FD.getElementById('nSrc').textContent,'No NOTAM source')}finally{m.done()}});
 });
