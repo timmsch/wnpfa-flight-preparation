@@ -274,6 +274,7 @@ describe('Alternative course of action',()=>{
    const d=W.fAltd();await W.findRoute(true,'alt');ok(body.bbox[3]>49&&body.bbox[1]<47.7,'area');ok(W.S.route==null,'main route untouched');eq(W.S.rt_alt.key,W.routeKey('alt'));ok(W.S.rt_alt.pts.length>2,'around the area');ok(W.fAltd()>d,d+' → '+W.fAltd());
    ok(W.routeCountries({lat:48.7,lon:9.2},{lat:50.1,lon:14.3}).includes('CZ'),'countries along the way')}
   finally{fw.fetch=o;W.CONN=c;Object.keys(W.S).forEach(x=>delete W.S[x]);Object.assign(W.S,k);W.render()}});
+ test('End of the page: no explanatory text and no clear button',()=>{ok(!/Planning aid/.test(FD.body.textContent));ok(!FD.getElementById('reset'))});
  test('Two destination alternates: the farther one sets the fuel',()=>xa(()=>{W.S.f_altd_man=false;W.S.alt='EDTY';const a=W.fuel(),d=W.fAltd();W.S.al2='EDDH';let b=W.fuel();eq(b.altK,'al2');eq(b.altNM,W.fAl2d());ok(b.alt>a.alt&&b.req>a.req,a.req+' → '+b.req);has(b.rows[3][0],'EDDH');
   W.S.alt='EDDH';W.S.al2='EDTY';b=W.fuel();eq(b.altK,'alt');eq(b.altNM,W.fAltd());W.S.alt='';W.S.al2='EDTY';eq(W.fuel().altNM,d,'only the second one entered');
   W.S.al2='XXXX';ok(W.fuel().ms.some(m=>m[0]==1&&/XXXX: position unknown/.test(m[1])),'unknown position is said');W.S.al2='';W.S.alt='EDTY';W.S.toa='EDDH';W.S.era='EDDH';eq(W.fuel().req,a.req,'takeoff and en-route alternate do not change the fuel')}));

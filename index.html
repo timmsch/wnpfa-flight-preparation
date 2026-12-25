@@ -431,7 +431,6 @@ body.scr:not(.lgb):not(.set):not(.acc):not(.locked):not(.modal) .topfab{opacity:
  <div class="card" id="brfSaveC" style="margin-top:16px"><h3>Save briefing</h3><p class="sum" style="margin-top:0">Keeps the briefing sheet exactly as it is now, together with the flight, in your account. “View” shows the saved sheet unchanged; “Open” loads the flight for editing, with new weather and NOTAMs. Saving again under the same name replaces it.</p>
   <div class="fr"><label class="f"><span>Name</span><input id="bs_name" autocomplete="off"></label></div><p class="lbar"><button class="pri" id="bs_save">Save briefing</button><span class="sum" id="bsMsg" role="status"></span></p><ul class="fl" id="bsList"></ul><p class="sum" id="bsAll" hidden><a href="#account">All saved flights</a></p></div>
  <div id="brfView" hidden style="margin-top:16px"><p class="lbar"><b id="bvT"></b><button id="bvPrint">Print / save as PDF</button><button id="bvX">Close</button></p><article class="sheet" id="bvS"></article></div>
- <p class="foot" style="margin-top:22px">Planning aid, not an approved flight-planning system. The flight manual, the AIP and official weather and NOTAM sources prevail. Chart values for D-ELPA were read from the scanned POH and reproduce its worked examples within about 2 %. D-EKDM uses the Cessna 172N POH tables, which the Penn Yan supplement declares valid for the 180 hp conversion. Your entries stay in this browser and, when you are signed in, in your account.</p><p><button id="reset">Clear flight data</button></p>
 </div></section>
 
 </main>
@@ -1454,7 +1453,7 @@ const asTxt=a=>{const f=(l,g)=>!l?'?':l.d==0&&l.v==0?'GND':l.u==6?'FL'+l.v:fm(l.
 /* tests.html loads the app with ?test: no automatic sync, so test data never reaches a real account */
 const TESTMODE=/[?&]test\b/.test(location.search);
 /* version: raise VERSION and add a CHANGELOG.md entry in every pull request; the deploy workflow writes BUILD (branch, commit, date) */
-const VERSION='0.23.0',BUILD='';
+const VERSION='0.23.1',BUILD='';
 const verTxt=()=>'Flight Preparation v'+VERSION+(BUILD?' · '+BUILD:'');
 $('appVer').textContent=verTxt();
 const AKEY='wnpfa-acct',ATKEY='wnpfa-at',PKEY='wnpfa-pend';let ACCT=null,FLIGHTS=[],SYNC={dirty:{},timer:0,txt:''};
@@ -2761,7 +2760,6 @@ document.addEventListener('input',e=>{const el=e.target;if(el.dataset.lm){LOG.me
 $('fplCopy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('fplPre').textContent);$('toast').textContent='Flight plan copied.'}catch(err){$('toast').textContent='Copying is not allowed here: select the flight plan text and copy it.'}setTimeout(()=>$('toast').textContent='',3000)});
 $('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(sheetText());$('toast').textContent='Briefing copied.'}catch(err){$('toast').textContent='Copying was not allowed.'}setTimeout(()=>$('toast').textContent='',3000)});
 const twoStep=(btn,label,fn)=>{let armed=false;btn.addEventListener('click',()=>{if(!armed){armed=true;btn.textContent='Sure? Click again';setTimeout(()=>{armed=false;btn.textContent=label},4000);return}armed=false;btn.textContent=label;fn()})};
-twoStep($('reset'),'Clear flight data',()=>{try{localStorage.removeItem(KEY)}catch(e){}S=clean(DEF());['dep','dst'].forEach(k=>{if(apOf(k))newAirport(k)});sync();render()});
 twoStep($('setReset'),'Restore defaults',()=>{PS=Object.assign({},SDEF);saveS();sync();render()});
 twoStep($('a_del'),'Delete account',accRun('pwMsg',async()=>{if(!$('a_pw0').value)throw new Error('enter your current password to delete the account');await deleteAccount($('a_pw0').value);$('a_pw0').value='';return'Account deleted.'}));
 /* Test hook for tests.html: read access to state and the calculation functions */
