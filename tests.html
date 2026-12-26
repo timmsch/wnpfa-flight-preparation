@@ -405,7 +405,7 @@ describe('Accounts',()=>{
   fw.fetch=(u,i={})=>{const path=new URL(String(u)).pathname,k=(i.method||'GET')+' '+path;calls.push({k,i,b:i.body?JSON.parse(i.body):undefined});
    const h=routes[k]||Object.entries(routes).find(([r])=>r.endsWith('*')&&k.startsWith(r.slice(0,-1)))?.[1];return h?R(...[].concat(h(calls[calls.length-1]))):R({error:'not found'},false,404)};
   return{calls,done:()=>{fw.fetch=o}}};
- const setup=()=>{W.CONN={proxy:'https://p.example',aidCust:'s3cr3t-77'};localStorage.removeItem('wnpfa-at');localStorage.removeItem('wnpfa-pend')};
+ const setup=()=>{W.CONN={proxy:'https://p.example',aidCust:'s3cr3t-77'};['wnpfa-at','wnpfa-pend','wnpfa-logbase'].forEach(k=>localStorage.removeItem(k));W.SYNC.keep='';W.SYNC.dirty={}};
  test('The live-data connection is encrypted with a key from the account password',async()=>{
   const k=await W.deriveKey('correct horse','a@b.de'),e=await W.encConn({proxy:'https://p',aidCust:'s3cr3t-77',faaId:'old',faaSecret:'old'},k);
   ok(!JSON.stringify(e).includes('s3cr3t'),'plaintext in ciphertext');eq(await W.decConn(e,k),{proxy:'https://p',aidCust:'s3cr3t-77'});ok(!document.getElementById('app').contentDocument.getElementById('c_arAc'),'no aircraft ID field');
@@ -414,7 +414,7 @@ describe('Accounts',()=>{
   const m=server({'POST /auth/register':()=>({token:'T1',email:'a@b.de',expires:Date.now()+1e9}),'GET /data':()=>({settings:null,flight:null,conn:null,at:{},flights:[]}),'PUT /data':()=>({ok:true})});
   try{await W.signIn('A@b.de','correct horse','fly-safe');const reg=m.calls[0];eq([reg.k,reg.b.invite,reg.b.email],['POST /auth/register','fly-safe','a@b.de']);
    eq(W.ACCT.token,'T1');ok(!JSON.stringify(W.ACCT).includes('correct horse')&&!localStorage.getItem('wnpfa-acct').includes('correct horse'),'password stored');
-   const put=m.calls.find(c=>c.k=='PUT /data');ok(put,'no upload');eq(Object.keys(put.b).sort(),['conn','flight','logbook','settings']);ok(!JSON.stringify(put.b).includes('s3cr3t'),'connection sent in clear');
+   const put=m.calls.find(c=>c.k=='PUT /data');ok(put,'no upload');eq(Object.keys(put.b).sort(),['base','conn','flight','logbook','settings']);ok(!JSON.stringify(put.b).includes('s3cr3t'),'connection sent in clear');
    eq(put.i.headers.authorization,'Bearer T1');const na=FD.getElementById('navAcc');ok(/^Account · /.test(na.getAttribute('aria-label')),na.getAttribute('aria-label'));ok(na.classList.contains('in'),'signed-in mark')}finally{m.done()}});
  test('Sign in on another device: newer settings, flight and connection from the account win',async()=>{setup();localStorage.setItem('wnpfa-at',JSON.stringify({settings:1000,flight:1000}));
   const key=await W.deriveKey('correct horse','a@b.de'),conn=await W.encConn({proxy:'https://p.example',aidCust:'4711'},key);
@@ -448,6 +448,40 @@ describe('Accounts',()=>{
    delete store.flight.brief;let e='';try{await W.viewBrief(store.id)}catch(x){e=x.message}has(e,'without a briefing sheet');
    const x=W.safeHtml('<p onclick="a()" id="ac" class="k">T<script>1<\/script><a href="javascript:a()">l</a><img src="data:image/png;base64,AA" onerror="a()"></p>');eq(x,'<p class="k">T<a>l</a><img src="data:image/png;base64,AA"></p>');
    W.ACCT=null;W.renderAcc();ok(g('bs_save').disabled,'needs sign-in')}finally{m.done();FD.defaultView.location.hash='';g('ntf').hidden=true}});
+ const LE=(id,x={})=>Object.assign({id,kind:'flight',date:'2026-12-01',dep:'EDDS',arr:'EDNY',off:'10:00',on:'11:00',type:'P28A',reg:'D-ELPA',cls:'SEP',mode:'SE',tot:60,pic:'SELF',fn:'PIC',ldgD:1,ldgN:0,night:0,ifr:0,rmk:''},x);
+ const LG=(l,x={})=>Object.assign({v:1,list:l,quals:[],pilots:[],aircraft:[],fields:[],meta:{}},x),cp=o=>JSON.parse(JSON.stringify(o));
+ test('Two devices: added, changed and deleted flights of both sides are merged entry by entry',()=>{
+  const B=LG([LE('a'),LE('b'),LE('c'),LE('d'),LE('e')],{meta:{expMED:'2027-01-01',sigBy:'X'}}),base=W.logBase(B),m=cp(B),t=cp(B);
+  m.list.push(LE('m'));m.list[0].rmk='mine';m.list=m.list.filter(e=>e.id!='b');m.list.find(e=>e.id=='e').rmk='mine';m.meta.expMED='2028-01-01';
+  t.list.push(LE('t'));t.list[2].rmk='theirs';t.list=t.list.filter(e=>e.id!='d');t.list.find(e=>e.id=='e').rmk='theirs';t.meta.expIR='2027-06-01';
+  const r=W.mergeLog(m,t,base),o=Object.fromEntries(r.list.map(e=>[e.id,e.rmk]));eq(o,{a:'mine',c:'theirs',e:'mine',m:'',t:''});eq([r.meta.expMED,r.meta.expIR,r.meta.sigBy],['2028-01-01','2027-06-01','X']);
+  m.list=m.list.filter(e=>e.id!='c');ok(W.mergeLog(m,t,base).list.some(e=>e.id=='c'),'deleted here but changed there: kept');
+  eq(W.mergeLog(m,t,null).list.map(e=>e.id).sort(),['a','b','c','d','e','m','t'].filter(x=>m.list.concat(t.list).some(e=>e.id==x)),'without a common version nothing is dropped');
+  const p=W.mergeLog(LG([],{pilots:[{id:'1',name:'Anna B'}]}),LG([],{pilots:[{id:'2',name:'ANNA B'},{id:'3',name:'Carl'}]}),null);eq(p.pilots.map(x=>x.id),['1','3'],'same pilot once')});
+ test('A refused upload (logbook changed elsewhere) is merged and sent again; both flights are in the account',async()=>{setup();
+  const B=LG([LE('a')]),T=LG([LE('a'),LE('phone')]);let n=0;W.LOG=cp(B);W.setBase(W.logBase(W.LOG));localStorage.setItem('wnpfa-at','{"logbook":100}');W.LOG.list.push(LE('pad'));
+  const m=server({'PUT /data':c=>n++?{ok:true,at:{logbook:300},backup:true}:[{error:'The logbook was changed on another device.'},false,409],'GET /data':()=>({logbook:T,at:{logbook:200},flights:[]})});
+  try{W.ACCT={email:'a@b.de',token:'T',key:await W.deriveKey('correct horse','a@b.de')};W.markLocal('logbook');await W.flushSync();const P=m.calls.filter(c=>c.k=='PUT /data');eq(P.map(c=>c.b.base.logbook),[100,200]);eq(P[1].b.keep,'merge');
+   eq(P[1].b.logbook.list.map(e=>e.id).sort(),['a','pad','phone']);eq(W.LOG.list.length,3);eq(JSON.parse(localStorage.getItem('wnpfa-pend')||'{}').logbook,undefined);
+   n=0;localStorage.setItem('wnpfa-at','{"logbook":200}');m.done();const x=server({'PUT /data':()=>n++?{ok:true,at:{logbook:500}}:[{error:'x'},false,409],'GET /data':()=>({logbook:T,at:{logbook:200},flights:[]}),'GET /data/logbook/backups':()=>({backups:[{id:'2026-12-26',at:400,n:2,why:''}]}),'GET /data/logbook/backups/*':()=>({id:'2026-12-26',at:400,logbook:LG([LE('a'),LE('new')])})});
+   try{W.markLocal('logbook');await W.flushSync();ok(W.LOG.list.some(e=>e.id=='new'),'account data lags: taken from the backups')}finally{x.done()}}finally{m.done()}});
+ test('A logbook lost in this browser never empties the account; unsent changes stop the sign-out once',async()=>{setup();
+  const T=LG([LE('a'),LE('b')]);W.LOG=cp(T);W.setBase(W.logBase(W.LOG));localStorage.setItem('wnpfa-at','{"logbook":200}');localStorage.setItem('wnpfa-pend','{}');W.LOG=LG([]);
+  const m=server({'GET /data':()=>({logbook:T,at:{logbook:200},flights:[]}),'PUT /data':()=>[{error:'down'},false,500],'POST /auth/logout':()=>({ok:true})});
+  try{W.ACCT={email:'a@b.de',token:'T',key:await W.deriveKey('correct horse','a@b.de')};await W.pull();eq(W.LOG.list.length,2);ok(!m.calls.some(c=>c.k=='PUT /data'),'nothing uploaded');
+   W.markLocal('logbook');eq(await W.signOut(),false);ok(W.ACCT,'still signed in');has(FD.getElementById('syncTxt').textContent,'Not signed out');eq(await W.signOut(),true);eq(W.ACCT,null)}finally{m.done()}});
+ test('Automatic backups: list with reason, restore replaces the logbook after a second click and tells the server',async()=>{setup();
+  const O=LG([LE('a'),LE('b')]);W.LOG=LG([LE('a')]);localStorage.setItem('wnpfa-at','{"logbook":200}');localStorage.setItem('wnpfa-pend','{}');
+  const m=server({'GET /data/logbook/backups':()=>({backups:[{id:'2026-12-26',at:200,n:1,why:''},{id:'x100',at:100,n:2,why:'before 1 entry was removed'}]}),'GET /data/logbook/backups/*':()=>({id:'x100',at:100,n:2,logbook:O}),'PUT /data':()=>({ok:true,at:{logbook:300},backup:false})});
+  try{W.ACCT={email:'a@b.de',token:'T',key:await W.deriveKey('correct horse','a@b.de')};await W.bkLoad();const L=FD.getElementById('bkList');has(L.textContent,'current version');has(L.textContent,'Kept before 1 entry was removed');eq(L.querySelectorAll('[data-bkr]').length,1);
+   L.querySelector('[data-bkr]').click();eq(W.LOG.list.length,1,'first click only asks');has(L.textContent,'Replace logbook?');eq(await W.bkRestore('x100'),2);eq(W.LOG.list.length,2);const p=m.calls.find(c=>c.k=='PUT /data');eq([p.b.keep,p.b.logbook.list.length],['restore',2]);
+   has(FD.getElementById('syncTxt').textContent,'automatic backup of the logbook failed')}finally{m.done();W.ACCT=null;W.renderAcc()}});
+ test('Reminder: a backup on a device older than 30 days',()=>{const n=Date.UTC(2026,11,26);W.LOG=LG([]);eq(W.bkHint(n),false);W.LOG=LG([LE('a')]);eq(W.bkHint(n),true);W.LOG.meta.dlAt=n-29*864e5;eq(W.bkHint(n),false);W.LOG.meta.dlAt=n-31*864e5;eq(W.bkHint(n),true);has(FD.getElementById('bkHintT').textContent,'31 days old')});
+ test('Backup file and restore: nothing is lost, also equal flights, FSTD start time, signature, expiry dates and the default aircraft',()=>{
+  const c=LE('c1',{off:'',on:'',arr:'EDDS',tot:30}),A=LG([LE('a'),c,cp(Object.assign({},c,{id:'c2'})),{id:'s',kind:'fstd',date:'2026-12-02',off:'09:00',fstdType:'FNPT II',fstdMin:90,fstdAc:'',fstdLdg:0,rmk:''}],{aircraft:[{id:'ac-delpa',reg:'D-ELPA',type:'P28A',mfr:'Piper',cls:'SEP',mode:'SE',rmk:'Verein'}],meta:{self:'T',picSelf:'1',expMED1:'2027-01-01',expIR:'2027-02-01',expFI:'2027-03-01',fiSem:'2026-01-01',sig:'data:x',sigBy:'T',coverImg:'data:y',bf:{tot:60}}});
+  W.LOG=cp(A);const f=JSON.parse(JSON.stringify(W.LOG)),t=W.lgBackup();localStorage.removeItem('wnpfa-log');W.LOG=null;W.LOG=W.normLog?W.normLog({}):LG([],{aircraft:[{id:'ac-delpa',reg:'D-ELPA',type:'PA-28-181',mfr:'Piper',cls:'SEP',mode:'SE',rmk:''}],meta:{self:'SELF',bf:{}}});
+  eq(W.lgRestore(t),4);eq(W.logBase(W.LOG).list,W.logBase(f).list);eq(W.LOG.aircraft[0].rmk,'Verein');Object.keys(A.meta).forEach(k=>eq(W.LOG.meta[k],A.meta[k],k));eq(W.lgRestore(t),0);
+  const csv=W.lgCsv();W.LOG.list=[];const R=W.impBuild(W.impParse(csv));eq([R.ok.length,R.dup.length],[4,0]);eq(R.ok.find(e=>e.kind=='fstd').off,'09:00');W.impApply(R.ok);eq(W.impBuild(W.impParse(csv)).ok.length,0,'second import adds nothing')});
  test('Saved flights: save under a name, open, delete',async()=>{setup();let list=[];
   const m=server({'PUT /data/flights/*':c=>{const id=c.k.split('/').pop();list=[{id,name:c.b.name,route:'EDDS–EDNY',at:Date.now()}];return{ok:true,flights:list}},
    'GET /data/flights/*':()=>({id:'x',name:'Bodensee',flight:Object.assign(W.DEF(),{dep:'EDMA'})}),'DELETE /data/flights/*':()=>({ok:true,flights:[]}),'PUT /data':()=>({ok:true})});
@@ -1578,7 +1612,7 @@ describe('Logbook (EASA FCL.050)',()=>{
  test('The logbook is synced with the account',async()=>{const fw=document.getElementById('app').contentWindow,o=fw.fetch;let body=null;
   fw.fetch=(u,i)=>{body=JSON.parse(i.body);return Promise.resolve({ok:true,status:200,json:async()=>({ok:true})})};
   try{W.CONN={proxy:'https://p.example'};W.ACCT={email:'a@b.de',token:'T',key:await W.deriveKey('correct horse','a@b.de')};W.LOG.list=[F({})];W.markLocal('logbook');await W.flushSync();
-   eq(Object.keys(body),['logbook']);eq(body.logbook.list.length,1)}finally{fw.fetch=o}});
+   eq(Object.keys(body),['logbook','base']);eq(body.logbook.list.length,1)}finally{fw.fetch=o}});
 });
 
 /* ================= Runner ================= */

@@ -84,6 +84,7 @@ Security:
 | `GET /sigmet` | International SIGMETs from aviationweather.gov |
 | `POST /auth/register`, `/auth/login`, `/auth/logout`, `/auth/password`, `/auth/delete` | Accounts |
 | `GET`/`PUT /data`, `GET`/`PUT`/`DELETE /data/flights/<id>` | Synced data (settings, flight, logbook, connection) and saved flights (signed in) |
+| `GET /data/logbook/backups`, `GET /data/logbook/backups/<id>` | Automatic copies of the logbook, kept in a Durable Object per account through the `NOTAMS` binding (signed in) |
 
 ## Tests
 

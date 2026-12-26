@@ -26,7 +26,9 @@
  *   POST /auth/register {email,password,invite} · POST /auth/login {email,password} → {token,email,expires}
  *   POST /auth/logout · POST /auth/password {password,newPassword,conn?} · POST /auth/delete {password}
  *   GET  /data → {settings,flight,conn,logbook,at,flights:[{id,name,route,at}]} · PUT /data {settings?,flight?,conn?,logbook?}
+ *        PUT with base:{logbook:<at of the copy the change was made on>} answers 409 when the logbook was changed elsewhere since; keep:true also keeps the version it replaces
  *   GET|PUT|DELETE /data/flights/<id>   one saved flight {name,flight}
+ *   GET  /data/logbook/backups → {backups:[{id,at,n,why}]} · GET /data/logbook/backups/<id> → {id,at,n,why,logbook}   automatic copies of the logbook
  */
 const AWC = 'https://aviationweather.gov/api/data/';
 /* FAA NOTAM Management Service (NMS-API 1.0.18). FAA_ENV = "production" uses the operational system; anything else the FAA test system,
@@ -182,6 +184,59 @@ function farOff(txt, pts) {
 }
 /* One row holds all NOTAMs of one location and one classification: the free plan allows 100,000 written rows a day, and the FAA has more than
    100,000 NOTAMs in force. A NOTAM in a row: [FAA id, number, aerodrome, updated, end, text, FIR] */
+/* automatic copies of a logbook, kept in a Durable Object of their own per account ("acct:<uid>"), apart from the account data in KV:
+   one copy per day with changes (the last state of that day), kept 60 days, then the last one of every month for good;
+   and the version before entries were removed, two devices were merged or an older copy was restored (the newest 100). */
+const gz = async (s, dir) => new Response(new Blob([s]).stream().pipeThrough(dir)).arrayBuffer();
+const packTxt = async s => { const u = new Uint8Array(await gz(s, new CompressionStream('gzip'))); let o = ''; for (let i = 0; i < u.length; i += 8192) o += String.fromCharCode(...u.subarray(i, i + 8192)); return btoa(o); };
+const unpackTxt = async z => new TextDecoder().decode(await gz(Uint8Array.from(atob(z), c => c.charCodeAt(0)), new DecompressionStream('gzip')));
+const ROW = 1_500_000, STALE = 90e3, KEEPDAYS = 60, KEEPX = 100;
+export class LogCopies {
+  constructor(sql) {
+    this.sql = sql;
+    sql.exec('CREATE TABLE IF NOT EXISTS snap(id TEXT PRIMARY KEY, at INTEGER, n INTEGER, why TEXT) WITHOUT ROWID');
+    sql.exec('CREATE TABLE IF NOT EXISTS part(id TEXT, i INTEGER, v TEXT, PRIMARY KEY(id, i)) WITHOUT ROWID');
+  }
+  rows(q, ...a) { return this.sql.exec(q, ...a).toArray(); }
+  last() { return +(this.rows("SELECT v FROM part WHERE id='last'")[0]?.v || 0); }
+  write(id, at, n, why, z) {
+    this.sql.exec('DELETE FROM part WHERE id=?', id);
+    for (let i = 0; i * ROW < z.length; i++) this.sql.exec('INSERT INTO part(id,i,v) VALUES(?,?,?)', id, i, z.slice(i * ROW, (i + 1) * ROW));
+    this.sql.exec('INSERT OR REPLACE INTO snap(id,at,n,why) VALUES(?,?,?,?)', id, at, n, why);
+  }
+  read(id) { return this.rows('SELECT v FROM part WHERE id=? ORDER BY i', id).map(r => r.v).join(''); }
+  drop(id) { this.sql.exec('DELETE FROM part WHERE id=?', id); this.sql.exec('DELETE FROM snap WHERE id=?', id); }
+  async post(q, now = Date.now()) {
+    if (q.op == 'list') return { backups: this.rows('SELECT id, at, n, why FROM snap ORDER BY at DESC, id DESC') };
+    if (q.op == 'get') { const r = this.rows('SELECT id, at, n, why FROM snap WHERE id=?', q.id)[0]; return r ? { ...r, logbook: JSON.parse(await unpackTxt(this.read(q.id))) } : { missing: true }; }
+    if (q.op == 'clear') { ['snap', 'part'].forEach(t => this.sql.exec('DELETE FROM ' + t)); return { ok: true }; }
+    /* put: KV may still show an older version for up to a minute after a change at another place, this object never does */
+    const day = t => new Date(t).toISOString().slice(0, 10), l = this.last(), cur = Math.max(q.kvAt || 0, now - l < STALE ? l : 0);
+    if (q.base != null && cur > q.base) return { conflict: true };
+    let old = q.kvAt ? this.rows('SELECT id, at, n FROM snap WHERE at=?', q.kvAt)[0] : null;
+    if (q.kvAt && !old && !q.prev) return { need: true };
+    /* compress first: nothing may come in between the writes below */
+    const z = await packTxt(q.doc), pz = q.prev && !old ? await packTxt(q.prev) : '';
+    if (this.last() !== l) return { conflict: true };
+    if (pz) { this.write(day(q.kvAt), q.kvAt, q.prevN, '', pz); old = { id: day(q.kvAt), at: q.kvAt, n: q.prevN }; }
+    const at = Math.max(now, cur + 1);
+    if (old && (q.keep || old.n > q.n)) this.write('x' + old.at, old.at, old.n, q.keep ? 'before ' + (q.keep == 'restore' ? 'an older copy was restored' : 'changes of two devices were merged') : 'before ' + (old.n - q.n) + (old.n - q.n == 1 ? ' entry was' : ' entries were') + ' removed', this.read(old.id));
+    this.write(day(at), at, q.n, '', z);
+    this.sql.exec("INSERT OR REPLACE INTO part(id,i,v) VALUES('last',0,?)", String(at));
+    this.prune(now); return { at };
+  }
+  prune(now) {
+    const D = this.rows("SELECT id FROM snap WHERE id NOT LIKE 'x%' ORDER BY id").map(r => r.id), lim = new Date(now - KEEPDAYS * 864e5).toISOString().slice(0, 10);
+    D.forEach((id, i) => { if (id < lim && D[i + 1] && D[i + 1].slice(0, 7) == id.slice(0, 7)) this.drop(id); });
+    this.rows("SELECT id FROM snap WHERE id LIKE 'x%' ORDER BY at DESC").slice(KEEPX).forEach(r => this.drop(r.id));
+  }
+}
+async function copies(env, uid, q) {
+  const r = await env.NOTAMS.get(env.NOTAMS.idFromName('acct:' + uid)).fetch('https://store/copies', { method: 'POST', body: JSON.stringify(q) });
+  if (!r.ok) throw new HttpError(503, 'The automatic backup did not answer.');
+  return r.json();
+}
+
 export class NotamStore {
   constructor(ctx, env) {
     this.ctx = ctx; this.env = env; this.sql = ctx.storage.sql;
@@ -300,6 +355,8 @@ export class NotamStore {
     catch (e) { const m = String(e && e.message || e).slice(0, 300); this.set('err', { at: now, m }); console.log(JSON.stringify({ notams: 'pull failed', m })); }
   }
   async fetch(req) {
+    /* the same class also serves the logbook copies of one account each; those objects have no alarm */
+    if (new URL(req.url).pathname == '/copies') return new Response(JSON.stringify(await (this.copy ||= new LogCopies(this.sql)).post(await req.json())), { headers: { 'content-type': 'application/json' } });
     if (await this.ctx.storage.getAlarm() == null) await this.ctx.storage.setAlarm(Date.now());
     const H = { 'content-type': 'application/json; charset=utf-8' }, now = Date.now(), J = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: H });
     const sys = nmsEnv(this.env), since = this.get('since'), err = this.get('err');
@@ -425,6 +482,10 @@ const pwRule = pw => { if (typeof pw != 'string' || pw.length < 10) throw new Ht
 async function setPw(u, pw, env) { u.salt = rnd(16); u.iter = Math.min(100000, +env.PBKDF2_ITER || 100000); u.hash = await pwHash(pw, u.salt, u.iter); }
 const flightMeta = (id, name, f, at) => ({ id, name: String(name || '').slice(0, 80) || 'Flight', route: f && typeof f == 'object' ? [f.dep, f.dst].filter(Boolean).join('–') : '', etd: f && f.etd || '', at });
 
+/* times per part; a password change used to overwrite them with one number */
+const atOf = d => d.at && typeof d.at == 'object' ? d.at : {};
+const logN = l => l && Array.isArray(l.list) ? l.list.length : -1;
+
 export async function accounts(req, env, path) {
   const K = kv(env), m = req.method;
   if (path == '/auth/register' && m == 'POST') {
@@ -446,20 +507,41 @@ export async function accounts(req, env, path) {
     await setPw(u, b.newPassword, env); await K.put('user:' + s.email, JSON.stringify(u));
     const ss = (await K.get('sessions:' + s.uid, 'json')) || [];
     await Promise.all(ss.filter(x => x.key != s.key).map(x => K.delete(x.key))); await K.put('sessions:' + s.uid, JSON.stringify(ss.filter(x => x.key == s.key)));
-    if ('conn' in b) { const d = await K.get(D, 'json') || {}; d.conn = b.conn; d.at = Date.now(); await K.put(D, JSON.stringify(d)); }
+    if ('conn' in b) { const d = await K.get(D, 'json') || {}; d.conn = b.conn; d.at = { ...atOf(d), conn: Date.now() }; await K.put(D, JSON.stringify(d)); }
     return { ok: true };
   }
   if (path == '/auth/delete' && m == 'POST') {
     const b = await body(req); await checkPw(env, s.email, b.password);
     const list = await K.get(FL, 'json') || [], ss = (await K.get('sessions:' + s.uid, 'json')) || [];
+    if (env.NOTAMS) await copies(env, s.uid, { op: 'clear' });
     await Promise.all([...list.map(f => K.delete(F(f.id))), ...ss.map(x => K.delete(x.key)), K.delete('sessions:' + s.uid), K.delete(FL), K.delete(D), K.delete('user:' + s.email), K.delete(s.key)]);
     return { ok: true };
   }
-  if (path == '/data' && m == 'GET') { const d = await K.get(D, 'json') || {}; return { settings: d.settings ?? null, flight: d.flight ?? null, conn: d.conn ?? null, logbook: d.logbook ?? null, at: d.at || {}, flights: await K.get(FL, 'json') || [] }; }
+  if (path == '/data' && m == 'GET') { const d = await K.get(D, 'json') || {}; return { settings: d.settings ?? null, flight: d.flight ?? null, conn: d.conn ?? null, logbook: d.logbook ?? null, at: atOf(d), flights: await K.get(FL, 'json') || [] }; }
   if (path == '/data' && m == 'PUT') {
-    const b = await body(req), d = await K.get(D, 'json') || {}, now = Date.now(); d.at = d.at || {};
-    ['settings', 'flight', 'conn', 'logbook'].forEach(k => { if (k in b) { d[k] = b[k]; d.at[k] = now; } });
-    await K.put(D, JSON.stringify(d)); return { ok: true, at: d.at };
+    const b = await body(req), d = await K.get(D, 'json') || {}, now = Date.now(); d.at = atOf(d);
+    let logAt = now, backup;
+    if ('logbook' in b) {
+      if (logN(b.logbook) < 0) throw new HttpError(400, 'The logbook is not complete and was not saved.');
+      const base = b.base && isFinite(b.base.logbook) ? +b.base.logbook : null, was = +d.at.logbook || 0, clash = () => new HttpError(409, 'The logbook was changed on another device.');
+      if (base != null && was > base) throw clash();
+      if (env.NOTAMS) {
+        const q = { op: 'put', base, kvAt: logN(d.logbook) >= 0 ? was : 0, n: logN(b.logbook), doc: JSON.stringify(b.logbook), keep: b.keep || '' };
+        /* the logbook is saved even if the copy fails; the app is told */
+        let r = null; try { r = await copies(env, s.uid, q); if (r.need) r = await copies(env, s.uid, { ...q, prev: JSON.stringify(d.logbook), prevN: logN(d.logbook) }); } catch { r = null; }
+        if (r && r.conflict) throw clash();
+        backup = !!(r && r.at); if (backup) logAt = r.at;
+      }
+    }
+    ['settings', 'flight', 'conn', 'logbook'].forEach(k => { if (k in b) { d[k] = b[k]; d.at[k] = k == 'logbook' ? logAt : now; } });
+    await K.put(D, JSON.stringify(d)); return { ok: true, at: d.at, ...(backup === undefined ? {} : { backup }) };
+  }
+  const bm = path.match(/^\/data\/logbook\/backups(?:\/([0-9x-]{2,20}))?$/);
+  if (bm && m == 'GET') {
+    if (!env.NOTAMS) throw new HttpError(501, 'The data proxy has no store for automatic backups.');
+    const r = await copies(env, s.uid, bm[1] ? { op: 'get', id: bm[1] } : { op: 'list' });
+    if (r.missing) throw new HttpError(404, 'This backup no longer exists.');
+    return r;
   }
   const fm = path.match(/^\/data\/flights\/([A-Za-z0-9_-]{6,40})$/);
   if (fm) {

@@ -5,6 +5,15 @@ MAJOR for changes that need action from the user (for example saved data that mu
 Versions before 1.0.0 are pre-releases; 1.0.0 follows once NOTAMs load from a live source.
 The newest version stands first and matches `VERSION` in `index.html`.
 
+## 0.24.0 – 2026-12-26 · stable
+
+- Logbook: automatic backup in your account. One copy for every day with changes, kept 60 days, then one per month for good, plus the version before entries are removed or two devices are merged. List, download and restore under Import/Export.
+- Logbook: changes made on two devices are put together flight by flight. Before, the device that saved last overwrote the other one.
+- Logbook: a reminder when the last backup saved to a device is older than 30 days.
+- Restoring a backup file brings everything back. Before, it left out equal flights without off-block time, the signature, the cover picture and some expiry dates.
+- CSV export: FSTD sessions keep their start time.
+- Accounts: saving works again after a password change; signing out first sends unsent changes.
+
 ## 0.23.1 – 2026-12-23
 
 - Removed the explanatory text and the button "Clear flight data" at the end of the briefing page.
