@@ -324,17 +324,17 @@ describe('Live data: NOTAM filter',()=>{
   const c={from:Date.UTC(2026,11,9,9,0),to:Date.UTC(2026,11,9,12,0),cat:'dep'};
   eq(W.nWhy({b:'2612080600',c:'2612090830'},c),'not valid at flight time');eq(W.nWhy({b:'2612091230',c:'2612091600'},c),'not valid at flight time');
   eq(W.nWhy({b:'2612090830',c:'2612090905'},c),'');eq(W.nWhy({b:'2601010000',c:'PERM'},c),'')});
- test('NOTAM period: at flight time, ETD + 6 h to 7 days, all; later ones are marked',()=>{const S=W.S,keep=[S.notams,S.nsrc,S.nhide,S.n_per],sel=FD.getElementById('n_per');
+ test('NOTAM period: active, ETD + 2 to 24 h, all; later ones are marked and coloured by their start',()=>{const S=W.S,keep=[S.notams,S.nsrc,S.nhide,S.n_per];
   const H=36e5,d=W.nCtx({tripMin:60}).from+H,f=h=>{const t=new Date(d+h*H),p=x=>String(x).padStart(2,'0');return p(t.getUTCFullYear()%100)+p(t.getUTCMonth()+1)+p(t.getUTCDate())+p(t.getUTCHours())+p(t.getUTCMinutes())};
-  const L=[[-20,-5],[-20,20],[5,9],[11,15],[23,30],[47,60],[160,170],[400,500]];
+  const L=[[-20,-5],[-20,20],[3,9],[11,15],[23,30],[47,60],[160,170],[400,500]];
   try{S.nhide={};S.notams=L.map(([b,c],i)=>'A000'+i+'/26 NOTAMN\nA) '+S.dep+' B) '+f(b)+' C) '+f(c)+'\nE) X'+i).join('\n\n');
-   const seen=v=>{sel.value=v;sel.dispatchEvent(new Event('input',{bubbles:true}));sel.dispatchEvent(new Event('change',{bubbles:true}));W.render();return[...FD.querySelectorAll('#nList .ngrp .notam')].map(x=>x.textContent.match(/A000(\d)/)[1]).join('')};
-   eq(['0','6','12','24','48','168','all'].map(seen),['1','12','123','1234','12345','123456','1234567']);
-   seen('6');const C=[...FD.querySelectorAll('#nList .ngrp .notam')];eq(C.map(x=>/after the flight/.test(x.textContent)),[false,true]);eq(FD.querySelector('#nList .hidn'),null,'nothing folded');ok(!/A000[03-7]/.test(FD.getElementById('nList').textContent+FD.getElementById('sheet').textContent+W.sheetText()),'outside the period: gone everywhere');has(FD.getElementById('nEmpty').textContent,'6 not valid up to ETD + 6 h are not shown');
+   const seen=v=>{FD.getElementById('nFltB').click();FD.querySelector('[data-nf="per:'+v+'"]').click();FD.getElementById('nfOk').click();return[...FD.querySelectorAll('#nList .ngrp .notam')].map(x=>x.textContent.match(/A000(\d)/)[1]).join('')};
+   eq(['0','2','4','12','24','all'].map(seen),['1','1','12','123','1234','1234567']);eq([...FD.querySelectorAll('#nList .ngrp .notam')].map(x=>(x.className.match(/ (t\w+)/)||[])[1]||''),['','t4','t12','t24','tx','tx','tx']);
+   seen('4');const C=[...FD.querySelectorAll('#nList .ngrp .notam')];eq(C.map(x=>/after the flight/.test(x.textContent)),[false,true]);eq(FD.querySelector('#nList .hidn'),null,'nothing folded');ok(!/A000[03-7]/.test(FD.getElementById('nList').textContent+FD.getElementById('sheet').textContent+W.sheetText()),'outside the period: gone everywhere');has(FD.getElementById('nEmpty').textContent,'6 not valid up to ETD + 4 h are not shown');
    ok(W.sheetText().includes('A0002/26 '+S.dep+' (after the flight):'),'marked in the text');has(FD.getElementById('sheet').textContent,'after the flight');
    seen('all');has(FD.getElementById('nEmpty').textContent,'1 expired before the flight is not shown');
-   eq(W.nEnd(0,10*H,'6'),10*H,'never shorter than the flight');eq(W.clean(Object.assign({},S,{n_per:'99'})).n_per,'0')}
-  finally{[S.notams,S.nsrc,S.nhide,S.n_per]=keep;sel.value=S.n_per;W.save&&W.save();W.render()}});
+   eq(W.nEnd(0,10*H,'6'),10*H,'never shorter than the flight');eq(W.clean(Object.assign({},S,{n_per:'99'})).n_per,'0');eq(['6','48','168'].map(v=>W.clean(Object.assign({},S,{n_per:v})).n_per),['12','all','all'],'old choices')}
+  finally{[S.notams,S.nsrc,S.nhide,S.n_per]=keep;W.save&&W.save();W.render()}});
  test('En route: outside the corridor is set aside, inside or FIR-wide (999 NM) is kept, aerodromes are never',()=>{
   const legs=[[{lat:48,lon:9},{lat:48,lon:10}]],c={legs,corr:10,cat:'enr'},q=(lat,r)=>'Q) EDGG/QRRCA/IV/BO/W/000/055/'+lat+'N00930E'+r;
   eq(W.nWhy({txt:q('4830','005')},c),'outside the route corridor');eq(W.nWhy({txt:q('4810','005')},c),'');eq(W.nWhy({txt:q('4830','999')},c),'');
@@ -882,11 +882,35 @@ describe('NOTAM sources and flight plan copy',()=>{
  const fwin=()=>document.getElementById('app').contentWindow;
  test('No FAA fields in Settings, no NOTAM source card; the source stays named above the list',()=>{for(const id of['c_faaId','c_faaSecret','nfir'])ok(!FD.getElementById(id),id);
   ok(![...FD.querySelectorAll('#notams h3')].some(h=>/NOTAM source/.test(h.textContent)),'card');ok(FD.getElementById('nSrc').textContent.length>10,'source line');eq(W.clean(Object.assign(W.DEF(),{nfir:'LFFF'})).nfir,undefined)});
+ test('NOTAM card: kind, issue time, plain title, badges, validity, schedule, limits; original text behind the arrow',()=>{const S=W.S,keep=[S.notams,S.nsrc,S.nhide,S.nstar,S.n_sort,S.rules],g=id=>FD.getElementById(id),L=()=>g('nList');
+  const T=(id,c,x='',tr='IV',b='2601010000')=>id+' NOTAMR B5830/26\nQ) LFMM/'+c+'/'+tr+' /NBO/A /000/999/4522N00520E005\nA) '+S.dep+' B) '+b+' C) 2704112000 EST'+x;
+  try{S.nhide={};S.nstar={};S.n_sort='subj';S.rules='IFR';W.applyNotams({source:'FAA',notams:[{id:'B6262/26',iss:'2612220814',txt:T('B6262/26','QFALT','\nD) SAT SUN H24\nE) FIRST LINE\nSECOND <b>LINE\nF) SFC G) FL100','I')},{id:'B0002/26',iss:'2612240900',txt:T('B0002/26','QMRLC','\nE) RWY CLSD.')}]},[]);
+   const n=W.splitN(S.notams)[0];eq([n.kind,n.ref,n.est,n.d,n.lo,n.hi,n.code,n.traf,n.purp,n.scope,n.e],['R','B5830/26',true,'SAT SUN H24','SFC','FL100','FALT','I','NBO','A','FIRST LINE\nSECOND <b>LINE']);
+   const card=()=>[...L().querySelectorAll('.ngrp .notam')].find(x=>/B6262/.test(x.textContent)),c=card().textContent;['B6262/26 R B5830/26','22-Dec-26 08:14 UTC','Aerodrome limited to','IFR','NBO','SAT SUN H24 (UTC)','SFC – FL100','estimated','SECOND <b>LINE'].forEach(x=>has(c,x));ok(!/VFR/.test(c),'only IFR');ok(!card().querySelector('pre'),'closed');
+   card().querySelector('[data-no]').click();has(card().querySelector('pre').textContent,'Q) LFMM/QFALT');card().querySelector('[data-no]').click();ok(!card().querySelector('pre'),'closed again');
+   eq(g('nCount').textContent,'2 of 2');eq([...L().querySelectorAll('.ngrp .nid')].map(x=>x.textContent.slice(0,8)),['B6262/26','B0002/26'].sort((a,b)=>W.nSub(S.notams.slice(S.notams.indexOf(a)))=='ad'?-1:1));
+   S.n_sort='new';W.render();eq([...L().querySelectorAll('.ngrp .nid')].map(x=>x.textContent.slice(0,8)),['B0002/26','B6262/26'],'newest first');
+   card().querySelector('.nid').click();ok(card().classList.contains('hid'),'hidden, still in its place');has(card().textContent,'FIRST LINE…');ok(!/SECOND/.test(card().textContent),'first line only');ok(!W.sheetText().includes('B6262/26 '+S.dep),'hidden: not in the briefing');
+   card().click();ok(!card().classList.contains('hid'),'back');ok(W.sheetText().includes('B6262/26 '+S.dep),'back in the briefing');
+   card().querySelector('[data-ns]').click();g('nStarB').click();eq(g('nCount').textContent,'1 of 2');ok(W.sheetText().includes('B0002/26'),'the star filter does not change the briefing');g('nStarB').click();
+   const f=g('nFind');f.value='rwy';f.dispatchEvent(new Event('input',{bubbles:true}));eq(g('nCount').textContent,'1 of 2');f.value='';f.dispatchEvent(new Event('input',{bubbles:true}))}
+  finally{[S.notams,S.nsrc,S.nhide,S.nstar,S.n_sort,S.rules]=keep;W.save&&W.save();W.render()}});
+ test('NOTAM filter: traffic follows the flight rules; traffic and scope change the list, not the briefing',()=>{const S=W.S,K=['notams','nsrc','nhide','nstar','n_traf','n_trafR','n_scope','n_per','rules'],keep=K.map(k=>S[k]),g=id=>FD.getElementById(id);
+  const T=(id,tr,sc)=>({id,txt:id+' NOTAMN\nQ) EDGG/QOBCE/'+tr+'/NBO/'+sc+'/000/999/4841N00913E005\nA) '+S.dep+' B) 2601010000 C) PERM\nE) TEXT '+id}),L=()=>[...FD.querySelectorAll('#nList .ngrp .nid')].map(x=>x.textContent.slice(4,5)).sort().join(''),B=()=>['1','2','3','4'].filter(i=>W.sheetText().includes('TEXT A000'+i)).join('');
+  try{S.nhide={};S.nstar={};S.n_traf=S.n_scope='';S.n_per='0';S.rules='VFR';W.applyNotams({source:'FAA',notams:[T('A0001/26','I','A'),T('A0002/26','V','AE'),T('A0003/26','IV','W'),T('A0004/26','IV','E')]},[]);
+   eq([W.nTraf(),L(),B()],['VFR','234','234']);S.rules='IFR';W.render();eq([W.nTraf(),L(),B()],['IFR','134','134']);
+   W.nfSet('traf','all');eq([L(),B()],['1234','134'],'all: listed, briefing unchanged');has(g('nFltT').textContent,'The briefing keeps every IFR NOTAM');ok(g('nFltB').classList.contains('act'));W.nfSet('traf','VFR');eq([L(),B()],['234','134']);
+   S.rules='VFR';W.render();eq(W.nTraf(),'VFR');S.rules='IFR';S.n_trafR='VFR';W.render();eq([W.nTraf(),L()],['IFR','134'],'new flight rules win');
+   W.nfSet('scope','w');eq([L(),B()],['3','134']);W.nfSet('scope','ae');eq(L(),'14');
+   g('nFltB').click();ok(!g('nFlt').hidden);eq(FD.querySelector('[data-nf="traf:IFR"]').getAttribute('aria-pressed'),'true');g('nfReset').click();eq([S.n_traf,S.n_scope,S.n_per],['','','0']);g('nfOk').click();ok(g('nFlt').hidden);ok(!FD.body.classList.contains('modal'));ok(!g('nFltB').classList.contains('act'))}
+  finally{K.forEach((k,i)=>S[k]=keep[i]);W.save&&W.save();W.render()}});
+ test('NOTAM titles, dates and time left',()=>{const t=c=>W.nTitle({code:c}),now=Date.UTC(2026,11,26,11);eq(['MRLC','OLAS','RRCA','WULW','PICH','FAXX','KKKK','XXCH','','ZZQQ'].map(t),['Runway closed','Obstacle lights unserviceable','Restricted area activated','Unmanned aircraft will take place','Instrument approach procedure changed','Aerodrome','Checklist','Other information changed','Other information','Other information']);
+  eq([W.nDate('2612220814',now),W.nDate('2704112000',now),W.nDate('PERM',now)],['22-Dec 08:14 UTC','11-Apr-27 20:00 UTC','']);eq([W.nIn('2704112000',now),W.nIn('2612261400',now),W.nIn('2612250000',now)],['in 106d','in 3h','ended'])});
  test('NOTAMs are sorted by subject from the Q code within each group',()=>{const q=(id,c)=>({id,ad:W.S.dep,txt:id+' NOTAMN\nQ) EDGG/'+c+'/IV/BO /A /000/999/4841N00913E005\nA) '+W.S.dep+' B) 2601010000 C) PERM\nE) TEXT'});
   eq(['QFALC','QMRLC','QLAAS','QICAS','QNVAS','QGWAU','QSTLC','QCDAS','QACXX','QRRCA','QWULW','QPICH','QOBCE','QOLAS','QOAXX','QKKKK','QAEXX'].map(c=>W.nSub(q('A0001/26',c).txt)),['ad','rwy','rwy','nav','nav','nav','atc','atc','asp','asp','wrn','prc','obs','obs','oth','oth','asp']);
   eq([W.nSub('no Q line'),W.nSub('')],['oth','oth']);
   const keep=[W.S.notams,W.S.nsrc,W.S.nhide];try{W.applyNotams({source:'FAA',notams:[q('A0001/26','QOBCE'),q('A0002/26','QSTLC'),q('A0003/26','QMRLC'),{id:'A0004/26',txt:'A0004/26 NOTAMN\nA) '+W.S.dep+' B) 2601010000 C) PERM\nE) PLAIN'}]},[]);
-   const g=FD.querySelector('#nList .ngrp[data-cat="dep"]');eq([...g.querySelectorAll('.nsub')].map(x=>x.dataset.sub),['rwy','atc','obs','oth']);eq([...g.querySelectorAll('.nh span:first-child')].map(x=>x.textContent),['A0003/26','A0002/26','A0001/26','A0004/26']);
+   const g=FD.querySelector('#nList .ngrp[data-cat="dep"]');eq([...g.querySelectorAll('.nsub')].map(x=>x.dataset.sub),['rwy','atc','obs','oth']);eq([...g.querySelectorAll('.nid')].map(x=>x.textContent),['A0003/26 N','A0002/26 N','A0001/26 N','A0004/26 N']);
    has(FD.getElementById('sheet').textContent,'Runways, taxiways and lighting');has(W.sheetText(),' Obstacles:\n  A0001/26')}
   finally{[W.S.notams,W.S.nsrc,W.S.nhide]=keep;W.render()}});
  test('Test NOTAMs and places without NOTAMs stand out in the list and in the briefing',()=>{const keep=[W.S.notams,W.S.nsrc,W.S.nhide];

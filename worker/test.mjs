@@ -188,6 +188,8 @@ await T('No source configured gives a clear error', async () => {
   assert.equal(r.status, 400); assert.match((await r.json()).error, /set FAA_CLIENT_ID and FAA_CLIENT_SECRET in the worker/);
 });
 
+await T('NOTAMs carry the time of issue', async () => { const r = notamRec({ properties: { coreNOTAMData: { notam: { id: '1', number: 'A0001/26', type: 'N', issued: '2026-12-22T08:14:00.000Z', effectiveStart: '2026-12-22T09:00:00Z', effectiveEnd: 'PERM', text: 'X', icaoLocation: 'EDDS' } } } }, Date.UTC(2026, 11, 26)); assert.equal(r.iss, '2612220814'); });
+
 /* ---------- accounts ---------- */
 function memKV() { const m = new Map(); return { m,
   async get(k, t) { const e = m.get(k); if (!e || (e.exp && e.exp < Date.now())) return null; return t == 'json' ? JSON.parse(e.v) : e.v; },
