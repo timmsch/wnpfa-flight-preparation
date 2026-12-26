@@ -14,7 +14,7 @@
  * Routes:
  *   GET  /wx?ids=EDDS,EDNY      → {metar:{EDDS:'METAR …'}, taf:{EDDS:'TAF …'}}
  *   POST /notams                 body {locations:['EDDS','EDGG'], enroute?:['EDGG'], near?:[aerodromes along the route], route?:[[lat,lon],…]}
- *                                → {source, test, asOf, warning, none, firs:[FIRs found along the route], notams:[{id, ad, txt}]} from the NOTAM store
+ *                                → {source, test, asOf, warning, none, firs:[FIRs found along the route], notams:[{id, ad, txt, iss?}]} from the NOTAM store; iss = time of issue, YYMMDDHHMM
  *   GET  /notams/status          → how full and how fresh the NOTAM store is
  *   POST /airspace               body {bbox:[minLon,minLat,maxLon,maxLat], countries:['DE',…]} → {airspaces:[{name, type, cls, lo, hi, poly:[[lat,lon]]}]}  (openAIP, key OPENAIP_KEY)
  *   GET  /tiles/z/x/y.png        openAIP map tile (airspace, airports, navaids) with OPENAIP_KEY; only for pages from ALLOWED_ORIGINS (Referer)
@@ -116,7 +116,7 @@ export function notamRec(item, now, full) {
   const kind = (t.txt.match(/^\S+\s+NOTAM([NRC])\b/) || [])[1] || String(n.type || 'N').toUpperCase(), ref = (t.txt.match(/^\S+\s+NOTAM[RC]\s+([A-Z]\d{4}\/\d{2})/) || [])[1] || '';
   /* for an estimated end the FAA repeats that end as the cancellation date: such a NOTAM stays in force until it is replaced or cancelled */
   const gone = kind == 'C' || (end != null && end <= now) || (!full && cnl != null && cnl <= now && !(est && n.cancelationDate == n.effectiveEnd));
-  return { k: String(n.id || t.id + '|' + t.ad), num: t.id, ad: t.ad, txt: t.txt, locs: notamLocs(t.txt, t.ad), cls: String(n.classification || ''), upd: tms(n.lastUpdated) || 0, end, ref, gone };
+  return { k: String(n.id || t.id + '|' + t.ad), num: t.id, ad: t.ad, txt: t.txt, locs: notamLocs(t.txt, t.ad), cls: String(n.classification || ''), upd: tms(n.lastUpdated) || 0, end, ref, gone, iss: isoY(n.issued) };
 }
 /* reads a JSON text of any size piece by piece and hands over every object that stands directly in the outermost array */
 export class JsonItems {
@@ -160,7 +160,7 @@ async function readHead(rd, max) {
   return { h, end };
 }
 const PART = 6e5;
-const pack = r => [r.k, r.num, r.ad, r.upd, r.end, r.txt, qFir(r.txt)];
+const pack = r => [r.k, r.num, r.ad, r.upd, r.end, r.txt, qFir(r.txt), ...(r.iss ? [r.iss] : [])];
 /* FIR of the Q line; codes for several FIRs (EDXX) do not count */
 const qFir = txt => { const m = txt.match(/\bQ\)\s*([A-Z]{4})\s*\//); return m && !/XX$/.test(m[1]) ? m[1] : ''; };
 const RAD = Math.PI / 180;
@@ -363,7 +363,7 @@ export class NotamStore {
     if (req.method == 'GET') return J({ system: sys, asOf: since ? isoZ(since) : null, bulk: Object.fromEntries(CLASSES.map(c => [c, this.cls(c).info])), delta: this.get('delta'), gap: this.gap(), error: err });
     if (!this.cls(CLASSES[0]).ok) return J({ error: 'The NOTAM store is being filled from the FAA. Try again in a few minutes.' + (err ? ' Last error: ' + err.m : '') }, 503);
     const q = await req.json(), locs = q.locations, by = new Map(), none = [], pts = gcPoints(q.route), all = l => this.rows('SELECT v FROM p WHERE loc=?', l).flatMap(r => JSON.parse(r.v));
-    const far = new Set(q.enroute), add = (L, cut) => L.forEach(x => { if ((x[4] != null && x[4] <= now) || (cut && farOff(x[5], pts))) return; by.set(x[1] + '|' + x[5].replace(/\s+/g, ' '), { id: x[1], ad: x[2], txt: x[5] }); });
+    const far = new Set(q.enroute), add = (L, cut) => L.forEach(x => { if ((x[4] != null && x[4] <= now) || (cut && farOff(x[5], pts))) return; by.set(x[1] + '|' + x[5].replace(/\s+/g, ' '), { id: x[1], ad: x[2], txt: x[5], ...(x[7] ? { iss: x[7] } : {}) }); });
     /* the FIRs crossed: those the NOTAMs of the aerodromes along the route name in their Q line */
     const firs = new Set(), take = L => L.forEach(x => { if (x[6]) firs.add(x[6]); });
     for (const l of locs) { const L = all(l); if (!far.has(l)) take(L); if (!L.length) none.push(l); add(L, far.has(l)); }

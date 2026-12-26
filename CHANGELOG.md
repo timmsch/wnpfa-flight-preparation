@@ -5,6 +5,12 @@ MAJOR for changes that need action from the user (for example saved data that mu
 Versions before 1.0.0 are pre-releases; 1.0.0 follows once NOTAMs load from a live source.
 The newest version stands first and matches `VERSION` in `index.html`.
 
+## 0.25.0 – 2026-12-26
+
+- NOTAMs in a new layout: number with N/R and the NOTAM it replaces, time of issue, plain title from the Q code, badges for VFR/IFR, scope and purpose, then the text, validity with the time left, schedule and height limits. The bar is red for NOTAMs valid during the flight and yellow for later ones.
+- NOTAMs: headings by subject, or sorted by newest or start time; search, stars and the number shown. The arrow opens the original text.
+- Hidden NOTAMs stay in their place, dimmed and with the first line only. Tap the number to hide, tap the dimmed NOTAM to show it again.
+
 ## 0.24.0 – 2026-12-26 · stable
 
 - Logbook: automatic backup in your account. One copy for every day with changes, kept 60 days, then one per month for good, plus the version before entries are removed or two devices are merged. List, download and restore under Import/Export.
