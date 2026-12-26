@@ -1,0 +1,54 @@
+# Changelog
+
+Version numbers are MAJOR.MINOR.PATCH: PATCH for fixes, MINOR for new functions,
+MAJOR for changes that need action from the user (for example saved data that must be converted).
+Versions before 1.0.0 are pre-releases; 1.0.0 follows once NOTAMs load from a live source.
+The newest version stands first and matches `VERSION` in `index.html`.
+
+## 0.14.0 – 2026-12-23
+
+- NOTAMs: within departure, destination, alternate and en route they are sorted by subject (aerodrome, runways, navaids, ATC, airspace, warnings, procedures, obstacles, other), in the list, the briefing sheet and the text.
+- NOTAMs: the "NOTAM source" card is gone. The source is named above the list, and the FIRs now include every country the route crosses or comes close to.
+- Settings: the FAA client ID and secret are gone; the data proxy holds the access for every account. Values saved earlier are deleted.
+
+## 0.13.0 – 2026-12-23
+
+- NOTAMs: a VFR flight shows no NOTAMs that are for IFR traffic only, an IFR flight none that are for VFR traffic only. They stay readable under "Set aside". Closures of an aerodrome, runway or taxiway always stay in the list.
+- NOTAMs: checklists of NOTAMs in force are set aside.
+
+## 0.12.1 – 2026-12-23
+
+- NOTAMs: aerodromes and FIRs are requested one after the other, because the FAA allows about one request per second. Loading takes about ten seconds for a flight.
+- Accounts: more room for saving flights with many NOTAMs.
+
+## 0.12.0 – 2026-12-23
+
+- NOTAMs: prepared for the FAA's new NOTAM Management Service (NMS). Access starts with the FAA test system, whose NOTAMs are marked in red as test data, not for flight.
+- NOTAMs: aerodromes and FIRs for which the source delivered no NOTAM are named in the NOTAM list and in the briefing.
+
+## 0.11.2 – 2026-12-23
+
+- Release notes are published for every version, also when several pull requests are merged in a row. No change in the app itself.
+
+## 0.11.1 – 2026-12-23
+
+- Aircraft: the D-EKDM text names the empty mass from the weighing report of 23.08.2024 instead of asking to enter it.
+
+## 0.11.0 – 2026-12-23
+
+- Fuel: the distance always comes from the route at the top of the page and can no longer be changed by hand. Only when the position of an aerodrome is unknown is it still entered.
+
+## 0.10.0 – 2026-12-23
+
+- Performance: elevation, runway heading, runway length and paved or grass come from the database and can no longer be changed by hand. Runway, dry or wet, and slope are still chosen by the pilot.
+- Aerodromes without runway data in the database: the runway is still entered by hand, and no values of the aerodrome chosen before stay in the fields.
+
+## 0.9.0 – 2026-12-23
+
+First numbered version. It contains everything up to pull request #86.
+Still missing for 1.0.0: access to a live NOTAM source.
+
+- Briefing: weather, performance, fuel, aircraft, route, flight plan draft, saved briefings.
+- Logbook: flights, totals, limits, qualifications, pilots, aircraft, airfields, import, export, print.
+- Accounts with sync, settings, signature.
+- New: the version is shown at the bottom of every page and links to the release notes.

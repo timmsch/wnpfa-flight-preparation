@@ -1,0 +1,21 @@
+# Deploy with: npx wrangler deploy   (in this folder)
+name = "wnpfa-proxy"
+main = "proxy.js"
+compatibility_date = "2024-09-01"
+keep_vars = true
+
+[ai]
+binding = "AI"
+
+[[durable_objects.bindings]]
+name = "NOTAMS"
+class_name = "NotamStore"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["NotamStore"]
+
+# user accounts: put in the ID of your KV namespace
+# [[kv_namespaces]]
+# binding = "ACCOUNTS"
+# id = "..."
