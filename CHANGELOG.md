@@ -5,7 +5,7 @@ MAJOR for changes that need action from the user (for example saved data that mu
 Versions before 1.0.0 are pre-releases; 1.0.0 follows once NOTAMs load from a live source.
 The newest version stands first and matches `VERSION` in `index.html`.
 
-## 0.24.0 – 2026-12-26
+## 0.24.0 – 2026-12-26 · stable
 
 - Logbook: automatic backup in your account. One copy for every day with changes, kept 60 days, then one per month for good, plus the version before entries are removed or two devices are merged. List, download and restore under Import/Export.
 - Logbook: changes made on two devices are put together flight by flight. Before, the device that saved last overwrote the other one.
