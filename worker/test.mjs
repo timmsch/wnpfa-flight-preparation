@@ -253,6 +253,55 @@ await T('Accounts: change password (re-encrypted conn saved), logout, delete acc
   assert.equal((await A(env, '/auth/delete', 'POST', { password: 'another long one' }, t2)).status, 200);
   assert.deepEqual([...env.ACCOUNTS.m.keys()].filter(k => !k.startsWith('fail:')), []);
 });
+/* accounts with the store for logbook copies: one object per name, each with its own database */
+const CENV = () => { const O = new Map(), env = AENV(); env.NOTAMS = { idFromName: n => n, get: n => { if (!O.has(n)) { const db = new DatabaseSync(':memory:'), sql = { exec: (q, ...a) => { const s = db.prepare(q), r = /^\s*SELECT/i.test(q) ? s.all(...a) : (s.run(...a), []); return { toArray: () => r }; } }; O.set(n, new NotamStore({ storage: { sql, getAlarm: async () => { throw new Error('alarm touched'); }, setAlarm: async () => { throw new Error('alarm set'); } } }, env)); } const o = O.get(n); return { fetch: (u, x) => o.fetch(new Request(u, x)) }; } }; env.O = O; return env; };
+const LB = (ids, x = {}) => ({ v: 1, list: ids.map(id => ({ id, date: '2026-12-12', rmk: 'Ä "x" ' + id })), meta: {}, ...x });
+const atTime = async (iso, f) => { const o = Date.now; Date.now = () => Date.parse(iso); try { return await f(); } finally { Date.now = o; } };
+await T('Logbook copies: one per day with the last state, the version before entries are removed, separate per account', async () => {
+  const env = CENV(), put = (l, t, x = {}) => A(env, '/data', 'PUT', { logbook: l, ...x }, t).then(r => r.json()), ls = async t => (await (await A(env, '/data/logbook/backups', 'GET', undefined, t)).json()).backups;
+  await atTime('2026-12-20T10:00:00Z', async () => { const { token } = await reg(env); env.t = token; const r = await put(LB(['a', 'b']), token); assert.equal(r.backup, true); assert.deepEqual((await ls(token)).map(x => [x.id, x.n]), [['2026-12-20', 2]]); });
+  await atTime('2026-12-20T18:00:00Z', () => put(LB(['a', 'b', 'c']), env.t));
+  await atTime('2026-12-22T08:00:00Z', async () => {
+    await put(LB(['a', 'b', 'c', 'd']), env.t); await put(LB(['d']), env.t);
+    const L = await ls(env.t); assert.deepEqual(L.map(x => x.n).sort(), [1, 3, 4]); const x = L.find(y => y.n == 4); assert.match(x.why, /3 entries were removed/);
+    const g = await (await A(env, '/data/logbook/backups/' + x.id, 'GET', undefined, env.t)).json(); assert.deepEqual(g.logbook, LB(['a', 'b', 'c', 'd']));
+    assert.deepEqual((await (await A(env, '/data/logbook/backups/2026-12-20', 'GET', undefined, env.t)).json()).logbook, LB(['a', 'b', 'c']));
+    assert.equal((await A(env, '/data/logbook/backups/2020-01-01', 'GET', undefined, env.t)).status, 404);
+    const o = (await reg(env, 'two@example.com')).token; assert.deepEqual(await ls(o), []); assert.equal((await A(env, '/data/logbook/backups')).status, 401);
+    assert.equal((await A(env, '/auth/delete', 'POST', { password: 'correct horse' }, env.t)).status, 200); assert.equal([...env.O.values()][0].copy.rows('SELECT * FROM part').length, 0, 'copies deleted with the account');
+  });
+});
+await T('Logbook copies: the state from before this function is kept at the first save', async () => {
+  const env = CENV(), { token } = await reg(env), N = env.NOTAMS; delete env.NOTAMS;
+  await atTime('2026-12-20T10:00:00Z', () => 0); const r0 = await (await A(env, '/data', 'PUT', { logbook: LB(['a', 'b', 'c']) }, token)).json(); assert.ok(!('backup' in r0)); env.NOTAMS = N;
+  await A(env, '/data', 'PUT', { logbook: LB(['a']) }, token);
+  const L = (await (await A(env, '/data/logbook/backups', 'GET', undefined, token)).json()).backups; assert.deepEqual(L.map(x => x.n).sort(), [1, 3]);
+});
+await T('Logbook: a change based on an old copy is refused, also while KV still shows the old version', async () => {
+  const env = CENV(), { token } = await reg(env), put = (l, base, x = {}) => A(env, '/data', 'PUT', { logbook: l, base: { logbook: base }, settings: { v: base }, ...x }, token);
+  const a = await (await put(LB(['a']), 0)).json(), old = env.ACCOUNTS.m.get([...env.ACCOUNTS.m.keys()].find(k => k.startsWith('data:'))), oldV = { ...old };
+  const b = await (await put(LB(['a', 'b']), a.at.logbook)).json(); assert.ok(b.at.logbook > a.at.logbook);
+  assert.equal((await put(LB(['a', 'c']), a.at.logbook)).status, 409);
+  const d = await (await A(env, '/data', 'GET', undefined, token)).json(); assert.deepEqual(d.logbook.list.map(x => x.id), ['a', 'b']); assert.equal(d.settings.v, a.at.logbook, 'nothing of the refused request is saved');
+  env.ACCOUNTS.m.set([...env.ACCOUNTS.m.keys()].find(k => k.startsWith('data:')), oldV); assert.equal((await put(LB(['a', 'c']), a.at.logbook)).status, 409, 'stale KV');
+  assert.equal((await A(env, '/data', 'PUT', { logbook: { v: 1 } }, token)).status, 400); assert.equal((await A(env, '/data', 'PUT', { logbook: LB(['z']) }, token)).status, 200, 'an app without base still saves');
+});
+await T('Logbook copies: after 60 days one per month stays; large logbooks are split and come back unchanged', async () => {
+  const env = CENV(), { token } = await atTime('2026-01-01T08:00:00Z', () => reg(env)); const o = env.NOTAMS.get('acct:t'), post = q => o.fetch('https://store/copies', { method: 'POST', body: JSON.stringify(q) }).then(r => r.json());
+  let at = 0; for (let i = 0; i < 200; i++) await atTime(new Date(Date.UTC(2026, 0, 1 + i, 12)).toISOString(), async () => { at = (await post({ op: 'put', base: at, kvAt: at, n: i, doc: '{"list":[]}' })).at; });
+  const ids = (await post({ op: 'list' })).backups.map(x => x.id); assert.equal(ids[0], '2026-07-19'); assert.ok(ids.includes('2026-01-31') && ids.includes('2026-02-28') && ids.includes('2026-04-30') && !ids.includes('2026-03-15')); assert.ok(ids.length >= 60 && ids.length <= 66, ids.length);
+  let big = ''; for (let i = 0; i < 90000; i++) big += (Math.random() * 2 ** 53).toString(36) + (Math.random() * 2 ** 53).toString(36); const doc = JSON.stringify({ list: [], big }); const r = await post({ op: 'put', base: at, kvAt: at, n: 0, doc }); assert.ok(r.at);
+  const g = (await post({ op: 'list' })).backups[0]; assert.equal((await post({ op: 'get', id: g.id })).logbook.big, big);
+});
+await T('Logbook: saved even if the copy fails, and the app is told; saving works after a password change', async () => {
+  const env = CENV(), { token } = await reg(env), N = env.NOTAMS; env.NOTAMS = { idFromName: n => n, get: () => ({ fetch: async () => { throw new Error('down'); } }) };
+  const r = await (await A(env, '/data', 'PUT', { logbook: LB(['a']) }, token)).json(); assert.equal(r.backup, false); env.NOTAMS = N;
+  assert.equal((await A(env, '/auth/password', 'POST', { password: 'correct horse', newPassword: 'another long one', conn: { iv: '1' } }, token)).status, 200);
+  const d = await (await A(env, '/data', 'GET', undefined, token)).json(); assert.equal(d.at.logbook, r.at.logbook, 'times kept');
+  assert.equal((await A(env, '/data', 'PUT', { logbook: LB(['a', 'b']) }, token)).status, 200);
+  const k = [...env.ACCOUNTS.m.keys()].find(x => x.startsWith('data:')), v = JSON.parse(env.ACCOUNTS.m.get(k).v); v.at = 123; env.ACCOUNTS.m.set(k, { v: JSON.stringify(v), exp: 0 });
+  assert.equal((await A(env, '/data', 'PUT', { settings: { a: 1 } }, token)).status, 200, 'account damaged by an earlier password change');
+});
 await T('Accounts: clear error when KV is not bound; CORS allows Authorization', async () => {
   const r = await A({}, '/auth/login', 'POST', { email: 'a@b.de', password: 'x' }); assert.equal(r.status, 501);
   const p = await call('/data', { method: 'OPTIONS' }); assert.match(p.headers.get('access-control-allow-headers'), /authorization/); assert.match(p.headers.get('access-control-allow-methods'), /PUT/);

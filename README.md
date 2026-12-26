@@ -103,7 +103,8 @@ Everything lives in `index.html`: open it in a browser, no build step.
   form or the own-airfield list, or saved in earlier flights, are converted too, and searching
   the airfields for an IATA code finds the ICAO aerodrome. A code not in the database is listed under Airfields → Visited airfields, where it
   can be assigned the right ICAO code in all flights at once, or added as an own airfield.
-  JSON backup and restore of the whole logbook.
+  JSON backup and restore of the whole logbook. Signed in, the account also keeps automatic copies (one per day with changes for
+  60 days, then one per month, and the version before entries are removed or devices are merged); changes from two devices are merged per entry.
 - Sign-in required on the web version (GitHub Pages): without an account only the sign-in page
   is open; the briefing, logbook and
   settings appear once signed in. The account sits behind the account icon in the header.

@@ -196,7 +196,7 @@ body.set header .wrap>:not(.top),body.acc header .wrap>:not(.top),body.lgb heade
 @media print{body.printlog #lgPrintArea{display:block!important}#lgPrintArea .pgw{page-break-after:always;break-after:page}#lgPrintArea .pgw:last-child{page-break-after:auto;break-after:auto}#lgPrintArea .lgt{font-size:8pt;width:100%}#lgPrintArea h4{margin:0 0 4px;font:600 10pt sans-serif}
 #lgPrintArea .cover{text-align:center;padding-top:8mm;font-family:sans-serif}#lgPrintArea .cover img{max-width:200mm;max-height:95mm;object-fit:contain;display:block;margin:0 auto 6mm}#lgPrintArea .cover h1{font-size:30pt;margin:0 0 6mm}#lgPrintArea .cover table{margin:0 auto;border-collapse:collapse;font-size:12pt}#lgPrintArea .cover th{text-align:right;font-weight:400;color:#555;padding:2mm 4mm}#lgPrintArea .cover td{text-align:left;font-weight:600;padding:2mm 4mm}#lgPrintArea .cvf{margin-top:8mm;font-size:9pt;color:#666}}
 @media print and (orientation:portrait){body.printlog #lgPrintArea .pgw{position:relative;width:194mm;height:280mm;overflow:hidden}body.printlog #lgPrintArea .pgw>.pg{position:absolute;top:0;left:0;width:280mm;height:194mm;transform-origin:0 0;transform:translateX(194mm) rotate(90deg)}}
-.fl{list-style:none;margin:0;padding:0}.fl li{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--line)}.fl li span{flex:1 1 12em}
+.bkh{display:flex;gap:10px 14px;flex-wrap:wrap;align-items:center;margin:14px 0 0;padding:10px 14px;border-left:4px solid var(--warn);background:var(--panel);border-radius:6px}.bkh[hidden]{display:none}.bkh span{flex:1 1 16em}.fl{list-style:none;margin:0;padding:0}.fl li{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--line)}.fl li span{flex:1 1 12em}
 body:not(.set) #settings{display:none}
 .toast{font-size:14px;color:var(--ok);margin-left:8px}
 .acw{position:relative}
@@ -438,6 +438,7 @@ body.scr:not(.lgb):not(.set):not(.acc):not(.locked):not(.modal) .topfab{opacity:
 <section id="logbook" class="band"><div class="wrap">
  <div class="sh"><span class="big" style="font-size:40px">L</span><div><h2>Logbook</h2><p>Pilot logbook in the EASA format (FCL.050, AMC1 FCL.050) for private, instructional and commercial flying: recent experience per class and type (FCL.060), revalidation of class and type ratings (FCL.740.A), the FI certificate (FCL.940.FI), medical class 1 and 2, flight time limits (ORO.FTL) and expiry dates. Times are UTC block times (off-block to on-block). Kept in this browser and, when signed in, in your account.</p></div></div>
  <nav class="lgtabs" id="lgTabs" aria-label="Logbook sections"><a href="#logbook" data-tab="flights">Flights</a><a href="#logbook/totals" data-tab="totals">Total hours</a><a href="#logbook/quals" data-tab="quals">Qualifications</a><a href="#logbook/limits" data-tab="limits">Limits</a><a href="#logbook/check" data-tab="check">Check<span class="ckn" id="lgCkN"></span></a><a href="#logbook/pilots" data-tab="pilots">Pilots</a><a href="#logbook/aircraft" data-tab="aircraft">Aircraft</a><a href="#logbook/fields" data-tab="fields">Airfields</a><a href="#logbook/io" data-tab="io">Import / Export</a><a href="#logbook/print" data-tab="print">Print</a></nav>
+ <p class="bkh" id="bkHint" hidden><span id="bkHintT"></span><button id="bkHintB">Save backup now</button></p>
  <div class="lgpane" data-tab="flights">
  <div class="grid" id="lgStat"></div>
  <div class="lbar" style="margin-top:16px"><button id="lgFstdNew">New FSTD session</button><span class="sum" id="lgMsg"></span></div>
@@ -464,7 +465,8 @@ body.scr:not(.lgb):not(.set):not(.acc):not(.locked):not(.modal) .topfab{opacity:
  <div class="card"><h3>Brought forward</h3><p class="sum" style="margin-top:0">Totals from earlier logbooks (h:mm), counted in all totals. Use this instead of importing old flights one by one, or for hours from a paper logbook.</p>
    <div class="fr"><label class="f"><span>Total time</span><input data-lb="tot" id="lb_tot" inputmode="decimal" autocomplete="off"></label><label class="f"><span>PIC</span><input data-lb="pic" id="lb_pic" inputmode="decimal" autocomplete="off"></label><label class="f"><span>Dual</span><input data-lb="dual" id="lb_dual" inputmode="decimal" autocomplete="off"></label><label class="f"><span>Co-pilot</span><input data-lb="cop" id="lb_cop" inputmode="decimal" autocomplete="off"></label><label class="f"><span>Instructor</span><input data-lb="instr" id="lb_instr" inputmode="decimal" autocomplete="off"></label><label class="f"><span>Night</span><input data-lb="night" id="lb_night" inputmode="decimal" autocomplete="off"></label><label class="f"><span>IFR</span><input data-lb="ifr" id="lb_ifr" inputmode="decimal" autocomplete="off"></label><label class="f"><span>Single-pilot SE</span><input data-lb="se" id="lb_se" inputmode="decimal" autocomplete="off"></label><label class="f"><span>Single-pilot ME</span><input data-lb="me" id="lb_me" inputmode="decimal" autocomplete="off"></label><label class="f"><span>Multi-pilot</span><input data-lb="mp" id="lb_mp" inputmode="decimal" autocomplete="off"></label><label class="f"><span>Landings day</span><input data-lb="ldgD" id="lb_ldgD" inputmode="decimal" autocomplete="off"></label><label class="f"><span>Landings night</span><input data-lb="ldgN" id="lb_ldgN" inputmode="decimal" autocomplete="off"></label><label class="f"><span>FSTD</span><input data-lb="fstd" id="lb_fstd" inputmode="decimal" autocomplete="off"></label></div></div>
  <div class="card"><h3>Export</h3><p class="sum" style="margin-top:0">CSV with every column of the EASA logbook, to open in a spreadsheet or import into another logbook app. The backup (JSON) holds the whole logbook with qualifications, pilots, aircraft, airfields, expiry dates and totals brought forward, and restores through the import above.</p>
-  <div class="lbar"><button id="lgCsv">Export CSV</button><button id="lgBak">Backup (JSON)</button></div></div>
+  <div class="lbar"><button id="lgCsv">Export CSV</button><button id="lgBak">Backup (JSON)</button></div><p class="sum" id="bkLast" style="margin-bottom:0"></p></div>
+ <div class="card" id="bkCard"><h3>Automatic backup</h3><p class="sum" style="margin-top:0">While you are signed in, your account keeps a copy of the logbook for every day with changes: 60 days, then one per month for good. The version before entries are removed or two devices are merged is kept as well. These copies are in your account; save a backup to your device once a month too.</p><ul class="fl" id="bkList"></ul><p class="sum" id="bkMsg" style="margin-bottom:0"></p></div>
  </div>
  <div class="lgpane" data-tab="print" hidden>
  <div class="card"><h3>Print EASA logbook</h3><p class="sum" style="margin-top:0">All flights and FSTD sessions as logbook pages in A4 landscape (also where the browser prints portrait only: the pages are then turned on the sheet), optionally after a cover page, in the column layout of AMC1 FCL.050, with page totals, totals from previous pages (including the hours brought forward) and the grand total. Print to paper or save as PDF from the print dialog.</p>
@@ -1453,7 +1455,7 @@ const asTxt=a=>{const f=(l,g)=>!l?'?':l.d==0&&l.v==0?'GND':l.u==6?'FL'+l.v:fm(l.
 /* tests.html loads the app with ?test: no automatic sync, so test data never reaches a real account */
 const TESTMODE=/[?&]test\b/.test(location.search);
 /* version: raise VERSION and add a CHANGELOG.md entry in every pull request; the deploy workflow writes BUILD (branch, commit, date) */
-const VERSION='0.23.1',BUILD='';
+const VERSION='0.24.0',BUILD='';
 const verTxt=()=>'Flight Preparation v'+VERSION+(BUILD?' · '+BUILD:'');
 $('appVer').textContent=verTxt();
 const AKEY='wnpfa-acct',ATKEY='wnpfa-at',PKEY='wnpfa-pend';let ACCT=null,FLIGHTS=[],SYNC={dirty:{},timer:0,txt:''};
@@ -1461,6 +1463,28 @@ try{const a=JSON.parse(localStorage.getItem(AKEY)||'null');if(a&&a.token&&a.key)
 const saveA=()=>{try{if(ACCT)localStorage.setItem(AKEY,JSON.stringify(ACCT));else localStorage.removeItem(AKEY)}catch(e){}};
 const lat=()=>{try{return JSON.parse(localStorage.getItem(ATKEY)||'{}')||{}}catch(e){return{}}};
 const setLat=(k,t)=>{const o=lat();o[k]=t;try{localStorage.setItem(ATKEY,JSON.stringify(o))}catch(e){}};
+/* Logbook changed on two devices: every entry is compared with the version both started from (a hash per entry, kept as wnpfa-logbase),
+   so entries added, changed or deleted on either side all survive. Changed on both sides: this device's version stays; the other is in the automatic backup. */
+const BKEY='wnpfa-logbase',LSETS=['list','quals','pilots','aircraft','fields'];
+const canon=v=>Array.isArray(v)?'['+v.map(canon).join(',')+']':v&&typeof v=='object'?'{'+Object.keys(v).sort().filter(k=>v[k]!==undefined).map(k=>JSON.stringify(k)+':'+canon(v[k])).join(',')+'}':JSON.stringify(v===undefined?null:v);
+function hsh(v){const t=canon(v);let a=0xdeadbeef,b=0x41c6ce57;for(let i=0;i<t.length;i++){const c=t.charCodeAt(i);a=Math.imul(a^c,2654435761);b=Math.imul(b^c,1597334677)}
+ a=Math.imul(a^(a>>>16),2246822507)^Math.imul(b^(b>>>13),3266489909);b=Math.imul(b^(b>>>16),2246822507)^Math.imul(a^(a>>>13),3266489909);return((b>>>0)*2097152+(a>>>11)).toString(36)}
+const itId=x=>x&&x.id!=null&&x.id!==''?String(x.id):'#'+hsh(x);
+const logMap=L=>new Map((L||[]).filter(Boolean).map(x=>[itId(x),x]));
+function logBase(l){const o={meta:{}};LSETS.forEach(k=>{o[k]={};logMap(l[k]).forEach((x,id)=>o[k][id]=hsh(x))});Object.keys(l.meta||{}).forEach(k=>o.meta[k]=hsh(l.meta[k]));return o}
+const getBase=()=>{try{return JSON.parse(localStorage.getItem(BKEY)||'null')}catch(e){return null}};
+const setBase=b=>{try{if(b)localStorage.setItem(BKEY,JSON.stringify(b));else localStorage.removeItem(BKEY)}catch(e){try{localStorage.removeItem(BKEY)}catch(x){}}};
+/* one item on both sides, b = its hash in the common version */
+const merge1=(m,t,b)=>{const hm=m===undefined?undefined:hsh(m),ht=t===undefined?undefined:hsh(t);if(hm===ht)return m;if(m===undefined)return ht===b?undefined:t;if(t===undefined)return hm===b?undefined:m;return hm===b?t:m};
+function mergeLog(mine,theirs,base){base=base||{};const out={v:1,meta:{}};
+ LSETS.forEach(k=>{const M=logMap(mine[k]),T=logMap(theirs[k]),B=base[k]||{},key=k=='pilots'||k=='aircraft'||k=='fields'?REG[k].need:'';out[k]=[];
+  M.forEach((x,id)=>{const r=merge1(x,T.get(id),B[id]);if(r)out[k].push(r)});
+  const have=key?new Set(out[k].map(x=>fold(x[key]))):null;
+  T.forEach((x,id)=>{if(M.has(id))return;const r=merge1(undefined,x,B[id]);if(r&&!(have&&have.has(fold(x[key]))))out[k].push(r)})});
+ const mm=mine.meta||{},tm=theirs.meta||{},bm=base.meta||{};new Set([...Object.keys(tm),...Object.keys(mm)]).forEach(k=>{const r=merge1(mm[k],tm[k],bm[k]);if(r!==undefined)out.meta[k]=r});
+ return normLog(out)}
+/* the account's version (doc, saved at time t) comes in while this device has changes of its own */
+function mergeIn(doc,t){const th=normLog(JSON.parse(JSON.stringify(doc)));LOG=mergeLog(LOG,th,getBase());storeL();setBase(logBase(th));setLat('logbook',t);setPend('logbook',Date.now());SYNC.dirty.logbook=true;SYNC.keep=SYNC.keep||'merge'}
 /* Sync state per part (settings, flight, conn, logbook):
    wnpfa-at   = the account's time of the version this device last sent or received (server clock),
    wnpfa-pend = when this device changed the part and has not sent it yet (kept across reloads).
@@ -1480,10 +1504,12 @@ async function api(path,method='GET',body){const u=proxyUrl();if(!/^(https:\/\/[
  let r;try{r=await fetch(u+path,{method,headers:Object.assign({'content-type':'application/json'},ACCT&&ACCT.token?{authorization:'Bearer '+ACCT.token}:{}),body:body===undefined?undefined:JSON.stringify(body)})}catch(e){throw new Error('the server did not answer ('+e.message+')')}
  const j=await r.json().catch(()=>({}));
  if(r.status==401&&ACCT&&!/^\/auth\/(login|register)$/.test(path)&&!/password/i.test(j.error||'')){ACCT=null;saveA();SYNC.txt='Signed out: '+(j.error||'session ended')+'.';renderAcc()}
- if(!r.ok)throw new Error(j.error||'server error HTTP '+r.status);return j}
+ if(!r.ok)throw Object.assign(new Error(j.error||'server error HTTP '+r.status),{status:r.status});return j}
 async function signIn(email,pw,invite){email=(email||'').trim().toLowerCase();
  const j=await api(invite!=null?'/auth/register':'/auth/login','POST',invite!=null?{email,password:pw,invite}:{email,password:pw});
- ACCT={email:j.email,token:j.token,exp:j.expires,key:await deriveKey(pw,j.email)};saveA();
+ /* another account on this device: the sync state of the previous one does not count */
+ {const w=lat().who;if(w&&w!=j.email){[ATKEY,PKEY].forEach(k=>localStorage.removeItem(k));setBase(null);SYNC.dirty={};SYNC.keep=''}}
+ ACCT={email:j.email,token:j.token,exp:j.expires,key:await deriveKey(pw,j.email)};saveA();setLat('who',j.email);
  if(invite!=null){['settings','flight','conn','logbook'].forEach(k=>setPend(k,Date.now()))}
  await pull();return ACCT}
 /* per part: the account's copy is taken when it changed since this device last synced, unless this device has a
@@ -1494,16 +1520,52 @@ async function pull(){if(!ACCT)return;const d=await api('/data'),L=lat(),P=pend(
  if(localStorage.getItem(PKEY)==null){['settings','flight','logbook','conn'].forEach(k=>{if(L[k]&&L[k]>=(at[k]||0))P[k]=L[k]});try{localStorage.setItem(PKEY,JSON.stringify(P))}catch(e){}}
  const take={settings:()=>{PS=psFix(Object.assign({},SDEF,d.settings));try{localStorage.setItem(SKEY,JSON.stringify(PS))}catch(e){}},
   flight:()=>{if(SHARED)return false;S=clean(Object.assign(DEF(),d.flight));try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}},
-  logbook:()=>{LOG=normLog(d.logbook);try{localStorage.setItem(LKEY,JSON.stringify(LOG))}catch(e){}},
+  logbook:()=>{LOG=normLog(d.logbook);storeL();setBase(logBase(LOG))},
   conn:async()=>{const c=await decConn(d.conn,ACCT.key);Object.assign(CONN,c);delete CONN.faaId;delete CONN.faaSecret;delete CONN.windyKey;delete CONN.windyModel;delete CONN.aidUrl;delete CONN.aidKey;['arUser','arPass','arToken','arExp'].forEach(k=>{delete CONN[k]});saveC(false)}};
- for(const k of['settings','flight','logbook','conn']){const w=syncPick(k,d,at,L,P);
+ for(const k of['settings','flight','logbook','conn']){let w=syncPick(k,d,at,L,P);
+  if(k=='logbook'&&d.logbook!=null&&at.logbook){const b=getBase(),un=!!P.logbook;
+   /* both sides changed: put them together, whichever was later */
+   if(un&&at.logbook!==L.logbook){mergeIn(d.logbook,at.logbook);ch=true;continue}
+   /* nothing unsent here, but the copy in this browser is not the synced one (storage full or cleared): the account's copy is right */
+   if(!un&&!w){if(!b)setBase(logBase(normLog(JSON.parse(JSON.stringify(d.logbook)))));else if(canon(logBase(LOG))!=canon(b))w='take'}}
   if(w=='send')SYNC.dirty[k]=true;
   else if(w=='take'){try{if(await take[k]()===false)continue;setLat(k,at[k]);setPend(k,0);delete SYNC.dirty[k];ch=true}catch(e){if(k=='conn')SYNC.txt='The saved connection could not be decrypted.'}}}
  if(ch){sync();render();renderLog()}await flushSync();if(!SYNC.txt||/^Synced|^Up to date/.test(SYNC.txt))SYNC.txt='Up to date · '+utz(new Date());renderAcc()}
-async function flushSync(){clearTimeout(SYNC.timer);if(!ACCT||SHARED)return;const P0=pend(),ks=[...new Set(Object.keys(SYNC.dirty).concat(Object.keys(P0)))];if(!ks.length)return;SYNC.dirty={};const b={};
- if(ks.includes('settings'))b.settings=PS;if(ks.includes('logbook'))b.logbook=LOG;if(ks.includes('flight'))b.flight=S;if(ks.includes('conn'))b.conn=await encConn(CONN,ACCT.key);
- try{const r=await api('/data','PUT',b),P1=pend();ks.forEach(k=>{if(r&&r.at&&r.at[k])setLat(k,r.at[k]);if(P1[k]===P0[k])setPend(k,0)});SYNC.txt='Synced · '+utz(new Date())}catch(e){ks.forEach(k=>SYNC.dirty[k]=true);SYNC.txt='Not synced: '+String(e.message).replace(/\.+$/,'')+'.'}renderAcc()}
-async function signOut(){try{await api('/auth/logout','POST',{})}catch(e){}ACCT=null;FLIGHTS=[];SYNC={dirty:{},timer:0,txt:''};try{localStorage.removeItem(ATKEY);localStorage.removeItem(PKEY)}catch(e){}saveA();renderAcc()}
+let FLQ=Promise.resolve();
+/* one upload at a time, so that a second one knows the result of the first */
+const flushSync=()=>FLQ=FLQ.then(flush1,flush1);
+async function flush1(){clearTimeout(SYNC.timer);if(!ACCT||SHARED)return;
+ for(let go=0;go<4;go++){const P0=pend(),ks=[...new Set(Object.keys(SYNC.dirty).concat(Object.keys(P0)))];if(!ks.length)return;SYNC.dirty={};const b={},base0=+lat().logbook||0,keep=SYNC.keep||'';let lb=null;
+  try{if(ks.includes('conn'))b.conn=await encConn(CONN,ACCT.key);
+   if(ks.includes('settings'))b.settings=PS;if(ks.includes('flight'))b.flight=S;
+   if(ks.includes('logbook')){b.logbook=LOG;b.base={logbook:base0};if(keep)b.keep=keep;lb=logBase(LOG)}
+   const r=await api('/data','PUT',b),P1=pend();ks.forEach(k=>{if(r&&r.at&&r.at[k])setLat(k,r.at[k]);if(P1[k]===P0[k])setPend(k,0)});if(lb){setBase(lb);SYNC.keep=''}
+   SYNC.nobk=!!(lb&&r&&r.backup===false);SYNC.txt=SYNC.nobk?'Synced, but the automatic backup of the logbook failed. Save a backup to this device.':'Synced · '+utz(new Date());break}
+  catch(e){ks.forEach(k=>SYNC.dirty[k]=true);
+   if(e.status==409&&lb&&go<3){try{const n=await newestLog(base0);if(n){mergeIn(n.logbook,n.at);render();renderLog();continue}}catch(x){}}
+   SYNC.txt='Not synced: '+String(e.message).replace(/\.+$/,'')+'.';break}}
+ renderAcc()}
+/* the account's current logbook after a conflict; the account data can lag by up to a minute, the backups do not */
+async function newestLog(base){const d=await api('/data');if(d.logbook&&d.at&&d.at.logbook>base)return{logbook:d.logbook,at:d.at.logbook};
+ const b=((await api('/data/logbook/backups')).backups||[])[0];return b&&b.at>base?await api('/data/logbook/backups/'+b.id):null}
+async function signOut(force){if(ACCT&&!force){await flushSync();if(ACCT&&pend().logbook){if(!SYNC.out){SYNC.out=true;SYNC.txt='Not signed out: the last logbook changes have not reached your account yet. Check the connection, or press Sign out again to discard them.';renderAcc();return false}}}
+ try{await api('/auth/logout','POST',{})}catch(e){}ACCT=null;FLIGHTS=[];BKL=null;SYNC={dirty:{},timer:0,txt:''};try{localStorage.removeItem(ATKEY);localStorage.removeItem(PKEY);setBase(null)}catch(e){}saveA();renderAcc();return true}
+/* the other device may have changed something while this page was in the background */
+let WAKE=0;async function wake(){if(!ACCT||SHARED||document.hidden||Date.now()-WAKE<30e3)return;const a=document.activeElement;if(document.body.classList.contains('modal')||(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)))return;WAKE=Date.now();try{await pull()}catch(e){SYNC.txt='Not synced: '+String(e.message).replace(/\.+$/,'')+'.';renderAcc()}}
+if(!TESTMODE){document.addEventListener('visibilitychange',wake);addEventListener('online',wake)}
+/* ---------- automatic backups in the account, and the copy on this device ---------- */
+let BKL=null,BKALL=false,BKASK='';
+async function bkLoad(){const m=$('bkMsg');if(!ACCT){BKL=null;bkRender();m.textContent='Sign in to use the automatic backup.';return}m.textContent=BKL?'':'Loading …';
+ try{BKL=(await api('/data/logbook/backups')).backups||[];m.textContent=BKL.length?'':'No backup yet. The first one is made with the next change to the logbook.'}catch(e){BKL=null;m.textContent=e.status==404||e.status==501?'The server does not offer automatic backups yet.':'Could not load the backups: '+String(e.message).replace(/\.+$/,'')+'.'}bkRender()}
+const bkT=t=>{const d=new Date(t);return d.toISOString().slice(0,10).split('-').reverse().join('.')+' '+utz(d)};
+function bkRender(){const L=BKL||[],n=BKALL?L.length:8;$('bkList').innerHTML=L.slice(0,n).map((b,i)=>'<li><span>'+bkT(b.at)+' · '+b.n+(b.n==1?' entry':' entries')+(i==0?' · current version':'')+(b.why?'<br><small class="sum">Kept '+esc(b.why)+'</small>':'')+'</span><button data-bkd="'+esc(b.id)+'">Download</button>'+(i?'<button data-bkr="'+esc(b.id)+'">'+(BKASK==b.id?'Replace logbook?':'Restore')+'</button>':'')+'</li>').join('')+(L.length>n?'<li><button data-bkall>Show all '+L.length+'</button></li>':'')}
+async function bkRestore(id){await flushSync();if(pend().logbook)throw new Error('your last changes are not saved in the account yet, so nothing was replaced');
+ const b=await api('/data/logbook/backups/'+id);if(!b.logbook||!Array.isArray(b.logbook.list))throw new Error('this backup is not complete');
+ LOG=normLog(b.logbook);SYNC.keep='restore';saveL();render();renderLog();await flushSync();BKASK='';await bkLoad();return LOG.list.length}
+/* reminder: a copy outside the account, once a month */
+const DLDAYS=30;function bkHint(now=Date.now()){const n=LOG.list.length,t=+LOG.meta.dlAt||0,late=n>0&&now-t>DLDAYS*864e5;
+ $('bkLast').textContent=t?'Last backup saved to a device: '+bkT(t)+'.':'No backup saved to a device yet.';const h=$('bkHint');h.hidden=!late||LGTAB=='io';if(late)$('bkHintT').textContent=t?'The last backup on one of your devices is '+Math.floor((now-t)/864e5)+' days old.':'There is no backup of your logbook on one of your devices yet.';return late}
+function bkSave(){const d=new Date();dl(lgBackup(),'logbook-backup-'+d.toISOString().slice(0,10)+'.json','application/json');LOG.meta.dlAt=d.getTime();saveL();bkHint()}
 const flName=()=>[S.dep,S.dst].filter(Boolean).join('–')+(S.etd?' '+S.etd.slice(0,10):'');
 /* the sheet as it is at saving time; shown again unchanged, only with anything active removed */
 function brfSnap(){render();return{at:Date.now(),title:brfTitle(),html:$('sheet').innerHTML}}
@@ -1567,7 +1629,9 @@ function mfrOnly(m,type){let t=String(m||'').replace(/\s+/g,' ').trim();if(!t)re
 function normLog(l){const d=LDEF();l=Object.assign(d,l||{});l.meta=Object.assign(LDEF().meta,l.meta||{});['list','quals','pilots','fields'].forEach(k=>{if(!Array.isArray(l[k]))l[k]=[]});if(!Array.isArray(l.aircraft))l.aircraft=LDEF().aircraft;l.list.forEach(e=>{lgFnNorm(e);if(e&&e.cls=='TYPE')e.cls='MET'});l.aircraft.forEach(a=>{if(!a)return;if(a.mfr)a.mfr=mfrOnly(a.mfr,a.type);if(a.cls=='TYPE')a.cls='MET'});return l}
 let LOG=LDEF(),LGEDIT=null;
 try{const l=JSON.parse(localStorage.getItem(LKEY)||'null');if(l&&Array.isArray(l.list))LOG=normLog(l)}catch(e){}
-const saveL=()=>{try{localStorage.setItem(LKEY,JSON.stringify(LOG))}catch(e){}markLocal('logbook')};
+/* storage full: say so, instead of losing the change with the next reload */
+const storeL=()=>{try{localStorage.setItem(LKEY,JSON.stringify(LOG));return true}catch(e){notify('Browser storage is full',ACCT?'The logbook is kept in your account only. Wait for “Synced” on the account page before you close this page.':'This change is lost when you close the page. Save a backup under Import/Export now.');return false}};
+const saveL=()=>{const o=storeL();markLocal('logbook');if(!o&&!TESTMODE)flushSync()};
 /* "1:35", "1.5" (hours) or "95" (minutes, no separator and > 9) → minutes */
 function pMin(v){v=String(v??'').trim().replace(',','.');if(!v)return 0;let m=v.match(/^(\d+):(\d{1,2})$/);if(m)return +m[1]*60+ +m[2];if(/^\d+\.\d+$/.test(v))return Math.round(parseFloat(v)*60);if(/^\d+$/.test(v))return +v>9?+v:+v*60;return 0}
 const hmz=m=>m?hm(m):'';
@@ -1664,7 +1728,7 @@ function lgPrintHtml(per=18){const L=lgSorted(),pages=[];let prev=lgTotals([],LO
  return (LOG.meta.coverOn?[lgCoverHtml()]:[]).concat(pages).map(p=>'<div class="pgw">'+p+'</div>').join('')}
 function lgCsv(){const h=['Date','Departure','Off-block UTC','Arrival','On-block UTC','Aircraft type','Registration','Class','SE','ME','Multi-pilot','Total time','PIC name','Landings day','Landings night','Night','IFR','PIC','Co-pilot','Dual','Instructor','FSTD type','FSTD time','Remarks','Function','Crew / student','FSTD represents','FSTD landings'];
  const q=v=>{v=String(v??'');return/[",;\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
- return[h,...lgSorted().map(e=>{const f=e.kind=='fstd',m=e.tot||0;return f?[e.date,'','','','','','','','','','','','','','','','','','','','',e.fstdType,hm(e.fstdMin||0),e.rmk,'','',e.fstdAc||'',e.fstdLdg||'']:[e.date,e.dep,e.off,e.arr,e.on,e.type,e.reg,e.cls,e.mode=='SE'?hm(m):'',e.mode=='ME'?hm(m):'',e.mode=='MP'?hm(m):'',hm(m),e.pic,e.ldgD||0,e.ldgN||0,hmz(e.night),hmz(e.ifr),isPIC(e)?hm(m):'',isCOP(e)?hm(m):'',e.fn=='DUAL'?hm(m):'',isFI(e)?hm(m):'','','',(e.trn?'Training flight with instructor. ':'')+(e.rmk||''),[e.fn].concat(isFI(e)?['INSTR']:[],isFE(e)?['EXAM']:[]).join('/'),e.crew||'','','']})].map(r=>r.map(q).join(',')).join('\n')}
+ return[h,...lgSorted().map(e=>{const f=e.kind=='fstd',m=e.tot||0;return f?[e.date,'',e.off||'','','','','','','','','','','','','','','','','','','',e.fstdType,hm(e.fstdMin||0),e.rmk,'','',e.fstdAc||'',e.fstdLdg||'']:[e.date,e.dep,e.off,e.arr,e.on,e.type,e.reg,e.cls,e.mode=='SE'?hm(m):'',e.mode=='ME'?hm(m):'',e.mode=='MP'?hm(m):'',hm(m),e.pic,e.ldgD||0,e.ldgN||0,hmz(e.night),hmz(e.ifr),isPIC(e)?hm(m):'',isCOP(e)?hm(m):'',e.fn=='DUAL'?hm(m):'',isFI(e)?hm(m):'','','',(e.trn?'Training flight with instructor. ':'')+(e.rmk||''),[e.fn].concat(isFI(e)?['INSTR']:[],isFE(e)?['EXAM']:[]).join('/'),e.crew||'','','']})].map(r=>r.map(q).join(',')).join('\n')}
 const lgF=['date','dep','off','arr','on','type','reg','cls','mode','tot','pic','fn','crew','ldgD','ldgN','night','ifr','fstdType','fstdTime','fstdAc','fstdLdg','rmk'];
 function lgOpen(e){LGEDIT=e&&e.id?e.id:null;LGNMAN=false;$('lgh_night').textContent='';lgTypeLock(false);e=Object.assign({kind:'flight',date:new Date().toISOString().slice(0,10),cls:'SEP',mode:'SE',fn:'PIC',pic:selfPic(),ldgD:0,ldgN:0,fstdLdg:0},e||{});lgFnNorm(e);const f=e.kind=='fstd';
  $('lgSheet').hidden=false;document.body.classList.add('modal');$('lgForm').dataset.kind=e.kind;$('lgFormT').textContent=(LGEDIT?'Edit ':'Add ')+(f?'FSTD session':'flight');
@@ -1842,8 +1906,9 @@ function impRow(r,P){const g=k=>P.map[k]>=0?(r[P.map[k]]||'').trim():'',du=k=>im
   ldgD,ldgN,night:Math.min(tot,du('night')),ifr:Math.min(tot,du('ifr')),trn,rmk}}
 /* duplicate check: same date, aerodromes, off-block, registration and time; FSTD sessions by date, device, time and start time if known */
 const lgKey=e=>e.kind=='fstd'?['F',e.date,e.fstdType,e.fstdMin].concat(e.off?[e.off]:[]).join('|'):[e.date,e.dep,e.arr,e.off,e.reg,e.tot].join('|').toUpperCase();
-function impBuild(P){const have=new Set(LOG.list.map(lgKey)),seen=new Set(),ok=[],bad=[],dup=[];
- P.data.forEach((r,i)=>{const e=impRow(r,P);if(e.err){bad.push({line:i+2,err:e.err});return}const k=lgKey(e);if(have.has(k)||seen.has(k)){dup.push(e);return}seen.add(k);ok.push(e)});return{ok,bad,dup}}
+function impBuild(P){const have={},seen=new Set(),ok=[],bad=[],dup=[];LOG.list.forEach(e=>{const k=lgKey(e);have[k]=(have[k]||0)+1});
+ /* equal rows in one file: with an off-block time the same flight twice; without one they can be separate flights (circuits), so each is taken once */
+ P.data.forEach((r,i)=>{const e=impRow(r,P);if(e.err){bad.push({line:i+2,err:e.err});return}const k=lgKey(e);if(e.off?have[k]||seen.has(k):have[k]>0){if(!e.off)have[k]--;dup.push(e);return}seen.add(k);ok.push(e)});return{ok,bad,dup}}
 /* adds the entries; aircraft and pilots of the imported flights go into the lists (manufacturer, e-mail and phone from the file where given) */
 function impApply(list){const mf={},pc={};
  list.forEach((e,i)=>{if(e._x){if(e._x.mfr&&e.reg)mf[e.reg]=e._x.mfr;(e._x.pil||[]).forEach(p=>{const k=fold(p.name),o=pc[k]=pc[k]||{};if(p.email)o.email=p.email;if(p.phone)o.phone=p.phone});delete e._x}
@@ -1852,12 +1917,15 @@ function impApply(list){const mf={},pc={};
  LOG.aircraft.forEach(a=>{if(!a.mfr&&mf[a.reg])a.mfr=mf[a.reg]});LOG.pilots.forEach(p=>{const o=pc[fold(p.name)];if(!o)return;if(!p.email&&o.email)p.email=o.email;if(!p.phone&&o.phone)p.phone=o.phone});
  saveL();renderLog();return{n:list.length,ac,pi}}
 /* JSON backup of the whole logbook (entries, expiry dates, brought forward); restoring adds missing entries and fills empty settings */
-const lgBackup=()=>JSON.stringify({app:'wnpfa-logbook',v:1,exported:new Date().toISOString(),list:LOG.list,quals:LOG.quals,pilots:LOG.pilots,aircraft:LOG.aircraft,fields:LOG.fields,meta:LOG.meta},null,1);
+const lgBackup=(L=LOG)=>JSON.stringify({app:'wnpfa-logbook',v:1,exported:new Date().toISOString(),list:L.list,quals:L.quals,pilots:L.pilots,aircraft:L.aircraft,fields:L.fields,meta:L.meta},null,1);
 function lgRestore(txt){let d;try{d=JSON.parse(txt)}catch(e){throw new Error('not a valid backup file')}if(!d||d.app!='wnpfa-logbook'||!Array.isArray(d.list))throw new Error('not a logbook backup from this app');
- const have=new Set(LOG.list.map(lgKey)),ids=new Set(LOG.list.map(e=>e.id));let n=0;
- d.list.forEach(e=>{if(!e||!e.date||have.has(lgKey(e))||ids.has(e.id))return;LOG.list.push(lgFnNorm(e));have.add(lgKey(e));n++});
- const m=d.meta||{};['self','expSEP','expMED','expLPC'].forEach(k=>{if(m[k]&&(!LOG.meta[k]||(k=='self'&&LOG.meta[k]=='SELF')))LOG.meta[k]=m[k]});
+ /* by id; flights imported here a second time have other ids and are found by date, route, time and aircraft. Equal entries within the backup all count */
+ const ids=new Set(LOG.list.map(e=>e.id)),inB=new Set(d.list.map(e=>e&&e.id)),same={};let n=0;LOG.list.forEach(e=>{if(!inB.has(e.id)){const k=lgKey(e);same[k]=(same[k]||0)+1}});
+ d.list.forEach(e=>{if(!e||!e.date||(e.id&&ids.has(e.id)))return;const k=lgKey(e);if(same[k]){same[k]--;return}if(!e.id)e.id=Date.now().toString(36)+n.toString(36)+Math.random().toString(36).slice(2,5);LOG.list.push(lgFnNorm(e));n++});
+ const m=d.meta||{},D0=LDEF(),emp=(k,v)=>v==null||v===''||(k=='self'&&v=='SELF');Object.keys(m).forEach(k=>{if(k!='bf'&&!emp(k,m[k])&&emp(k,LOG.meta[k]))LOG.meta[k]=m[k]});
  const bf=m.bf||{};LOG.meta.bf=LOG.meta.bf||{};Object.keys(bf).forEach(k=>{if(bf[k]&&!LOG.meta.bf[k])LOG.meta.bf[k]=bf[k]});
+ /* the aircraft every new logbook starts with gives way to the one in the backup */
+ LOG.aircraft.forEach((x,i)=>{const o=D0.aircraft.find(y=>y.id==x.id),y=o&&(d.aircraft||[]).find(z=>z&&z.id==x.id);if(y&&canon(x)==canon(o))LOG.aircraft[i]=y});
  ['quals','pilots','aircraft','fields'].forEach(k=>{const key=REG[k].need;(Array.isArray(d[k])?d[k]:[]).forEach(x=>{if(!x||LOG[k].some(y=>y.id==x.id||(k!='quals'&&String(y[key]).toUpperCase()==String(x[key]).toUpperCase())))return;LOG[k].push(x)})});
  selfApply();saveL();renderLog();return n}
 let IMP=null;
@@ -2146,7 +2214,7 @@ function lgAdCheck(k,final){const el=$('lg_'+k),h=$('lgh_'+k),L=$('lgl_'+k),raw=
  if(!a){const wait=AFST=='loading';if(!wait&&(final||raw.length>=4))L.classList.add('badad');h.textContent=wait?'looking up …':(final||raw.length>=4?'Unknown aerodrome code':'');return null}
  if(final&&el.value!=c)el.value=c;const nw=!lgVisited().has(c);L.classList.toggle('newad',nw);
  h.textContent=(c!=raw?c+' · ':'')+a.name+(nw?' · first visit':'');return{code:c,name:a.name,first:nw}}
-function lgTabsShow(){document.querySelectorAll('.lgpane').forEach(p=>p.hidden=p.dataset.tab!=LGTAB);if(LGTAB=='io')aidfDates();if(LGTAB=='print')lgCovShow();document.querySelectorAll('#lgTabs a').forEach(a=>{const on=a.dataset.tab==LGTAB;a.classList.toggle('on',on);a.toggleAttribute('aria-current',on)});if(LGTAB=='totals'&&$('lgChartCard'))drawLgChart()}
+function lgTabsShow(){document.querySelectorAll('.lgpane').forEach(p=>p.hidden=p.dataset.tab!=LGTAB);if(LGTAB=='io'){aidfDates();if(!TESTMODE)bkLoad()}bkHint();if(LGTAB=='print')lgCovShow();document.querySelectorAll('#lgTabs a').forEach(a=>{const on=a.dataset.tab==LGTAB;a.classList.toggle('on',on);a.toggleAttribute('aria-current',on)});if(LGTAB=='totals'&&$('lgChartCard'))drawLgChart()}
 /* ---------- plausibility check of the logbook ---------- */
 const LGCK={time:'Total does not match out and in',zero:'No flight time',over:'Times larger than the total',overlap:'Overlaps another flight',dup:'Entered twice',noldg:'PIC flight without a landing',nldg:'Night landing without night time',ad:'Unknown aerodrome',speed:'Too fast for the distance',future:'Date in the future',chain:'Departs elsewhere than the aircraft landed before'};
 const LGCK_LVL={time:2,zero:2,over:2,overlap:2,dup:2,noldg:1,nldg:1,ad:1,speed:2,future:2,chain:1};
@@ -2726,8 +2794,11 @@ $('lgDel').addEventListener('click',()=>{const b=$('lgDel');if(!b.dataset.armed)
 $('lgCheck').addEventListener('click',e=>{const ig=e.target.closest('[data-ckign]');if(ig){LOG.meta.ckIgn=Object.assign({},LOG.meta.ckIgn,{[ig.dataset.ckign]:1});saveL();renderLog();return}
  if(e.target.id=='ckUnign'){LOG.meta.ckIgn={};saveL();renderLog();return}const r=e.target.closest('[data-lgck]');if(!r)return;const x=LOG.list.find(y=>y.id==r.dataset.lgck);if(x)lgOpen(Object.assign({},x))});
 $('lgTable').addEventListener('click',e=>{const r=e.target.closest('[data-lg]');if(!r)return;const x=LOG.list.find(y=>y.id==r.dataset.lg);if(x)lgOpen(Object.assign({},x))});
-const dl=(txt,name,type)=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)};
-$('lgBak').addEventListener('click',()=>dl(lgBackup(),'logbook-backup-'+new Date().toISOString().slice(0,10)+'.json','application/json'));
+const dl=(txt,name,type)=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},120000)};
+['lgBak','bkHintB'].forEach(id=>$(id).addEventListener('click',bkSave));
+$('bkList').addEventListener('click',async e=>{const t=e.target.closest('button'),m=$('bkMsg');if(!t)return;if('bkall' in t.dataset){BKALL=true;bkRender();return}const id=t.dataset.bkd||t.dataset.bkr;if(!id)return;
+ if(t.dataset.bkr&&BKASK!=id){BKASK=id;bkRender();m.textContent='The logbook is replaced by this version. The present one stays in the list.';return}
+ m.textContent='…';try{if(t.dataset.bkr){const n=await bkRestore(id);notify('Logbook restored',n+(n==1?' entry':' entries'))}else{const b=await api('/data/logbook/backups/'+id);dl(lgBackup(normLog(b.logbook)),'logbook-backup-'+new Date(b.at).toISOString().slice(0,10)+'.json','application/json');m.textContent=''}}catch(x){BKASK='';bkRender();m.textContent=String(x.message).replace(/^./,c=>c.toUpperCase()).replace(/\.+$/,'')+'.'}});
 function impLoad(txt){const m=$('impMsg');IMP=null;$('lgImpRes').innerHTML='';
  try{if(/^\s*\{/.test(txt)){const n=lgRestore(txt);m.textContent='Backup restored: '+n+(n==1?' entry':' entries')+' added.';notify('Backup restored',n+(n==1?' entry':' entries')+' added');render();return}
   const P=impParse(txt);if(!P.data.length)throw new Error('no rows found');if(P.map.date<0)P.open=true;IMP=P;m.textContent='';impRender()}
@@ -2763,7 +2834,7 @@ const twoStep=(btn,label,fn)=>{let armed=false;btn.addEventListener('click',()=>
 twoStep($('setReset'),'Restore defaults',()=>{PS=Object.assign({},SDEF);saveS();sync();render()});
 twoStep($('a_del'),'Delete account',accRun('pwMsg',async()=>{if(!$('a_pw0').value)throw new Error('enter your current password to delete the account');await deleteAccount($('a_pw0').value);$('a_pw0').value='';return'Account deleted.'}));
 /* Test hook for tests.html: read access to state and the calculation functions */
-window.__wnpfa={get S(){return S},set S(v){S=v},get PS(){return PS},set PS(v){PS=v},get AP(){return AP},
+window.__wnpfa={mergeLog,logBase,setBase,getBase,hsh,signOut,bkLoad,bkRestore,bkHint,bkSave,get SYNC(){return SYNC},get S(){return S},set S(v){S=v},get PS(){return PS},set PS(v){PS=v},get AP(){return AP},
  DEF,SDEF,DELPA,CH,CR,chartFull,esc,num,fm,hm,hmz,fold,isPIC,isCOP,irValid,paHpa,hpaFt,yBefore,daysTo,ymd,tafTime,nTime,visTxt,windTxt,expTxt,lgTime,lgSorted,regStats,impDateFmt,impDurFmt,impYes,fplId,fplType,etdD,etaD,parseMetar,parseTaf,catOf,apCat,evalWx,minima,fuel,wb,inPoly,perf,sunEl,nightInfo,
  XALT,altRules,adKeys,adLegs,adLine,fAl2d,fAltMax,rtNM,arFix,routeCountries,fplText,fplNeed,pilotCheck,acoaGen,splitN,catN,nGroups,firAuto,firList,qPos,nearAds,nWhy,nEnd,segNM,applyWx,applyNotams,loadNotams,loadWx,lvlFor,brg,aloftUrl,aloftParse,aloftWind,loadAloft,get CONN(){return CONN},set CONN(v){CONN=v},viewBrief,brfSnap,safeHtml,rwyFollow,rwyBestNow,prsList,prsPick,prsRender,sigLocked,drawSig,VERSION,BUILD,verTxt,rwyFix,rwyDb,newAirport,nWarn,nRules,nSub,nCtx,get ACCT(){return ACCT},set ACCT(v){ACCT=v;saveA()},get GATEOFF(){return GATEOFF},set GATEOFF(v){GATEOFF=v},route,locked,accHost,withProxy,loginProxy,picName,profName,sigFor,genTime,sheetText,renderProf,get FLIGHTS(){return FLIGHTS},get LOG(){return LOG},set LOG(v){LOG=normLog(v)},pMin,blockMin,utcAt,nightCalc,lgTotals,recency,reval,expState,lgCsv,normLog,ftl,fiReval,typeReval,recMatch,afIndex,afGet,afSearch,afVisits,lgPeriod,lgFilter,lgAgg,lgGroup,lgTotalsData,lapl,limitsData,regRead,regSave,regDelete,regFill,regFromLog,lgRegFill,get LGF(){return LGF},set LGF(v){LGF=v},get LGTAB(){return LGTAB},csvRows,impParse,impReg,impSim,adIcao,afReplace,afVisitedHtml,lgAuto,t4,routeCountries,isFI,isFE,lgFnNorm,fnLabel,lgTimeErr,lgSwap,hhmmOk,fmtT,lgRegInfo,lgRegFill,lgAdCheck,lgVisited,regK,phSet,phEval,phAdd,phRender,ph:()=>PH,aidfDates,acOpts,routeMap,mapView,mapViewOf,mapViewZ,mapZoomAt,mapPan,mapKey,mapRender,MAPV,thinLL,asTxt,rMode,routeKey,routeCur,apPt,parseRoute,userRoute,navIndex,rtCoord,rtDest,userRouteTxt,routeLegs,AC,fplEq,acReg,POHS,isPoh,aidMsgs,aidFor,aidSet,aidReset,aidHtml,aidAuto,aidLvl,lgIfrFill,lgTypeLock,lgNightMin,lgCheck,lgCheckHtml,mfrOnly,normLog,atisParse,atisFor,atisLab,loadAtis,routeItem15,fplCoord,fplRoute,hull,thin,grow,cuts,pIn,asAvoid,asFt,vfrPath,findRoute,regionModel,rSamples,rwxUrl,rwxParse,rwxKey,rwxCur,rAt,rwxWind,rwxHints,rwxSvg,rwxHtml,cbEst,terrAt,sigHits,sigTxt,sigLvl,ptInPoly,metTime,windFor,routeSrcTxt,fWind,gcNM,distAuto,fDist,fAltd,wxKey,windAuto,aloftKey,autoRun,AUTO,get WMODELS(){return WMODELS},lgClose,lgSync,lgStep,pilotNames,pilotSug,regSug,gcAt,sunEl,lgNightMin,sugShow,lgCopyLast,apGet,apFromAf,acFind,fplPlace,get LGSHOW(){return LGSHOW},set LGSHOW(v){LGSHOW=v},lgChartData,lgFnData,lgFnHtml,drawLgChart,niceStep,get LGCH(){return LGCH},set LGCH(v){LGCH=v},ckAuto,convCheck,mapWxLayer,wmsBox,swcUrl,rvSet:v=>{RVM=v},ckDone,picIsMe,notify,notifyClose,isLP,lpLevel,lpList,lpDate,lgMatch,lgFltHtml,lgShow,regMatch,get LGS(){return LGS},set LGS(v){LGS=v},RGQ,regTableHtml,lgTableHtml,lgStatHtml,openItems,openCount,brfTitle,printBrf,printDone,ckList,ckOpen,get LAST(){return LAST},lgIcaoFix,afSearch,impDate,impClock,impDur,impRow,impBuild,impApply,lgKey,lgBackup,lgRestore,impLoad,get IMP(){return IMP},legalF,safeF,SURFF,psFix,psfShow,selfApply,lvParse,lvTxt,cruiseFt,cruiseLow,itemLvl,gustX,selfPic,covData,covLic,lgPrintHtml,lgCoverHtml,lgCovShow,lgOpen,lgRead,lgSave,lgDelete,renderLog,pilotCheck,clearSync(){clearTimeout(SYNC.timer);SYNC.dirty={}},deriveKey,encConn,decConn,signIn,pull,flushSync,markLocal,signOut,syncPick,pend,saveFlightAs,openFlight,deleteFlight,changePw,deleteAccount,renderAcc,rwyEnds,autoRwy,bestRwy,clean,acFind,render,sheetText};
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
